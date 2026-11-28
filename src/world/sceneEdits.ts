@@ -5,6 +5,7 @@
 // in the builders themselves; the edits here are the site-specific ones the user asked for.
 import type { CampusData, Pt, Road } from './campusData.ts';
 import { DRIVABLE } from './campusData.ts';
+import { pointInRing as inRing } from './spatial.ts';
 
 /** False with ?noedits in the page URL. */
 export const EDITS_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('noedits');
@@ -167,15 +168,6 @@ export function trimCurbs(curbs: Pt[][], flares: { outer: Pt[] }[]): Pt[][] {
     if (run.length > 1) out.push(run);
   }
   return out;
-}
-
-function inRing(p: Pt, r: Pt[]) {
-  let q = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i], b = r[j];
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) q = !q;
-  }
-  return q;
 }
 
 /** Convex hull (monotone chain), counter-clockwise. */

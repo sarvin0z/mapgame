@@ -7,12 +7,23 @@ import type { ChunkContent } from './chunks.ts';
 import type { Building, Pt } from './campusData.ts';
 import { MeshBuilder, addDrapedPolygon, ensureCCW, centroid } from './geometry.ts';
 import { box, railing, baseLevel } from './buildings.ts';
-import { signSlot } from './textures.ts';
+import { signSlot, prepareSigns } from './textures.ts';
 import { LAYER, LIFT, addMesh, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
 import { CHUNK_SIZE } from './chunks.ts';
 import { EDITS_ON, SEATING_STEPS } from './sceneEdits.ts';
 
 const SIGNED = new Set(['university', 'dormitory', 'public', 'school', 'hospital', 'office', 'apartments', 'yes', 'construction']);
+
+/** Buildings that may get a name sign on the lawn in front (where there is room for one). */
+export function hasNameSign(b: Building) {
+  if (!b.name || /^\d+$/.test(b.name) || !SIGNED.has(b.kind) || /Mail$|Laundry|Clubhouse/.test(b.name) || b.minH) return false;
+  return b.style !== 'canopy' && b.style !== 'shelter' && b.style !== 'skybridge';
+}
+
+/** Draws every building-name sign and creates their material, before any chunk is built. */
+export function prepareNameSigns(buildings: Building[], mats: CampusMaterials) {
+  mats.signPanel = new THREE.MeshStandardMaterial({ map: prepareSigns(buildings.filter(hasNameSign).map(b => b.name!)), roughness: 0.5 });
+}
 
 export interface LandmarkGroups { base: THREE.Group; detail: THREE.Group; near: THREE.Group }
 
@@ -40,15 +51,6 @@ export function buildLandmarks(c: ChunkContent, ctx: WorldContext, mats: CampusM
   return out;
 }
 
-function pointIn(p: Pt, r: Pt[]) {
-  let q = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i], c = r[j];
-    if ((a[1] > p[1]) !== (c[1] > p[1]) && p[0] < (c[0] - a[0]) * (p[1] - a[1]) / (c[1] - a[1]) + a[0]) q = !q;
-  }
-  return q;
-}
-
 function edgeList(ring: Pt[]) {
   const r = ensureCCW(ring), out: { a: Pt; b: Pt; len: number; u: Pt; n: Pt; mid: Pt }[] = [];
   for (let i = 0; i < r.length; i++) {
@@ -69,8 +71,7 @@ function buildSigns(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials, g
   const posts = new MeshBuilder(), panel = new MeshBuilder();
   let tex: THREE.Texture | null = null;
   for (const b of c.buildings) {
-    if (!b.name || /^\d+$/.test(b.name) || !SIGNED.has(b.kind) || /Mail$|Laundry|Clubhouse/.test(b.name) || b.minH) continue;
-    if (b.style === 'canopy' || b.style === 'shelter' || b.style === 'skybridge') continue;
+    if (!hasNameSign(b)) continue;
     let best: { p: Pt; u: Pt; n: Pt; score: number } | null = null;
     for (const e of edgeList(b.outer)) {
       if (e.len < 8) continue;
@@ -84,7 +85,7 @@ function buildSigns(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials, g
       }
     }
     if (!best) continue;
-    const slot = signSlot(b.name);
+    const slot = signSlot(b.name!);
     tex = slot.tex;
     const { p, u, n } = best, y = T.heightAt(p[0], p[1]);
     const yaw = Math.atan2(u[1], u[0]);

@@ -19,7 +19,8 @@ import { clippedRows, plinthLayout } from './overheadStructures.ts';
 
 const lin = (c: number[]) => c.map(v => Math.pow(v, 2.2));
 const WHITE = lin([0.95, 0.95, 0.93]);
-const plinthSteel = new THREE.MeshLambertMaterial({ color: 0xeeeeea, vertexColors: true });
+/** White-painted steel of The Plinth's shade structure (exported so it is compiled at load with the rest). */
+export const plinthSteel = new THREE.MeshLambertMaterial({ color: 0xeeeeea, vertexColors: true });
 
 /** A parked-car type: all parts merged, coloured per vertex (paint white, the rest by part colour). */
 export interface CarTemplate { name: string; length: number; geometry: THREE.BufferGeometry }
@@ -220,22 +221,24 @@ function buildParking(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials,
       g.near.add(m);
       return;
     }
-    // Per 80 m cell: the full model close to the camera, a low-poly stand-in (body and
-    // cabin boxes, about 1 % of the triangles) beyond; the streamer switches them per cell.
+    // The full model close to the camera, a low-poly stand-in (body and cabin boxes, about
+    // 1 % of the triangles) beyond. Full models are one mesh per 80 m cell.
     const cells = new Map<string, number[]>();
     byType[t].forEach((m, i) => { const k = Math.floor(m.elements[12] / 80) + ',' + Math.floor(-m.elements[14] / 80); if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(i); });
     for (const ids of cells.values()) {
       const cx = ids.reduce((s, i) => s + byType[t][i].elements[12], 0) / ids.length, cy = ids.reduce((s, i) => s - byType[t][i].elements[14], 0) / ids.length;
-      for (const [geo, lod] of [[tpl.geometry, 'full'], [carProxy(tpl), 'lite']] as const) {
-        const m = instanced(geo, mats.carBody, ids.length, (i, mm) => mm.copy(byType[t][ids[i]]), lod === 'full');
-        ids.forEach((id, i) => m.setColorAt(i, colors[t][id]));
-        m.userData.cell = [cx, cy];
-        m.userData.lod = lod;
-        m.userData.fullScale = 0.6;
-        m.visible = false;
-        g.cells.add(m);
-      }
+      const m = instanced(tpl.geometry, mats.carBody, ids.length, (i, mm) => mm.copy(byType[t][ids[i]]), true);
+      ids.forEach((id, i) => m.setColorAt(i, colors[t][id]));
+      m.userData.cell = [cx, cy];
+      m.userData.radius = Math.max(...ids.map(i => Math.hypot(byType[t][i].elements[12] - cx, -byType[t][i].elements[14] - cy)));
+      m.userData.reach = 'cars';
+      m.visible = false;
+      g.cells.add(m);
     }
+    // The stand-ins of the whole chunk are one mesh; each car shows one or the other (lodFade).
+    const lite = instanced(carProxy(tpl), mats.carBodyFar, byType[t].length, (i, mm) => mm.copy(byType[t][i]), false);
+    colors[t].forEach((col, i) => lite.setColorAt(i, col));
+    g.cells.add(lite);
   });
   addMesh(g.near, ao, mats.occlusion, { receive: false, order: LAYER.marking + 2 });
 }

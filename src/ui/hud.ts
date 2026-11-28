@@ -3,6 +3,7 @@
 import type { CampusData, Pt } from '../world/campusData.ts';
 import { DRIVABLE, PATHS } from '../world/campusData.ts';
 import { centroid } from '../world/geometry.ts';
+import { pointInRing, distToRing } from '../world/spatial.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -30,6 +31,9 @@ export class Hud {
   onChip: (id: string) => void = () => {};
   private nearTimer = 0;
   private lastStatus = '';
+  // Last values written to the page: the DOM is only touched when one changes.
+  private shown = { mph: '', arc: '', gear: '', compass: '', target: '' };
+  private mapTimer = 0;
   overlay: MapOverlay = {};
 
   constructor(private data: CampusData) {
@@ -46,12 +50,15 @@ export class Hud {
     this.mapImage = this.renderMap(Math.ceil((maxX - minX) * this.MAP_SCALE), Math.ceil((maxY - minY) * this.MAP_SCALE));
     this.buildTicks();
     this.buildCompass();
+    addEventListener('resize', () => { this.compassWidth = 0; });
   }
 
   /** Compass strip: a tick every 5 degrees, bearings every 15 and cardinal letters, laid out over -360..720 so it wraps. */
   private static readonly PX_PER_DEG = 4;
   private compassStrip = $('compass-strip');
   private compassTarget = $('compass-target');
+  /** Width of the compass window, read once and again after a resize (reading it every frame forces a layout). */
+  private compassWidth = 0;
   private buildCompass() {
     const names: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
     let html = '';
@@ -113,9 +120,11 @@ export class Hud {
 
   update(o: { speedMS: number; gear: string; x: number; z: number; heading: number; lights: boolean; siren: boolean; horn: boolean; headlights: boolean; camera: string; lat: number; lon: number }, dt: number) {
     const mph = Math.abs(o.speedMS) * 2.23694;
-    this.speedEl.textContent = mph.toFixed(0);
-    this.arc.setAttribute('stroke-dasharray', `${(Math.min(1, mph / 25) * 100).toFixed(1)} 100`);
-    for (const s of this.gears) s.classList.toggle('on', s.dataset.g === o.gear);
+    const sh = this.shown;
+    const mphText = mph.toFixed(0), arc = `${(Math.min(1, mph / 25) * 100).toFixed(1)} 100`;
+    if (mphText !== sh.mph) this.speedEl.textContent = sh.mph = mphText;
+    if (arc !== sh.arc) this.arc.setAttribute('stroke-dasharray', sh.arc = arc);
+    if (o.gear !== sh.gear) { sh.gear = o.gear; for (const s of this.gears) s.classList.toggle('on', s.dataset.g === o.gear); }
     const loc = !this.locCard.hidden;
     const st = `${o.lights}${o.siren}${o.horn}${o.headlights}${o.camera}${loc}`;
     if (st !== this.lastStatus) {
@@ -131,15 +140,17 @@ export class Hud {
     }
     // Compass: bearing of travel (clockwise from north), and the destination's bearing when shown.
     const bearing = ((-o.heading * 180 / Math.PI) % 360 + 360) % 360;
-    this.compassStrip.style.transform = `translateX(${-bearing * Hud.PX_PER_DEG}px)`;
+    const strip = `translateX(${(-bearing * Hud.PX_PER_DEG).toFixed(1)}px)`;
+    if (strip !== sh.compass) this.compassStrip.style.transform = sh.compass = strip;
     const t = this.overlay.target;
     if (t) {
       const tb = Math.atan2(t[0] - o.x, t[1] + o.z) * 180 / Math.PI;
       const diff = ((tb - bearing + 540) % 360) - 180;
-      const half = this.compassStrip.parentElement!.clientWidth / 2 / Hud.PX_PER_DEG - 4;
-      this.compassTarget.hidden = false;
-      this.compassTarget.style.left = `calc(50% + ${Math.max(-half, Math.min(half, diff)) * Hud.PX_PER_DEG}px)`;
-    } else this.compassTarget.hidden = true;
+      if (!this.compassWidth) this.compassWidth = this.compassStrip.parentElement!.clientWidth;
+      const half = this.compassWidth / 2 / Hud.PX_PER_DEG - 4;
+      const left = `calc(50% + ${(Math.max(-half, Math.min(half, diff)) * Hud.PX_PER_DEG).toFixed(1)}px)`;
+      if (left !== sh.target) { this.compassTarget.hidden = false; this.compassTarget.style.left = sh.target = left; }
+    } else if (sh.target) { sh.target = ''; this.compassTarget.hidden = true; }
     this.nearTimer -= dt;
     if (this.nearTimer <= 0) {
       this.nearTimer = 0.4;
@@ -155,7 +166,9 @@ export class Hud {
       this.locSub.textContent = `${bd === 0 ? 'Inside' : bd < 25 ? 'Beside' : `${Math.round(bd)} m from`} · ${o.lat.toFixed(5)}°, ${o.lon.toFixed(5)}°`;
     }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toastEl.hidden = true; }
-    this.drawMinimap(o.x, -o.z, o.heading);
+    // The minimap is a 2D canvas, which shares the GPU with the game: 15 redraws a second.
+    this.mapTimer -= dt;
+    if (this.mapTimer <= 0) { this.mapTimer = 1 / 15; this.drawMinimap(o.x, -o.z, o.heading); }
   }
 
   toast(msg: string, secs = 2.5) { this.toastEl.textContent = msg; this.toastEl.hidden = false; this.toastTimer = secs; }
@@ -195,21 +208,14 @@ export class Hud {
   }
 
   toggleLocation() { this.locCard.hidden = !this.locCard.hidden; this.lastStatus = ''; }
-  toggleMap() { this.mapWrap.hidden = !this.mapWrap.hidden; }
+  toggleMap() { this.mapWrap.hidden = !this.mapWrap.hidden; this.mapTimer = 0; }
   togglePerf() { this.perfEl.hidden = !this.perfEl.hidden; }
   toggleHelp() { this.helpEl.hidden = !this.helpEl.hidden; }
   get perfVisible() { return !this.perfEl.hidden; }
   setPerf(lines: [string, string][]) { this.perfEl.innerHTML = lines.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(''); }
 }
 
+/** Distance to a building's walls: 0 inside it. */
 function polyDist(p: Pt, r: Pt[]) {
-  let inside = false, m = Infinity;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i], b = r[j];
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
-    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
-    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
-    m = Math.min(m, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
-  }
-  return inside ? 0 : m;
+  return pointInRing(p, r) ? 0 : distToRing(p, r);
 }

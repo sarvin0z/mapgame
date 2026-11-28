@@ -70,9 +70,59 @@ function toGeometry(mb: MeshBuilder): THREE.BufferGeometry | null {
 }
 
 /**
- * Breaks up texture tiling on large surfaces: a second, much larger-scale
- * sample of the same map plus a world-space value-noise tint.
+ * Material for matte surfaces (ground, bark, leaves, concrete, roofs): diffuse light only.
+ * The physically based material also works out a mirror-like highlight and a sky reflection for
+ * every pixel, which on a rough surface is a few percent of the result and a large part of the
+ * cost. It is kept for what is actually glossy: glass, water, car paint, metal, window walls.
+ * Both kinds take the same sun, sky light, shadows and fog.
  */
+function matte(o: THREE.MeshLambertMaterialParameters) {
+  const m = new THREE.MeshLambertMaterial(o);
+  m.onBeforeCompile = sheen;
+  return m;
+}
+
+/**
+ * The part of that highlight worth keeping: with the sun 8 degrees up, rough ground seen
+ * toward the sun shines several times brighter than its diffuse colour, and everything picks
+ * up a little sky at glancing angles. Worked out from values the shader already has (no extra
+ * texture lookups): the sun's light reaching the pixel after shadows is recovered from the
+ * diffuse result, and the sky term reuses the ambient sky sample.
+ */
+const sheen = (sh: THREE.WebGLProgramParametersWithUniforms) => {
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+// Highlight of a rough surface (GGX with roughness 0.9) for light arriving from L with irradiance E.
+vec3 roughHighlight(vec3 E, vec3 L, vec3 N, vec3 V, float NV) {
+  vec3 H = normalize(L + V);
+  float NH = saturate(dot(N, H));
+  float D = NH * NH * (0.656 - 1.0) + 1.0;
+  D = 0.656 / (PI * D * D);
+  float F = 0.04 + 0.96 * pow(1.0 - saturate(dot(V, H)), 5.0);
+  return E * (F * D * 0.3 / (saturate(dot(N, L)) + NV + 0.05));
+}`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  {
+    vec3 sV = normalize(vViewPosition);
+    float sNV = saturate(dot(normal, sV));
+    vec3 sSpec = iblIrradiance * RECIPROCAL_PI * (0.02 + 0.06 * pow(1.0 - sNV, 5.0));
+    // All direct light reaching the pixel after shadows, recovered from the diffuse result.
+    vec3 sE = reflectedLight.directDiffuse / max(diffuseColor.rgb * RECIPROCAL_PI, vec3(0.004));
+#if NUM_SPOT_LIGHTS > 0
+    // The cart's headlight, when it is on: its share comes from its own direction.
+    IncidentLight sSpot;
+    getSpotLightInfo(spotLights[0], -vViewPosition, sSpot);
+    vec3 sSpotE = sSpot.color * saturate(dot(normal, sSpot.direction));
+    sSpec += roughHighlight(sSpotE, sSpot.direction, normal, sV, sNV) * 2.0;
+    sE = max(sE - sSpotE, vec3(0.0));
+#endif
+#if NUM_DIR_LIGHTS > 0
+    sSpec += roughHighlight(sE, directionalLights[0].direction, normal, sV, sNV);
+#endif
+    reflectedLight.directDiffuse += sSpec;
+  }`);
+};
+
 /** Seconds, advanced by the main loop; drives the foliage sway. */
 export const foliageTime = { value: 0 };
 
@@ -81,8 +131,10 @@ export const foliageTime = { value: 0 };
  * height), light wrapping round the crown, and sunlight glowing through the
  * leaves when the camera looks toward the sun.
  */
-function foliage(mat: THREE.MeshStandardMaterial) {
-  mat.onBeforeCompile = (sh) => {
+function foliage(mat: THREE.MeshLambertMaterial) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
     sh.uniforms.uTime = foliageTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
@@ -130,8 +182,10 @@ function litWindows(mat: THREE.MeshStandardMaterial) {
   return mat;
 }
 
-function macroVariation(mat: THREE.MeshStandardMaterial, amount: number, tint: [number, number, number]) {
-  mat.onBeforeCompile = (sh) => {
+function macroVariation(mat: THREE.Material, amount: number, tint: [number, number, number]) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
     sh.uniforms.uTint = { value: new THREE.Vector3(...tint) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
@@ -154,26 +208,29 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 }
 
 export class CampusMaterials {
-  terrain: THREE.MeshStandardMaterial;
-  layers: Record<string, THREE.MeshStandardMaterial> = {};
+  terrain: THREE.MeshLambertMaterial;
+  /** Ground layers: all matte except `water`. */
+  layers: Record<string, THREE.MeshLambertMaterial | THREE.MeshStandardMaterial> = {};
   facades: Record<string, THREE.MeshStandardMaterial> = {};
   styles = tex.facadeStyles();
-  roof: THREE.MeshStandardMaterial;
-  shingle: THREE.MeshStandardMaterial;
-  bark = new THREE.MeshStandardMaterial({ map: photoTexture('bark', 1, 3) ?? tex.barkTexture(), roughness: 1 });
-  leaves = foliage(new THREE.MeshStandardMaterial({ map: photoTexture('leaves') ?? tex.leafTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true }));
-  blob = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  roof: THREE.MeshLambertMaterial;
+  shingle: THREE.MeshLambertMaterial;
+  bark = matte({ map: photoTexture('bark', 1, 3) ?? tex.barkTexture() });
+  /** Tree crowns: the detailed version (near) and the light one (far); see lodFade. */
+  leaves = lodFade(foliage(matte({ map: photoTexture('leaves') ?? tex.leafTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, true);
+  leavesFar = lodFade(foliage(matte({ map: photoTexture('leaves') ?? tex.leafTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, false);
+  blob = matte({ color: 0xffffff });
   metal = new THREE.MeshStandardMaterial({ color: 0x2f3236, roughness: 0.45, metalness: 0.7 });
   galvanized = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
-  lampHead = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff2d0, emissiveIntensity: 0.15 });
-  wood = new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 0.9 });
-  concrete = new THREE.MeshStandardMaterial({ map: tex.concreteTexture(), color: 0xd8d4cc, roughness: 0.9 });
-  curb = new THREE.MeshStandardMaterial({ map: tex.concreteTexture(), color: 0xd9d6cf, roughness: 0.9, vertexColors: true });
-  bump = new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true });
-  stairs = new THREE.MeshStandardMaterial({ map: tex.concreteTexture(), color: 0xd0ccc4, roughness: 0.85 });
+  lampHead = matte({ color: 0x222222, emissive: 0xfff2d0, emissiveIntensity: 0.15 });
+  wood = matte({ color: 0x6b5138 });
+  concrete = matte({ map: tex.concreteTexture(), color: 0xd8d4cc });
+  curb = matte({ map: tex.concreteTexture(), color: 0xd9d6cf, vertexColors: true });
+  bump = matte({ vertexColors: true });
+  stairs = matte({ map: tex.concreteTexture(), color: 0xd0ccc4 });
   fence: THREE.MeshStandardMaterial;
-  wall = new THREE.MeshStandardMaterial({ map: tex.pavingTexture(), color: 0xd8cbb6, roughness: 0.95, vertexColors: true });
-  hedge = new THREE.MeshStandardMaterial({ map: tex.leafTexture(), color: 0x6f8f4a, roughness: 1, vertexColors: true });
+  wall = matte({ map: tex.pavingTexture(), color: 0xd8cbb6, vertexColors: true });
+  hedge = matte({ map: tex.leafTexture(), color: 0x6f8f4a, vertexColors: true });
   bollard = new THREE.MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.5, metalness: 0.4 });
   hvac = new THREE.MeshStandardMaterial({ color: 0xb4b8bb, roughness: 0.5, metalness: 0.5 });
   // Retroreflective sheeting: a touch of self-light so the red face stays vivid in shade and dusk.
@@ -182,14 +239,16 @@ export class CampusMaterials {
   yieldSign = new THREE.MeshStandardMaterial({ map: tex.signTexture('yield'), roughness: 0.5, transparent: true, alphaTest: 0.5 });
   signalHead = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0x000000 });
   whiteV = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.15 });
-  concreteV = new THREE.MeshStandardMaterial({ map: tex.concreteTexture(), vertexColors: true, roughness: 0.9 });
+  concreteV = matte({ map: tex.concreteTexture(), vertexColors: true });
   curtainGlass = new THREE.MeshStandardMaterial({ color: 0x2a3d4c, roughness: 0.05, metalness: 0.7, envMapIntensity: 3, vertexColors: true });
   metalV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 });
-  timber = new THREE.MeshStandardMaterial({ map: tex.timberTexture(), vertexColors: true, roughness: 0.8 });
-  stoneV = new THREE.MeshStandardMaterial({ map: tex.pavingTexture(), vertexColors: true, roughness: 0.85 });
+  timber = matte({ map: tex.timberTexture(), vertexColors: true });
+  stoneV = matte({ map: tex.pavingTexture(), vertexColors: true });
   signPanel: THREE.MeshStandardMaterial | null = null;
-  carBody = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45 });
-  rock = new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 0.95, flatShading: true });
+  /** Parked cars: the full model (near) and the box stand-in (far); see lodFade. */
+  carBody = lodFade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45 }), lodReach.cars, LOD_FADE.cars, true);
+  carBodyFar = lodFade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45 }), lodReach.cars, LOD_FADE.cars, false);
+  rock = matte({ color: 0x5b4a3c, flatShading: true });
   doorFrame = new THREE.MeshStandardMaterial({ color: 0x3a3631, roughness: 0.4, metalness: 0.6 });
   doorGlass = new THREE.MeshStandardMaterial({ color: 0x1e2a33, roughness: 0.05, metalness: 0.6, envMapIntensity: 4 });
   doorSteel = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3, vertexColors: true });
@@ -231,8 +290,8 @@ export class CampusMaterials {
     m.onBeforeCompile = this.louverCut;
     return m;
   })();
-  net = new THREE.MeshStandardMaterial({ map: tex.netTexture(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
-  windscreen = new THREE.MeshStandardMaterial({ color: 0x14301f, roughness: 0.9, side: THREE.DoubleSide });
+  net = matte({ map: tex.netTexture(), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
+  windscreen = matte({ color: 0x14301f, side: THREE.DoubleSide });
   fountainWater = new THREE.MeshStandardMaterial({ color: 0x5f8a95, roughness: 0.05, metalness: 0.1, envMapIntensity: 4 });
   mist = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
@@ -256,10 +315,10 @@ export class CampusMaterials {
     const grass = photoTexture('lawn', 2) ?? tex.grassTexture();
     // Tinted toward a watered, lush green (the texture alone reads as late-summer dry turf).
     const lawn = grass instanceof THREE.CanvasTexture ? new THREE.Color(0.8, 0.98, 0.66) : new THREE.Color(0.8, 0.8, 0.66);
-    this.terrain = new THREE.MeshStandardMaterial({ map: grass, color: lawn, roughness: 0.95 });
+    this.terrain = matte({ map: grass, color: lawn });
     macroVariation(this.terrain, 0.55, [1.25, 1.08, 0.78]);
-    this.roof = new THREE.MeshStandardMaterial({ map: tex.roofTexture(), vertexColors: true, roughness: 0.9 });
-    this.shingle = new THREE.MeshStandardMaterial({ map: tex.shingleTexture(), vertexColors: true, roughness: 0.95 });
+    this.roof = matte({ map: tex.roofTexture(), vertexColors: true });
+    this.shingle = matte({ map: tex.shingleTexture(), vertexColors: true });
     const chain = tex.chainLinkTexture();
     this.fence = new THREE.MeshStandardMaterial({ map: chain, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 });
     for (const [k, s] of Object.entries(this.styles)) {
@@ -270,7 +329,7 @@ export class CampusMaterials {
     // Photo asphalt is a 4 m tile: lots run 6 m per UV unit, roads 8 m; photo sidewalk is one 1.5 m panel per path UV unit.
     const asphaltLot = photoTexture('asphalt', 1.5), asphaltRoad = photoTexture('asphalt', 2), pavers = photoTexture('pavers');
     const asphalt = tex.asphaltTexture(), concrete = tex.concreteTexture(), paving = tex.pavingTexture(), dirt = tex.dirtTexture();
-    const flat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ depthWrite: false, roughness: 0.95, vertexColors: true, ...o });
+    const flat = (o: THREE.MeshLambertMaterialParameters) => matte({ depthWrite: false, vertexColors: true, ...o });
     this.layers = {
       grass: flat({ map: grass, color: lawn }),
       pitch: flat({ map: grass, color: lawn }),
@@ -278,12 +337,12 @@ export class CampusMaterials {
       parking: flat({ map: asphaltLot ?? asphalt, ...(asphaltLot ? { color: 0xb4b4b4 } : {}) }),
       plaza: flat({ map: paving }),
       // Ripples: a scrolling normal map (see waterTime); deep tint from the vertex colour.
-      water: flat({ color: 0xffffff, roughness: 0.04, metalness: 0.0, envMapIntensity: 5, normalMap: tex.waterNormals(), normalScale: new THREE.Vector2(0.35, 0.35), depthWrite: true }),
-      path: flat({ map: pavers ?? concrete, roughness: 0.9 }),
-      road: flat({ map: asphaltRoad ?? asphalt, roughness: 0.9, ...(asphaltRoad ? { color: 0xb4b4b4 } : {}) }),
-      promenade: flat({ map: tex.promenadeTexture(), roughness: 0.85 }),
-      pitchSurface: flat({ roughness: 0.8 }),
-      marking: flat({ roughness: 0.55 }),
+      water: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.04, metalness: 0.0, envMapIntensity: 5, normalMap: tex.waterNormals(), normalScale: new THREE.Vector2(0.35, 0.35) }),
+      path: flat({ map: pavers ?? concrete }),
+      road: flat({ map: asphaltRoad ?? asphalt, ...(asphaltRoad ? { color: 0xb4b4b4 } : {}) }),
+      promenade: flat({ map: tex.promenadeTexture() }),
+      pitchSurface: flat({}),
+      marking: flat({}),
     };
     macroVariation(this.layers.grass, 0.5, [1.25, 1.08, 0.78]);
     macroVariation(this.layers.road, 0.35, [0.82, 0.82, 0.84]);
@@ -440,6 +499,52 @@ function getShared() {
   return shared;
 }
 
+/**
+ * Distance (m) at which trees and parked cars change between their detailed and light
+ * versions, set by the streamer from the quality preset. Each one changes on its own distance
+ * from the camera and cross-fades over `LOD_FADE` metres (see `lodFade`).
+ */
+export const lodReach = { trees: { value: 70 }, cars: { value: 42 } };
+export const LOD_FADE = { trees: 14, cars: 9 };
+
+/**
+ * Makes an instanced material draw each instance only on one side of a switch distance:
+ * `near` = the detailed version, drawn closer than `reach`; otherwise the light version, drawn
+ * beyond it. Over the last `width` metres before `reach` the two are mixed through a fine
+ * screen-door pattern (every pixel shows exactly one of them), so the change is a short
+ * dissolve at each car or tree's own distance instead of a whole group swapping at once.
+ * Instances on the wrong side are collapsed in the vertex shader and cost no pixels.
+ */
+function lodFade<T extends THREE.Material>(mat: T, reach: { value: number }, width: number, near: boolean): T {
+  const base = mat.onBeforeCompile, baseKey = mat.customProgramCacheKey.call(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
+    sh.uniforms.uLodReach = reach;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uLodReach;\nvarying float vLodFade;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+#ifdef USE_INSTANCING
+  {
+    vec3 lodAt = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+    // 0 where only the detailed version shows, 1 where only the light one does.
+    vLodFade = clamp((distance(lodAt.xz, cameraPosition.xz) - (uLodReach - ${width.toFixed(1)})) / ${width.toFixed(1)}, 0.0, 1.0);
+    if (${near ? 'vLodFade >= 1.0' : 'vLodFade <= 0.0'}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
+#else
+  vLodFade = ${near ? '0.0' : '1.0'};
+#endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLodFade;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  {
+    float lodDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (${near ? 'vLodFade > lodDither' : 'vLodFade <= lodDither'}) discard;
+  }`);
+  };
+  mat.customProgramCacheKey = () => baseKey + '|lod' + (near ? 'n' : 'f') + width;
+  return mat;
+}
+
 export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, n: number, set: (i: number, m: THREE.Matrix4) => void, shadows: boolean) {
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   const m = new THREE.Matrix4();
@@ -464,8 +569,9 @@ export interface BuiltChunk {
   detail: THREE.Group;
   near: THREE.Group;
   /**
-   * Tree crowns and parked cars in 80 m cells: children carry userData.cell [x, y] and
-   * lod 'full' | 'lite' (and optional fullScale); the streamer shows one level per cell.
+   * Tree crowns and parked cars. The detailed version is one mesh per 80 m cell (userData.cell
+   * [x, y], radius, and reach 'trees' | 'cars'), shown by the streamer while any of it is within
+   * the switch distance; the light version is one mesh per chunk. See `lodFade`.
    */
   trees: THREE.Group;
 }
@@ -515,11 +621,12 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
 
   // --- Terrain ---
   buildProbe.stage = 'terrain';
-  for (const [group, lod] of (far ? [[coarse, 4]] : [[near, 1], [coarse, 4]]) as [THREE.Group, number][]) {
+  // Near: the ground grid itself. Beyond the near range: every second sample (8 m).
+  for (const [group, lod] of (far ? [[coarse, 2]] : [[near, 1], [coarse, 2]]) as [THREE.Group, number][]) {
     const mesh = new THREE.Mesh(T.buildMesh(x0, y0, x0 + CHUNK_SIZE, y0 + CHUNK_SIZE, lod), mats.terrain);
     mesh.receiveShadow = true;
     mesh.renderOrder = LAYER.terrain;
-    // The 4 m mesh cuts corners the 2 m-draped roads and walks follow; sinking it keeps
+    // The coarse mesh cuts corners the draped roads and walks follow; sinking it keeps
     // it from poking through them at distance.
     if (lod > 1) mesh.position.y = -0.35;
     group.add(mesh);
@@ -528,7 +635,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   yield;
   // --- Ground surfaces ---
   buildProbe.stage = 'ground';
-  // Ground layers are draped twice: cut along the 2 m terrain grid for the near range,
+  // Ground layers are draped twice: cut along the terrain grid for the near range,
   // and along an 8 m grid beyond it (true heights, so far markings and decals still sit
   // on them; the coarse terrain there is sunk 0.35 m below), at about a quarter of the
   // triangles. Far walks stop at the detail range, where they are under a pixel wide.
@@ -632,7 +739,9 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   addMesh(base, kit.roofs, mats.roof, { cast: true });
   addMesh(base, kit.shingles, mats.shingle, { cast: true });
   addMesh(base, kit.white, mats.whiteV, { cast: true });
-  addMesh(base, kit.concrete, mats.concreteV, { cast: true });
+  // Foundations and floor slabs: within the detail range only (they are centimetres tall from
+  // further away, and were a draw call for every chunk to the horizon).
+  if (!far) addMesh(detail, kit.concrete, mats.concreteV, { cast: true });
   addMesh(base, kit.glass, mats.curtainGlass);
   addMesh(base, kit.metal, mats.metalV, { cast: true });
   addMesh(detail, kit.rail, mats.metalV);
@@ -779,17 +888,22 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     if (m.w > 2) addDrapedRibbon(medGrass, m.pts, m.w - 0.5, T, 0.185, [0.95, 1.05, 0.9], 6, 1);
   }
   addMesh(base, medGrass, mats.layers.grass, { order: LAYER.marking + 2 });
+  let nCurb = 0;
   for (const line of c.curbs) {
+    if (++nCurb % 6 === 0) yield;
     addDrapedStrip(curb, line, 0.16, 0.15, T, 0, [0.78, 0.77, 0.74]);
     if (line.length < 2) continue;
     const m = Math.floor(line.length / 2), a = line[Math.max(0, m - 1)], b = line[Math.min(line.length - 1, m)];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
     const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const side = ctx.onRoad([mid[0] + nx * 0.6, mid[1] + ny * 0.6]) ? 1 : ctx.onRoad([mid[0] - nx * 0.6, mid[1] - ny * 0.6]) ? -1 : 0;
-    if (side) addDrapedRibbon(gutter, offsetLine(line, side * 0.31), 0.45, T, LIFT.marking - 0.004, [0.62, 0.61, 0.58], 1.5, 0.3);
+    // A slab 3 cm proud of the asphalt rather than a band cut along every ground triangle
+    // (which made the gutters a third of the near ground's triangles).
+    if (side) addDrapedStrip(gutter, offsetLine(line, side * 0.31), 0.45, LIFT.road + 0.03, T, 0, [0.62, 0.61, 0.58], true, 1.5);
   }
   addMesh(detail, curb, mats.curb);
-  addMesh(detail, gutter, mats.layers.path, { order: LAYER.marking - 1 });
+  // A 0.45 m band: near range only (beyond it the band is a pixel or two wide).
+  addMesh(near, gutter, mats.layers.path, { order: LAYER.marking - 1 });
 
   const bumps = new MeshBuilder();
   for (const b of c.bumps) {
@@ -811,6 +925,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   }
   addMesh(detail, bumps, mats.bump);
 
+  yield;
   const stairs = new MeshBuilder(), rails = new MeshBuilder();
   const stepWalks = new MeshBuilder();
   for (const s of c.steps) {
@@ -837,8 +952,11 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   addMesh(base, stepWalks, mats.layers.path, { order: LAYER.path });
   addMesh(detail, rails, mats.metalV);
 
+  yield;
   const fence = new MeshBuilder(), fencePosts = new MeshBuilder(), wallB = new MeshBuilder(), hedge = new MeshBuilder();
+  let nBar = 0;
   for (const b of c.barriers) {
+    if (++nBar % 6 === 0) yield;
     if (b.kind === 'fence') {
       const h = b.h ?? 1.8;
       const rp = resample(b.pts, 3);
@@ -894,17 +1012,22 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       // Visible crowns per 80 m cell: full crowns only close to the camera, light ones beyond.
       const cells = new Map<string, Tree[]>();
       for (const t of list) { const k = Math.floor(t[0] / 80) + ',' + Math.floor(t[1] / 80); if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(t); }
+      // Detailed crowns are one mesh per cell, so only cells with a tree in range are drawn;
+      // the light crowns of the whole chunk are one mesh. Which of the two each tree shows is
+      // decided per tree in the shader (lodFade).
       for (const cl of cells.values()) {
         const cx = cl.reduce((s, t) => s + t[0], 0) / cl.length, cy = cl.reduce((s, t) => s + t[1], 0) / cl.length;
-        for (const [geo, lod] of [[S.trees[kind].leaves, 'full'], [S.trees[kind].lite, 'lite']] as const) {
-          const leaves = instanced(geo, mats.leaves, cl.length, placeTree(cl), false);
-          cl.forEach((t, i) => leaves.setColorAt(i, crown(t)));
-          leaves.userData.cell = [cx, cy];
-          leaves.userData.lod = lod;
-          leaves.visible = false;
-          groups.trees.add(leaves);
-        }
+        const leaves = instanced(S.trees[kind].leaves, mats.leaves, cl.length, placeTree(cl), false);
+        cl.forEach((t, i) => leaves.setColorAt(i, crown(t)));
+        leaves.userData.cell = [cx, cy];
+        leaves.userData.radius = Math.max(...cl.map(t => Math.hypot(t[0] - cx, t[1] - cy)));
+        leaves.userData.reach = 'trees';
+        leaves.visible = false;
+        groups.trees.add(leaves);
       }
+      const lite = instanced(S.trees[kind].lite, mats.leavesFar, list.length, placeTree(list), false);
+      list.forEach((t, i) => lite.setColorAt(i, crown(t)));
+      groups.trees.add(lite);
     }
     // Far away every tree is the same low-poly blob: one draw call per chunk.
     const blob = instanced(S.blob, mats.blob, c.trees.length, placeTree(c.trees), false);
@@ -983,17 +1106,22 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
     let cur: THREE.Mesh[] = [], verts = 0;
     for (const m of list) {
       const n = m.geometry.attributes.position.count;
-      if (cur.length && verts + n > 30000) { parts.push(cur); cur = []; verts = 0; }
+      if (cur.length && verts + n > 24000) { parts.push(cur); cur = []; verts = 0; }
       cur.push(m); verts += n;
     }
     if (cur.length) parts.push(cur);
   }
   for (const list of parts) {
     if (list.length < 2) continue;
-    const geos = list.map(m => {
-      const src = m.geometry.clone();
-      return src.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    });
+    // Copying the parts and joining them are separate steps, with a pause every few parts.
+    const geos: THREE.BufferGeometry[] = [];
+    let copied = 0;
+    for (const m of list) {
+      geos.push(m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
+      copied += m.geometry.attributes.position.count;
+      if (copied > 8000) { copied = 0; yield; }
+    }
+    yield;
     const merged = mergeGeometries(geos);
     for (const x of geos) x.dispose();
     if (!merged) continue;
@@ -1088,25 +1216,17 @@ function nearestStepTop(blocks: ReturnType<typeof stairBlocks>, p: Pt) {
   return best;
 }
 
-/** Walls, roof and rooftop units for one building, seated at the lowest ground point of its footprint. */
-export function pointIn(p: Pt, ring: Pt[]) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i], b = ring[j];
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
-  }
-  return inside;
-}
-
 /** Splits a polyline into the pieces that stay clear of `blocked` points (sampled every metre). */
 export function trimNear(pts: Pt[], blocked: (p: Pt) => boolean): Pt[][] {
   const rp = resample(pts, 1);
   const out: Pt[][] = [];
   let cur: Pt[] = [];
+  // The metre samples are only for testing; each piece keeps just the points where it bends.
+  const flush = () => { if (cur.length >= 2) out.push(simplify(cur, 0.01)); cur = []; };
   for (const p of rp) {
-    if (blocked(p)) { if (cur.length >= 2) out.push(cur); cur = []; } else cur.push(p);
+    if (blocked(p)) flush(); else cur.push(p);
   }
-  if (cur.length >= 2) out.push(cur);
+  flush();
   return out;
 }
 

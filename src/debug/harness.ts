@@ -14,8 +14,6 @@ interface Ctx {
   data: CampusData;
   cart: GolfCart; physics: PhysicsWorld; streamer: WorldStreamer; rig: CameraRig; terrain: Terrain;
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; sunDir: THREE.Vector3;
-  /** Renders the current frame through post-processing at w x h; false when post-processing is off. */
-  post?: (w: number, h: number) => boolean;
 }
 
 export function installHarness(c: Ctx) {
@@ -68,11 +66,11 @@ export function installHarness(c: Ctx) {
       c.sun.position.copy(look).addScaledVector(c.sunDir, 250);
       c.sun.target.position.copy(look);
       c.sun.target.updateMatrixWorld();
-      c.cart.syncVisual(0.016, { pointLights: true });
+      c.cart.syncVisual(0.016);
       c.renderer.shadowMap.needsUpdate = true;
       c.renderer.render(c.scene, c.camera);
       c.renderer.shadowMap.needsUpdate = true;
-      if (!c.post?.(1280, 800)) c.renderer.render(c.scene, c.camera);
+      c.renderer.render(c.scene, c.camera);
       const url = c.renderer.domElement.toDataURL('image/png');
       c.renderer.setPixelRatio(pr); c.renderer.setSize(size.x, size.y, false);
       c.camera.aspect = aspect; c.camera.updateProjectionMatrix();
@@ -82,7 +80,7 @@ export function installHarness(c: Ctx) {
     /** Capture relative to the cart: offsets in cart-local meters (x left, y up, z forward). */
     async captureCart(name: string, eye: [number, number, number], at: [number, number, number] = [0, 0.9, 0]) {
       const root = c.cart.model.root;
-      c.cart.syncVisual(0.016, { pointLights: true });
+      c.cart.syncVisual(0.016);
       root.updateMatrixWorld();
       return h.capture(name, new T(...eye).applyMatrix4(root.matrixWorld), new T(...at).applyMatrix4(root.matrixWorld));
     },

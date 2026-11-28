@@ -31,8 +31,9 @@ export interface CartModel {
   headlightMat: THREE.MeshStandardMaterial;
   brakeMat: THREE.MeshStandardMaterial;
   /** Light cast by the front dual-color heads; its color follows the flash phase. */
-  frontLight: THREE.PointLight;
-  rearLight: THREE.PointLight;
+  /** Red/blue wash the beacons throw on the ground ahead of and behind the cart (see below). */
+  frontGlow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  rearGlow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   headlight: THREE.SpotLight;
   steeringWheel?: THREE.Object3D;
   steeringRest?: THREE.Quaternion;
@@ -319,13 +320,23 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
     leds.push({ mat, glow, red, zone });
   }
 
-  const frontLight = new THREE.PointLight(0xff2020, 0, 20, 2);
-  frontLight.position.set(-0.3, 2.05, 0.6);
-  const rearLight = new THREE.PointLight(0xff2020, 0, 16, 2);
-  rearLight.position.set(0, 2.05, -1.25);
-  root.add(frontLight, rearLight);
+  // The beacons' light on the ground is a flat additive glow, not a scene light. Every light
+  // in a three.js scene adds a loop to the shader of every lit surface on screen, so two point
+  // lights on the cart were paid for by the whole picture. Height follows the contact shadow.
+  const groundGlow = (z: number, size: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    m.position.z = z;
+    m.renderOrder = 11;
+    m.visible = false;
+    root.add(m);
+    return m;
+  };
+  const frontGlow = groundGlow(1.4, 9), rearGlow = groundGlow(-2.0, 7.5);
   // Low beam: wide enough to show parked cars and curbs either side of the lane, reaching about 60 m.
-  const headlight = new THREE.SpotLight(0xfff4dd, 0, 70, 0.75, 0.45, 1.2);
+  // A real light, but only in the scene while switched on (golfCart.ts), for the same reason.
+  const headlight = new THREE.SpotLight(0xfff4dd, 150, 70, 0.75, 0.45, 1.2);
+  headlight.visible = false;
   headlight.position.set(0, 0.72, 1.3);
   headlight.target.position.set(0, 0, 14);
   root.add(headlight, headlight.target);
@@ -335,7 +346,7 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
   root.add(contactShadow);
 
   return {
-    root, contactShadow, leds, wheels, redLeds, blueLeds, rbLeds, whiteLeds, sideLeds, headlightMat, brakeMat, frontLight, rearLight, headlight,
+    root, contactShadow, leds, wheels, redLeds, blueLeds, rbLeds, whiteLeds, sideLeds, headlightMat, brakeMat, frontGlow, rearGlow, headlight,
     steeringWheel, steeringRest: steeringWheel?.quaternion.clone(),
     driverEye: new THREE.Vector3(0.27, 1.5, -0.04),
   };

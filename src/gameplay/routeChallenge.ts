@@ -5,7 +5,7 @@
 // the beacon and route from it.
 import type { CampusData, Pt, Bump, StopLine } from '../world/campusData.ts';
 import { NavGraph } from './navGraph.ts';
-import { pointInRing } from '../world/spatial.ts';
+import { pointInRing, pointInRing as inRing, distToSegment as segDist } from '../world/spatial.ts';
 
 /**
  * `target` is the beacon/reference point; arrival is anywhere within ARRIVAL_M of
@@ -392,17 +392,3 @@ export class RouteChallenge {
   }
 }
 
-function segDist(p: Pt, a: Pt, b: Pt) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-}
-
-function inRing(p: Pt, r: Pt[]) {
-  let q = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i], b = r[j];
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) q = !q;
-  }
-  return q;
-}

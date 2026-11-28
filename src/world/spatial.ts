@@ -1,4 +1,5 @@
-// Small bucketed spatial lookups used while building chunks.
+// 2D map-space helpers: point-in-polygon and distance tests (the one copy; they used to be
+// re-implemented in half a dozen files), and small bucketed lookups used while building chunks.
 import type { Pt } from './campusData.ts';
 
 function bucket<T>(cell: number) {
@@ -59,4 +60,25 @@ export function pointLookup(pts: Pt[], cell = 10) {
       for (const q of b.at([p[0] + dx * cell, p[1] + dy * cell])) if (Math.hypot(q[0] - p[0], q[1] - p[1]) < r) return true;
     return false;
   };
+}
+
+/** Distance from p to the segment a-b. */
+export function distToSegment(p: Pt, a: Pt, b: Pt) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+/** Distance from p to the nearest point of an open polyline. */
+export function distToPolyline(p: Pt, pts: Pt[]) {
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i++) m = Math.min(m, distToSegment(p, pts[i - 1], pts[i]));
+  return m;
+}
+
+/** Distance from p to the outline of a closed ring (inside or outside it). */
+export function distToRing(p: Pt, ring: Pt[]) {
+  let m = Infinity;
+  for (let i = 0; i < ring.length; i++) m = Math.min(m, distToSegment(p, ring[i], ring[(i + 1) % ring.length]));
+  return m;
 }

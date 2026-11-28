@@ -10,6 +10,9 @@ import type { CartModel } from './cartModel.ts';
 const UP_AXIS = 1;
 const FORWARD_AXIS = 2;
 
+/** Brightness of the beacons' wash on the ground (linear, before tone mapping). */
+const GLOW = 0.04;
+
 export class GolfCart {
   body: RAPIER.RigidBody;
   vc: RAPIER.DynamicRayCastVehicleController;
@@ -147,7 +150,7 @@ export class GolfCart {
    * far the frame is between the last two physics steps (0..1): the drawn cart is interpolated
    * between them, so it moves evenly however many fixed steps a frame happened to run.
    */
-  syncVisual(dt: number, quality: { pointLights: boolean }, alpha = 1) {
+  syncVisual(dt: number, alpha = 1) {
     const t = this.body.translation(), q = this.body.rotation();
     this.curT.set(t.x, t.y, t.z); this.curQ.set(q.x, q.y, q.z, q.w);
     if (this.hasPrev && this.prevT.distanceToSquared(this.curT) < 4) {
@@ -164,15 +167,19 @@ export class GolfCart {
       g.position.set(c.x, c.y - len, c.z);
       g.rotation.y = this.vc.wheelSteering(i) ?? 0;
       g.children[0].rotation.x = this.vc.wheelRotation(i) ?? 0;
-      if (i === 0) this.model.contactShadow.position.y = c.y - len - this.cfg.wheelRadiusM + 0.04;
+      if (i === 0) {
+        const y = c.y - len - this.cfg.wheelRadiusM + 0.04;
+        this.model.contactShadow.position.y = y;
+        this.model.frontGlow.position.y = this.model.rearGlow.position.y = y + 0.03;
+      }
     }
     const sw = this.model.steeringWheel;
     // About 1.5 turns lock to lock on a golf-cart rack: wheel angle ~ 9x the road-wheel angle.
     if (sw && this.model.steeringRest) sw.quaternion.copy(this.model.steeringRest).multiply(this.steerQ.setFromAxisAngle(this.yAxis, -this.steerCenter * 9));
-    this.updateLights(dt, quality.pointLights);
+    this.updateLights(dt);
   }
 
-  private updateLights(dt: number, pointLights: boolean) {
+  private updateLights(dt: number) {
     const m = this.model;
     this.lightTime += dt;
     let a = 0, b = 0, cross = 0;
@@ -194,11 +201,10 @@ export class GolfCart {
       l.glow.visible = on > 0;
     }
     const rb = a || b;
-    m.frontLight.color.setRGB(a ? 1 : 0.1, 0.08, b ? 1 : 0.1);
-    m.frontLight.intensity = pointLights ? rb * 4 : 0;
-    m.rearLight.color.setRGB(b ? 1 : 0.1, 0.08, a ? 1 : 0.1);
-    m.rearLight.intensity = pointLights ? rb * 3 : 0;
-    m.headlight.intensity = this.headlightsOn ? 150 : 0;
+    m.frontGlow.visible = m.rearGlow.visible = rb > 0;
+    m.frontGlow.material.color.setRGB(a ? 1 : 0.1, 0.08, b ? 1 : 0.1).multiplyScalar(GLOW);
+    m.rearGlow.material.color.setRGB(b ? 1 : 0.1, 0.08, a ? 1 : 0.1).multiplyScalar(GLOW * 0.75);
+    m.headlight.visible = this.headlightsOn;
     m.headlightMat.emissiveIntensity = this.headlightsOn ? 3 : 0.4;
     m.brakeMat.emissiveIntensity = this.braking ? 4 : this.headlightsOn ? 0.8 : 0.1;
   }

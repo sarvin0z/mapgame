@@ -587,39 +587,58 @@ export function timberTexture() {
 
 /**
  * Building-name signs (UTD style: dark green panel, white serif name, orange
- * rule and "The University of Texas at Dallas" line). One shared 2048 x 4096
- * atlas, 4 x 32 slots of 512 x 128 px, filled on first use.
+ * rule and "The University of Texas at Dallas" line). One shared atlas, 4 slots of
+ * 512 x 128 px per row.
+ *
+ * `prepareSigns` draws every name before play. The atlas used to be filled as chunks were
+ * built, and each new name sent the whole 2048 x 4096 texture to the GPU again: a stall of
+ * about 150 ms every time a chunk with a named building came into range.
  */
-let atlas: { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D; slots: Map<string, number> } | null = null;
+let atlas: { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D; slots: Map<string, number>; capacity: number; h: number } | null = null;
+const SIGN_COLS = 4, SIGN_W = 512, SIGN_H = 128;
+
+function drawSign(g: CanvasRenderingContext2D, name: string, i: number) {
+  const x = (i % SIGN_COLS) * SIGN_W, y = Math.floor(i / SIGN_COLS) * SIGN_H;
+  g.fillStyle = '#154734'; g.fillRect(x, y, SIGN_W, SIGN_H);
+  g.strokeStyle = '#e87500'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 24, y + 92); g.lineTo(x + 488, y + 92); g.stroke();
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 46;
+  g.font = `bold ${size}px Georgia, serif`;
+  while (g.measureText(name).width > 470 && size > 18) { size -= 2; g.font = `bold ${size}px Georgia, serif`; }
+  g.fillText(name, x + 256, y + 52);
+  g.font = '15px Georgia, serif';
+  g.fillText('The University of Texas at Dallas', x + 256, y + 110);
+}
+
+/** Creates the sign atlas with a slot for each of `names` (and a few spare), all drawn. */
+export function prepareSigns(names: string[]): THREE.CanvasTexture {
+  const unique = [...new Set(names)];
+  const rows = Math.max(1, Math.ceil((unique.length + 4) / SIGN_COLS));
+  const c = document.createElement('canvas');
+  c.width = SIGN_COLS * SIGN_W; c.height = rows * SIGN_H;
+  const g = c.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  atlas = { tex, g, slots: new Map(), capacity: rows * SIGN_COLS, h: c.height };
+  unique.forEach((name, i) => { atlas!.slots.set(name, i); drawSign(g, name, i); });
+  return tex;
+}
+
 export function signSlot(name: string): { tex: THREE.CanvasTexture; u0: number; v0: number; u1: number; v1: number } {
-  if (!atlas) {
-    const c = document.createElement('canvas');
-    c.width = 2048; c.height = 4096;
-    const g = c.getContext('2d')!;
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    atlas = { tex, g, slots: new Map() };
-  }
-  let i = atlas.slots.get(name);
+  if (!atlas) prepareSigns([]);
+  const A = atlas!;
+  let i = A.slots.get(name);
   if (i === undefined) {
-    i = atlas.slots.size % 128;
-    atlas.slots.set(name, i);
-    const x = (i % 4) * 512, y = Math.floor(i / 4) * 128, g = atlas.g;
-    g.fillStyle = '#154734'; g.fillRect(x, y, 512, 128);
-    g.strokeStyle = '#e87500'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 24, y + 92); g.lineTo(x + 488, y + 92); g.stroke();
-    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let size = 46;
-    g.font = `bold ${size}px Georgia, serif`;
-    while (g.measureText(name).width > 470 && size > 18) { size -= 2; g.font = `bold ${size}px Georgia, serif`; }
-    g.fillText(name, x + 256, y + 52);
-    g.font = '15px Georgia, serif';
-    g.fillText('The University of Texas at Dallas', x + 256, y + 110);
-    atlas.tex.needsUpdate = true;
+    // A name that was not prepared: drawn now (and the texture sent again).
+    i = A.slots.size % A.capacity;
+    A.slots.set(name, i);
+    drawSign(A.g, name, i);
+    A.tex.needsUpdate = true;
   }
-  const x = (i % 4) * 512, y = Math.floor(i / 4) * 128;
+  const x = (i % SIGN_COLS) * SIGN_W, y = Math.floor(i / SIGN_COLS) * SIGN_H, w = SIGN_COLS * SIGN_W;
   // Canvas textures are flipped (row 0 at v = 1).
-  return { tex: atlas.tex, u0: x / 2048, u1: (x + 512) / 2048, v0: 1 - (y + 128) / 4096, v1: 1 - y / 4096 };
+  return { tex: A.tex, u0: x / w, u1: (x + SIGN_W) / w, v0: 1 - (y + SIGN_H) / A.h, v1: 1 - y / A.h };
 }
 
 /** University Village building numbers 1..72 on bronze plaques, 9 per row (see buildings.ts numberPlaque). */

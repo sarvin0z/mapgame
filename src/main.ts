@@ -1,24 +1,20 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { gradePass } from './graphics/grade.ts';
 import { boostAll, boostTree, boostReflections } from './graphics/reflections.ts';
-import { loadCampus, DRIVABLE, type CampusData } from './world/campusData.ts';
+import { loadCampus } from './world/campusData.ts';
 import { partition, ensureChunks } from './world/chunks.ts';
-import { CampusMaterials, foliageTime, type WorldContext } from './world/campusBuilder.ts';
+import { CampusMaterials, foliageTime } from './world/campusBuilder.ts';
 import { Terrain } from './world/terrain.ts';
 import { loadCartModel } from './vehicle/cartModel.ts';
 import { loadCars } from './world/cars.ts';
 import { loadBuildingModels, loadBuildingSolids, slugOf } from './world/buildingModels.ts';
 import { loadPhotos } from './world/photos.ts';
-import { parkedCars } from './world/extras.ts';
-import { buildLandmarks, suPromenade } from './world/landmarks.ts';
-import { pointInRing } from './world/spatial.ts';
-import { lineLookup, polygonLookup, pointLookup } from './world/spatial.ts';
+import { parkedCars, plinthSteel } from './world/extras.ts';
+import { buildLandmarks, prepareNameSigns } from './world/landmarks.ts';
+import { buildWorldContext, cleanChunks, findSpawn } from './world/context.ts';
+import { destinationPhotos } from './graphics/destinationPhoto.ts';
+import { loader, loading, setLoading } from './ui/loader.ts';
+import { distToPolyline as distToLine } from './world/spatial.ts';
 import { WorldStreamer } from './world/worldStreamer.ts';
-import { centroid } from './world/geometry.ts';
 import type { Pt } from './world/campusData.ts';
 import { initRapier, PhysicsWorld } from './physics/physicsWorld.ts';
 import { GolfCart } from './vehicle/golfCart.ts';
@@ -27,7 +23,7 @@ import { Input } from './input.ts';
 import { CameraRig } from './camera/cameraRig.ts';
 import { Environment, type TimeOfDay } from './graphics/environment.ts';
 import { nightUniform } from './world/occlusion.ts';
-import { PRESETS, ORDER, AdaptiveQuality, type QualityName } from './graphics/quality.ts';
+import { PRESETS, ORDER, AdaptiveQuality, isIntegratedGpu, gpuName, type QualityName } from './graphics/quality.ts';
 import { Hud } from './ui/hud.ts';
 import { Menus } from './ui/menus.ts';
 import { RouteChallenge } from './gameplay/routeChallenge.ts';
@@ -38,70 +34,6 @@ import { cue } from './audio/sfx.ts';
 import { unlockAudio, duckVehicle, muteVehicle, volumes, setVolumes } from './audio/mixer.ts';
 import { TouchControls, bindSoundSettings } from './ui/touchControls.ts';
 import { unproject } from './geo/projection.ts';
-
-const loading = document.getElementById('loading')!;
-const setLoading = (t: string) => { document.getElementById('load-msg')!.textContent = t; };
-
-/**
- * Loading percentage. Real milestones set a floor (`at`) and the ceiling of the current stage
- * (`cap`); between milestones the figure creeps toward the ceiling so it never looks stalled,
- * and the shown number eases toward its target every frame, so it counts up smoothly.
- */
-const loader = (() => {
-  const pct = document.getElementById('load-pct')!.firstChild!, bar = document.getElementById('load-bar')!, meter = loading.querySelector('.load-meter')!;
-  let target = 0, cap = 4, shown = 0, last = performance.now(), stop = false;
-  const tick = (now: number) => {
-    if (stop) return;
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    target = Math.min(cap, target + dt * 2.5);
-    shown += (target - shown) * (1 - Math.exp(-dt * 7));
-    const v = Math.min(100, Math.floor(shown + 0.02));
-    pct.nodeValue = String(v);
-    bar.style.transform = `scaleX(${(shown / 100).toFixed(4)})`;
-    meter.setAttribute('aria-valuenow', String(v));
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  // Frames can stall (a background tab, a long main-thread step); a timer keeps the count moving.
-  const timer = setInterval(() => { if (stop) clearInterval(timer); else if (performance.now() - last > 90) tick(performance.now()); }, 100);
-  return {
-    /** A milestone: progress is at least `at`, and may creep up to `cap` before the next one. */
-    set(at: number, cap2: number, msg?: string) { target = Math.max(target, at); cap = Math.max(cap2, target); shown = Math.max(shown, at - 4); if (msg) setLoading(msg); },
-    /** Lets the browser paint the new figure before a long synchronous step. */
-    paint: () => new Promise<void>(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 80); }),
-    /** Runs the count to 100 %; resolves when it shows. */
-    async finish() { target = cap = 100; for (let i = 0; i < 40 && shown < 99.5; i++) await new Promise(r => setTimeout(r, 16)); stop = true; pct.nodeValue = '100'; bar.style.transform = 'scaleX(1)'; },
-  };
-})();
-
-/**
- * Spawn on the drivable road nearest to a named building, facing along the road.
- * The default is University Village Phase 1 Building 11, home of the UEMR
- * apartment (The Retrograde, 2026-08-21).
- */
-function findSpawn(data: CampusData, terrain: Terrain, landmark: string) {
-  const b = data.buildings.find(b => b.name === landmark || `University Village Building ${b.name}` === landmark);
-  const target = b ? centroid(b.outer) : [0, 0];
-  let best = { d: Infinity, p: [0, 0], h: 0 };
-  for (const r of data.roads) {
-    if (!DRIVABLE.has(r.cls) || r.cls === 'secondary' || r.cls === 'construction' || r.svc === 'driveway') continue;
-    for (let i = 0; i < r.pts.length - 1; i++) {
-      const [a, e] = [r.pts[i], r.pts[i + 1]];
-      const mid = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2];
-      const d = Math.hypot(mid[0] - target[0], mid[1] - target[1]);
-      if (d < best.d && Math.hypot(e[0] - a[0], e[1] - a[1]) > 8) best = { d, p: mid, h: Math.atan2(e[0] - a[0], -(e[1] - a[1])) };
-    }
-  }
-  // Face the way out: toward the end of this way that is nearest a through road
-  // (so a deploying cart heads for the street, not deeper into the lot).
-  const MAIN = new Set(['secondary', 'tertiary', 'unclassified', 'residential']);
-  const mains = data.roads.filter(r => MAIN.has(r.cls));
-  const toMain = (p: number[]) => { let d = Infinity; for (const r of mains) for (const q of r.pts) d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1])); return d; };
-  const way = data.roads.find(r => r.pts.some((q, i) => i < r.pts.length - 1 && Math.hypot((q[0] + r.pts[i + 1][0]) / 2 - best.p[0], (q[1] + r.pts[i + 1][1]) / 2 - best.p[1]) < 1e-6));
-  if (way && toMain(way.pts[0]) < toMain(way.pts[way.pts.length - 1])) best.h += Math.PI;
-  // h is the heading as a rotation about +y applied to the cart's +z forward axis.
-  return { pos: new THREE.Vector3(best.p[0], terrain.heightAt(best.p[0], best.p[1]), -best.p[1]), heading: best.h };
-}
 
 async function main() {
   loader.set(2, 50, 'Loading campus map data…');
@@ -121,69 +53,24 @@ async function main() {
   const chunks = partition(data);
   const tm = terrain.meta;
   ensureChunks(chunks, tm.x0, tm.y0, tm.x0 + (tm.nx - 1) * tm.step, tm.y0 + (tm.ny - 1) * tm.step);
-  const ctx0 = { inBuilding: polygonLookup(data.buildings.filter(b => b.style !== 'canopy').map(b => b.outer)) };
-  const ctx: WorldContext = {
-    buildings: data.buildings,
-    models,
-    lotAllowed: (() => {
-      const near = pointLookup(data.buildings.filter(b => ['apartments', 'dormitory'].includes(b.kind) || /Police|Safety and Grounds|Service Building|Facilities/.test(b.name ?? '')).map(b => centroid(b.outer)), 80);
-      return (p: Pt) => near(p, 80);
-    })(),
-    inPlaza: polygonLookup(data.areas.filter(a => a.kind === 'plaza').map(a => a.outer)),
-    terrain,
-    inParking: polygonLookup(data.areas.filter(a => a.kind === 'parking').map(a => a.outer)),
-    onRoad: lineLookup(data.roads.filter(r => DRIVABLE.has(r.cls)).map(r => ({ pts: r.pts, hw: r.w / 2 }))),
-    onPath: lineLookup(data.roads.filter(r => !DRIVABLE.has(r.cls)).map(r => ({ pts: r.pts, hw: r.w / 2 }))),
-    inBuilding: polygonLookup(data.buildings.filter(b => b.style !== 'canopy').map(b => b.outer)),
-    inWater: polygonLookup(data.areas.filter(a => a.kind === 'water' || a.kind === 'pool').map(a => a.outer)),
-    treeNear: pointLookup(data.treeList.map(t => [t[0], t[1]] as Pt)),
-    cars,
-    isStub: (() => {
-      // Short walk pieces with a free end (no other way meets it) lead nowhere: OSM artefacts.
-      const key = (q: Pt) => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
-      const deg = new Map<string, number>();
-      for (const r of data.roads) for (const q of r.pts) deg.set(key(q), (deg.get(key(q)) ?? 0) + 1);
-      const stubs = new Set<number>();
-      for (const r of data.roads) {
-        if (DRIVABLE.has(r.cls)) continue;
-        let len = 0;
-        for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
-        const freeEnds = [r.pts[0], r.pts[r.pts.length - 1]].filter(q => (deg.get(key(q)) ?? 0) <= 1).length;
-        if (len < 9 && freeEnds >= 1 && !ctx0.inBuilding(r.pts[0]) && !ctx0.inBuilding(r.pts[r.pts.length - 1])) stubs.add(r.id);
-      }
-      return (r: { id: number }) => stubs.has(r.id);
-    })(),
-    junctionNear: (() => {
-      // Ways are split at junctions in OSM, so every way end is a junction (or a dead end).
-      const ends: Pt[] = [];
-      for (const r of data.roads) if (DRIVABLE.has(r.cls) && r.svc !== 'parking_aisle') ends.push(r.pts[0], r.pts[r.pts.length - 1]);
-      return pointLookup(ends, 20);
-    })(),
-  };
-  // Site cleanup the map data needs: lamps mapped in a carriageway, bike racks far from
-  // any pavement, and stunted canopy peaks.
-  // The Student Union's arcade promenade is open paving the cart can use (no trees standing in it).
-  const suBuilding = data.buildings.find(b => b.name === 'Student Union');
-  const promenade = suBuilding ? suPromenade(suBuilding) : null;
-  for (const c of chunks.values()) {
-    if (promenade) c.trees = c.trees.filter(t => !pointInRing([t[0], t[1]], promenade));
-    // Lamps mapped on a parking structure's deck would stand inside it at ground level.
-    c.lamps = c.lamps.filter(p => !ctx.onRoad(p, -0.4) && !ctx.junctionNear(p, 7) && !ctx.inBuilding(p));
-    c.bikeRacks = c.bikeRacks.filter(p => (ctx.onPath(p, 2.5) || ctx.inPlaza(p)) && !ctx.onRoad(p, 0.5));
-    c.trees = c.trees.map(t => [t[0], t[1], Math.max(6, t[2]), Math.max(2.4, t[3], t[2] * 0.3), t[4]] as typeof t);
-  }
+  const ctx = buildWorldContext(data, terrain, models, cars);
+  cleanChunks(chunks, data, ctx);
 
   // Reversed-Z depth (float depth, near plane at 1) removes the z-fighting ("flicker") between
   // nearly coplanar facade layers at a distance. Without EXT_clip_control, fall back to log depth.
-  let renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: true });
+  // Multisampling is fixed when the context is created. It costs an integrated GPU a lot of
+  // memory bandwidth, so it is off there unless asked for (?aa=1; ?aa=0 turns it off anywhere).
+  const integrated = isIntegratedGpu(gpuName());
+  const antialias = params.has('aa') ? params.get('aa') !== '0' : !integrated;
+  let renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance', reversedDepthBuffer: true });
   if (!renderer.capabilities.reversedDepthBuffer) {
     renderer.dispose();
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
+    renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
   }
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.info.autoReset = false; // accumulate across composer passes; reset per frame
+  renderer.info.autoReset = false; // reset once per frame in the frame loop
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
   document.getElementById('app')!.appendChild(renderer.domElement);
@@ -192,19 +79,22 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.15, 6000);
   const mats = new CampusMaterials();
   const env = new Environment(scene, renderer, mats, terrain);
+  prepareNameSigns(data.buildings, mats);
   // Sky reflections on glass, glossy facades, paint and water (see reflections.ts).
   boostReflections(mats.carBody, 3);
+  boostReflections(mats.carBodyFar, 3);
   boostReflections(mats.layers.water, 2.5);
   boostAll(mats);
   // Not the cart: its clear polycarbonate windshield, boosted, flashed white across the open cabin as the cart moved.
   for (const m of models.values()) boostTree(m);
 
-  let quality: QualityName = (params.get('quality') as QualityName) ?? 'medium';
+  // Integrated GPUs start on Low rather than spending the first seconds of a drive finding out.
+  let quality: QualityName = (params.get('quality') as QualityName) ?? (integrated ? 'low' : 'medium');
   if (!ORDER.includes(quality)) quality = 'medium';
   const adaptive = new AdaptiveQuality(quality);
   if (params.has('quality')) adaptive.enabled = false;
 
-  const streamer = new WorldStreamer(chunks, mats, ctx, { viewDistance: PRESETS[quality].viewDistance, detailDistance: PRESETS[quality].detailDistance, nearDistance: PRESETS[quality].nearDistance, treeFullDistance: PRESETS[quality].treeFullDistance });
+  const streamer = new WorldStreamer(chunks, mats, ctx, { viewDistance: PRESETS[quality].viewDistance, detailDistance: PRESETS[quality].detailDistance, nearDistance: PRESETS[quality].nearDistance, treeFullDistance: PRESETS[quality].treeFullDistance, carFullDistance: PRESETS[quality].carFullDistance });
   scene.add(streamer.root);
 
   const physics = new PhysicsWorld(R, chunks, terrain);
@@ -264,6 +154,8 @@ async function main() {
   const beacon = makeBeacon();
   scene.add(beacon);
   let menuOpen = true;
+  /** Set by measurement scripts (through __sim.paused): the frame loop and background jobs stand still. */
+  let paused = false;
   let shownResult = false;
   /** Destination the beacon and map overlay were last set up for (changes at each stop of a gauntlet). */
   let legDest: typeof rc.dest = null;
@@ -327,51 +219,12 @@ async function main() {
   const lastHit = new THREE.Vector3(Infinity, 0, 0);
   let lastHitT = -Infinity, replanT = 0;
 
-  /**
-   * A photo of a destination for the dispatch cards, rendered from the game: from the
-   * road or walk point 25-70 m from its outline with the fewest other buildings in the
-   * way, looking at it. Drawn straight to the canvas at 384x216 and read back as JPEG
-   * before the browser paints, so the screen never shows it.
-   */
-  const shotCanvas = document.createElement('canvas');
-  shotCanvas.width = 384; shotCanvas.height = 216;
-  const shotCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.5, 3000);
-  const inRing = (p: Pt, r: Pt[]) => { let q = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) q = !q; } return q; };
-  const solid = data.buildings.filter(b => b.style !== 'canopy' && !b.minH);
-  async function destinationPhoto(d: { outlines: Pt[][]; kind: string }): Promise<string | null> {
-    await new Promise(r => requestAnimationFrame(r));
-    const ring = d.outlines[0];
-    const c: Pt = [ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length];
-    const near = (p: Pt) => { let m = Infinity; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)); m = Math.min(m, Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1])); } return m; };
-    const lot = d.kind === 'lot';
-    let best: { p: Pt; score: number } | null = null;
-    for (const r of data.roads) for (const p of r.pts) {
-      const dist = near(p);
-      if (dist < (lot ? 15 : 25) || dist > 70) continue;
-      const nearby = solid.filter(b => Math.hypot(b.outer[0][0] - p[0], b.outer[0][1] - p[1]) < 200);
-      if (nearby.some(b => inRing(p, b.outer))) continue;
-      let blocked = 0;
-      for (let t = 0.1; t < 0.9; t += 0.1) { const q: Pt = [p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t]; if (!inRing(q, ring) && nearby.some(b => b.outer !== ring && inRing(q, b.outer))) blocked++; }
-      const score = -blocked * 3 - Math.abs(dist - 42) * 0.05;
-      if (!best || score > best.score) best = { p, score };
-    }
-    const eye = best?.p ?? [c[0] + 50, c[1] - 50];
-    const gy = terrain.heightAt(c[0], c[1]);
-    shotCam.position.set(eye[0], terrain.heightAt(eye[0], eye[1]) + (lot ? 14 : 4), -eye[1]);
-    shotCam.lookAt(c[0], gy + (lot ? 0 : 6), -c[1]);
-    shotCam.updateMatrixWorld();
-    streamer.update(shotCam.position, 0);
-    env.follow(new THREE.Vector3(c[0], gy, -c[1]));
-    env.sun.target.updateMatrixWorld();
-    const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
-    renderer.setPixelRatio(1); renderer.setSize(384, 216, false);
-    renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, shotCam);
-    shotCanvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, 384, 216);
-    renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false);
-    streamer.update(camera.position, 0);
-    return shotCanvas.toDataURL('image/jpeg', 0.86);
-  }
+  const destinationPhoto = destinationPhotos({
+    data, terrain, streamer, renderer, scene,
+    camera, follow: p => { env.follow(p); env.sun.target.updateMatrixWorld(); },
+    idle: () => menuOpen && !paused,
+    done: () => { bakedVersion = -1; },
+  });
 
   // Time of day: sky and light (Environment), street lamps, lit windows and headlights.
   const glass: THREE.MeshStandardMaterial[] = [];
@@ -389,16 +242,6 @@ async function main() {
   // One time of day, golden hour, so the sun shadows can be baked (see the frame loop).
   applyTime('golden');
 
-  // Post-processing (bloom for emergency lights) on high quality only.
-  // Multisampled half-float target so the post chain keeps MSAA and HDR highlights.
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 2 }));
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.16, 0.3, 4.0); // sun glare, lamp glow and the emergency LEDs
-  // Bloom (strength ~0.14 at golden hour, barely visible) cost a full mip chain per frame; left out.
-  bloom.enabled = false;
-  composer.addPass(new OutputPass());
-  composer.addPass(gradePass());
-
   function applyQuality(name: QualityName) {
     const p = PRESETS[name];
     const shadowsChanged = renderer.shadowMap.enabled !== p.shadows;
@@ -406,7 +249,7 @@ async function main() {
     // Changing the pixel ratio resizes the canvas, which shows a black frame; only do it
     // when the ratio actually changes.
     const pr = Math.min(devicePixelRatio, p.pixelRatioCap);
-    if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); composer.setPixelRatio(pr); }
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
     renderer.shadowMap.enabled = p.shadows;
     env.sun.castShadow = p.shadows;
     if (p.shadows && env.sun.shadow.mapSize.x !== p.shadowMapSize) {
@@ -418,12 +261,13 @@ async function main() {
     streamer.settings.detailDistance = p.detailDistance;
     streamer.settings.nearDistance = p.nearDistance;
     streamer.settings.treeFullDistance = p.treeFullDistance;
+    streamer.settings.carFullDistance = p.carFullDistance;
     env.setShadowExtent(p.shadowExtent);
+    streamer.shadowReach = p.shadowExtent + 150;
     bakedVersion = -1;
     camera.far = p.viewDistance + 3000;
     camera.updateProjectionMatrix();
     env.setViewDistance(p.viewDistance);
-    bloom.enabled = p.bloom;
     // Recompiling every shader drew black frames until each program was rebuilt; it is
     // only needed when shadows are switched on or off.
     if (shadowsChanged) scene.traverse(o => { if ((o as THREE.Mesh).material) ((o as THREE.Mesh).material as THREE.Material).needsUpdate = true; });
@@ -463,7 +307,6 @@ async function main() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
-    composer.setSize(innerWidth, innerHeight);
   });
 
   loader.set(68, 86, 'Streaming nearby chunks…');
@@ -476,17 +319,67 @@ async function main() {
   // loading screen, then reveal. Uncompiled programs were drawing nothing on first use.
   loader.set(88, 97, 'Preparing graphics…');
   await loader.paint();
-  cart.syncVisual(0, { pointLights: PRESETS[quality].pointLights });
+  // The world materials' textures go to the GPU now, behind the loading screen, not when
+  // their first surface drives into view.
+  {
+    const seen = new Set<THREE.Texture>();
+    const send = (m: THREE.Material | THREE.Material[] | undefined) => {
+      for (const one of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(one)) {
+        const t = v as THREE.Texture;
+        if (t?.isTexture && t.image && !seen.has(t)) { seen.add(t); renderer.initTexture(t); }
+      }
+    };
+    for (const v of Object.values(mats)) {
+      if (v instanceof THREE.Material) send(v);
+      else if (v && typeof v === 'object' && !(v instanceof THREE.Texture)) for (const w of Object.values(v)) if (w instanceof THREE.Material) send(w);
+    }
+  }
+  cart.syncVisual(0);
   rig.update(cart, 0.016, 0);
   env.follow(cart.position(new THREE.Vector3()));
   // The first frames compile what the opening view needs; everything else in view range
   // compiles in the background (parallel compile) while the menu is up.
+  streamer.warmDraw(renderer, camera, scene);
+  // Every world material once, whether or not anything near the start uses it, so that no
+  // shader is compiled for the first time while driving (a material first met in a far chunk
+  // was an occasional 300 ms stall).
+  {
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+    tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    const all = new THREE.Group();
+    const add = (m: THREE.Material) => {
+      for (const receive of [true, false]) { const mesh = new THREE.Mesh(tri, m); mesh.receiveShadow = receive; all.add(mesh); }
+      const inst = new THREE.InstancedMesh(tri, m, 1);
+      inst.setColorAt(0, new THREE.Color(1, 1, 1));
+      all.add(inst);
+    };
+    for (const v of Object.values(mats)) {
+      if (v instanceof THREE.ShaderMaterial) continue;
+      if (v instanceof THREE.Material) add(v);
+      else if (v && typeof v === 'object' && !(v instanceof THREE.Texture)) for (const w of Object.values(v)) if (w instanceof THREE.Material) add(w);
+    }
+    add(plinthSteel);
+    streamer.warmObjects(renderer, camera, scene, [all]);
+    tri.dispose();
+  }
+  // The building models too (about 70, sharing a few dozen textures): each one's first draw
+  // otherwise costs 40-200 ms as its textures upload and the driver builds shader variants for
+  // its vertex layout. They are never unloaded once seen, so this only moves that cost here.
+  streamer.warmObjects(renderer, camera, scene, [...models.values()]);
   renderer.shadowMap.needsUpdate = true;
   for (let i = 0; i < 2; i++) {
-    if (PRESETS[quality].bloom) composer.render(0.016); else renderer.render(scene, camera);
+    renderer.render(scene, camera);
     await new Promise(r => requestAnimationFrame(r));
   }
   void renderer.compileAsync(scene, camera).catch(() => {});
+  // The headlight is only in the scene while it is on, and a light joining the scene means new
+  // shader programs. Build those now, behind the menu, so the first press of K does not stall.
+  cart.model.headlight.visible = true;
+  void renderer.compileAsync(scene, camera).catch(() => {});
+  cart.model.headlight.visible = cart.headlightsOn;
   console.info(`[load] fetch ${Math.round(T_LOAD.fetched - T_LOAD.start)} ms, setup ${Math.round(tWarm - T_LOAD.fetched)} ms, warm ${Math.round(tCompile - tWarm)} ms, compile ${Math.round(performance.now() - tCompile)} ms`);
   menus.restoreSettings();
   setLoading('Ready');
@@ -508,7 +401,7 @@ async function main() {
 
   // Exposed for automated browser checks and debugging.
   // `freezeFoliage` (seconds) holds the wind sway still for frame-difference flicker checks.
-  const sim = { cart, physics, streamer, rig, renderer, scene, camera, data, terrain, spawn, composer, bloom, freezeFoliage: null as number | null };
+  const sim = { cart, physics, streamer, rig, renderer, scene, camera, data, terrain, spawn, freezeFoliage: null as number | null, get paused() { return paused; }, set paused(v: boolean) { paused = v; } };
   (window as any).__sim = sim;
   if (import.meta.env.DEV) {
     const { installHarness } = await import('./debug/harness.ts');
@@ -517,23 +410,19 @@ async function main() {
     const { attachSceneMark } = await import('./dev/scenemark.js');
     attachSceneMark({
       renderer, scene, camera,
-      render: () => { if (PRESETS[quality].bloom) composer.render(0.016); else renderer.render(scene, camera); },
+      render: () => renderer.render(scene, camera),
       ignore: o => o.layers.mask === 2,
       onModeChange: active => { marking = active; },
     });
     installHarness({
       data, cart, physics, streamer, rig, terrain, renderer, scene, camera, sun: env.sun, sunDir: env.sunDir,
-      post: (w, h) => {
-        if (!PRESETS[quality].bloom) return false;
-        composer.setPixelRatio(1); composer.setSize(w, h); composer.render(0.016);
-        composer.setPixelRatio(Math.min(devicePixelRatio, PRESETS[quality].pixelRatioCap)); composer.setSize(innerWidth, innerHeight);
-        return true;
-      },
     });
   }
 
   function frame(now: number) {
     requestAnimationFrame(frame);
+    // Measurement scripts (tests/visual) run the frame's parts themselves.
+    if (sim.paused) { last = now; return; }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const t0 = performance.now();
@@ -565,11 +454,12 @@ async function main() {
 
     foliageTime.value = sim.freezeFoliage ?? now / 1000;
     mats.layers.water.normalMap?.offset.set(foliageTime.value * 0.012, foliageTime.value * 0.008);
-    cart.syncVisual(dt, { pointLights: PRESETS[quality].pointLights }, Math.min(1, acc / FIXED));
+    cart.syncVisual(dt, Math.min(1, acc / FIXED));
     rig.update(cart, dt, now / 1000);
     camPos.copy(camera.position);
     streamer.update(camPos);
-    streamer.uploadNext(renderer, camera);
+    streamer.prepare(renderer, camera, scene);
+    physics.work();
     // Baked sun shadows: the cart and pedestrians cast none (they have contact shadows),
     // so the map only changes when the area around the player does. It is re-rendered
     // when the player has moved a third of its width from where it was baked, or the
@@ -584,11 +474,9 @@ async function main() {
       shadowFrame++;
     }
 
-    // Bloom: a little lamp glow at night; nearly none at midday, where it hazed the horizon on High.
-    bloom.strength = 0.14;
     renderer.info.reset();
     const tr = performance.now();
-    if (PRESETS[quality].bloom) composer.render(dt); else renderer.render(scene, camera);
+    renderer.render(scene, camera);
     renderMs = performance.now() - tr;
 
     const f = cart.forward(new THREE.Vector3());
@@ -707,17 +595,6 @@ async function main() {
     }
   }
   requestAnimationFrame(frame);
-}
-
-/** Distance from p to the nearest point of a polyline (map coordinates). */
-function distToLine(p: Pt, pts: Pt[]) {
-  let m = Infinity;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
-    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
-    m = Math.min(m, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
-  }
-  return m;
 }
 
 /** Destination marker: a tall translucent light column with a ground ring. */

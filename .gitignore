@@ -7,3 +7,6 @@ data/refs/
 artifacts/qa/*.png
 
 .scenemark/
+
+# Screenshots from npm run test:compare
+tests/visual/out/

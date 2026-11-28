@@ -4,6 +4,7 @@
 // edge runs through a parking lot, so the cart can always turn off a road
 // where a real driveway or crossing exists.
 import type { Pt } from './campusData.ts';
+import { pointInRing, distToSegment as segDist } from './spatial.ts';
 
 interface RoadLike { id: number; cls: string; svc?: string; w: number; pts: Pt[] }
 interface AreaLike { kind: string; outer: Pt[] }
@@ -16,24 +17,9 @@ export function isCurbed(r: RoadLike) {
   return CURBED.has(r.cls) && !(r.cls === 'service' && UNCURBED_SERVICE.has(r.svc ?? ''));
 }
 
-function pointInRing(p: Pt, ring: Pt[]) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i], b = ring[j];
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
-  }
-  return inside;
-}
-
 function segParam(p: Pt, a: Pt, b: Pt) {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
   return ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2;
-}
-
-function segDist(p: Pt, a: Pt, b: Pt) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
 class Grid<T> {

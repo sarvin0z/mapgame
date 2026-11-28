@@ -1,0 +1,21 @@
+{
+  "about": "Limits checked by `npm run test:perf`. Per preset: the most triangles (thousands) and draw calls any measured view may draw. drive: the longest single frame part (ms) allowed during the scripted drive. Set a little above what the game measures today so that a regression fails; lower them as the game gets cheaper, never raise them to make a change pass. The goal for integrated GPUs is 300k triangles and 150 draw calls.",
+  "medium": {
+    "ktris": 800,
+    "calls": 500
+  },
+  "low": {
+    "ktris": 585,
+    "calls": 355
+  },
+  "performance": {
+    "ktris": 430,
+    "calls": 265
+  },
+  "drive": {
+    "build": 45,
+    "upload": 60,
+    "physics": 20,
+    "draw": 90
+  }
+}

@@ -205,17 +205,47 @@ export function addDrapedRibbon(mb: MeshBuilder, pts: Pt[], width: number, terra
       addDrapedDisc(mb, pts[i], width / 2, terrain, lift, color, uvScale);
     }
   }
-  const rp = resample(pts, 4);
+  // Draping cuts the ribbon along the ground's triangles, so the way itself only needs a
+  // vertex where it bends (long segments are split at 16 m to keep each piece's search small).
+  const rp = resample(pts, 16);
   const { left, right } = ribbonEdges(rp, width);
   let dist = 0;
   for (let i = 0; i < rp.length - 1; i++) {
     const seg = Math.hypot(rp[i + 1][0] - rp[i][0], rp[i + 1][1] - rp[i][1]);
     const v0 = dist / uvScale, v1 = (dist + seg) / uvScale;
-    const a = right[i], b = left[i], c = left[i + 1], d = right[i + 1];
-    drapeTriangle(mb, [a, b, c], [[0, v0], [uAcross, v0], [uAcross, v1]], terrain, lift, color);
-    drapeTriangle(mb, [a, c, d], [[0, v0], [uAcross, v1], [0, v1]], terrain, lift, color);
+    drapeQuad(mb, [right[i], left[i], left[i + 1], right[i + 1]], [[0, v0], [uAcross, v0], [uAcross, v1], [0, v1]], terrain, lift, color);
     dist += seg;
   }
+}
+
+/**
+ * A map-space quad (a, b, c, d in order) on the ground. Cut once as a whole where it is convex,
+ * which makes about half the pieces of cutting its two triangles separately.
+ */
+export function drapeQuad(mb: MeshBuilder, q: Pt[], uvs: number[][], terrain: HeightSource, lift: number, color: number[]) {
+  const [a, b, c, d] = q;
+  const cross = (o: Pt, p: Pt, r: Pt) => (p[0] - o[0]) * (r[1] - o[1]) - (p[1] - o[1]) * (r[0] - o[0]);
+  const s1 = cross(a, b, c), s2 = cross(b, c, d), s3 = cross(c, d, a), s4 = cross(d, a, b);
+  const convex = (s1 > 1e-9 && s2 > 1e-9 && s3 > 1e-9 && s4 > 1e-9) || (s1 < -1e-9 && s2 < -1e-9 && s3 < -1e-9 && s4 < -1e-9);
+  if (!convex) {
+    drapeTriangle(mb, [a, b, c], [uvs[0], uvs[1], uvs[2]], terrain, lift, color);
+    drapeTriangle(mb, [a, c, d], [uvs[0], uvs[2], uvs[3]], terrain, lift, color);
+    return;
+  }
+  // UVs: each half of the quad (either side of the diagonal a-c) keeps its own mapping; the
+  // two agree along the diagonal.
+  const map = (A: Pt, B: Pt, C: Pt, ua: number[], ub: number[], uc: number[]) => {
+    const det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+    return (p: Pt) => {
+      const l1 = ((B[1] - C[1]) * (p[0] - C[0]) + (C[0] - B[0]) * (p[1] - C[1])) / det;
+      const l2 = ((C[1] - A[1]) * (p[0] - C[0]) + (A[0] - C[0]) * (p[1] - C[1])) / det;
+      const l3 = 1 - l1 - l2;
+      return [ua[0] * l1 + ub[0] * l2 + uc[0] * l3, ua[1] * l1 + ub[1] * l2 + uc[1] * l3];
+    };
+  };
+  const m1 = map(a, b, c, uvs[0], uvs[1], uvs[2]), m2 = map(a, c, d, uvs[0], uvs[2], uvs[3]);
+  const side = Math.sign(cross(a, c, b));
+  drapeConvex(mb, q, p => (cross(a, c, p) * side >= 0 ? m1(p) : m2(p)), terrain, lift, color);
 }
 
 /** Clips a convex polygon to an axis-aligned rectangle (Sutherland–Hodgman). */
@@ -258,6 +288,11 @@ export function drapeTriangle(mb: MeshBuilder, tri: Pt[], uvs: number[][], terra
     const l3 = 1 - l1 - l2;
     return [uvs[0][0] * l1 + uvs[1][0] * l2 + uvs[2][0] * l3, uvs[0][1] * l1 + uvs[1][1] * l2 + uvs[2][1] * l3];
   };
+  drapeConvex(mb, tri, uvAt, terrain, lift, color);
+}
+
+/** As drapeTriangle, for any convex map-space polygon; `uvAt` gives the UV of a point in it. */
+export function drapeConvex(mb: MeshBuilder, tri: Pt[], uvAt: (p: Pt) => number[], terrain: HeightSource, lift: number, color: number[]) {
   const emit = (piece: Pt[]) => {
     if (piece.length < 3) return;
     const v = piece.map(p => [p[0], terrain.heightAt(p[0], p[1]) + lift, -p[1]]);
@@ -271,8 +306,10 @@ export function drapeTriangle(mb: MeshBuilder, tri: Pt[], uvs: number[][], terra
   const g = terrain.grid;
   if (!g) { emit(tri); return; }
   const s = g.step;
-  const i0 = Math.floor((Math.min(A[0], B[0], C[0]) - g.x0) / s), i1 = Math.floor((Math.max(A[0], B[0], C[0]) - g.x0) / s);
-  const j0 = Math.floor((Math.min(A[1], B[1], C[1]) - g.y0) / s), j1 = Math.floor((Math.max(A[1], B[1], C[1]) - g.y0) / s);
+  let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
+  for (const p of tri) { xa = Math.min(xa, p[0]); xb = Math.max(xb, p[0]); ya = Math.min(ya, p[1]); yb = Math.max(yb, p[1]); }
+  const i0 = Math.floor((xa - g.x0) / s), i1 = Math.floor((xb - g.x0) / s);
+  const j0 = Math.floor((ya - g.y0) / s), j1 = Math.floor((yb - g.y0) / s);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const cx = g.x0 + i * s, cy = g.y0 + j * s;
     const piece = clipToRect(tri, cx, cy, cx + s, cy + s);
@@ -296,18 +333,23 @@ export function addDrapedPolygon(mb: MeshBuilder, outer: Pt[], holes: Pt[][], te
 }
 
 /** Solid strip (curb, step, wall) of a given cross-section following the terrain along a polyline. */
-export function addDrapedStrip(mb: MeshBuilder, pts: Pt[], width: number, height: number, terrain: HeightSource, base: number, color: number[], sides = true) {
+export function addDrapedStrip(mb: MeshBuilder, pts: Pt[], width: number, height: number, terrain: HeightSource, base: number, color: number[], sides = true, topUvScale?: number) {
   if (pts.length < 2) return;
-  const rp = resample(pts, 2);
-  const { left, right } = ribbonEdges(rp, width);
   const H = (p: Pt) => terrain.heightAt(p[0], p[1]) + base;
+  // Sampled every 2 m, then thinned: a point stays only where leaving it out would move the
+  // strip more than 2 cm sideways or up or down. Straight curbs on even ground become long boxes.
+  const fine = resample(pts, 2);
+  const rp = thin(fine.map(p => [p[0], p[1], H(p)]), 0.02).map(p => [p[0], p[1]] as Pt);
+  const { left, right } = ribbonEdges(rp, width);
   let dist = 0;
   for (let i = 0; i < rp.length - 1; i++) {
     const seg = Math.hypot(rp[i + 1][0] - rp[i][0], rp[i + 1][1] - rp[i][1]);
     const L0 = left[i], L1 = left[i + 1], R0 = right[i], R1 = right[i + 1];
     const hl0 = H(L0), hl1 = H(L1), hr0 = H(R0), hr1 = H(R1);
     const top = [[R0[0], hr0 + height, -R0[1]], [L0[0], hl0 + height, -L0[1]], [L1[0], hl1 + height, -L1[1]], [R1[0], hr1 + height, -R1[1]]];
-    mb.quad(top[0], top[1], top[2], top[3], faceUp(top[0], top[1], top[2]), [[0, dist], [width, dist], [width, dist + seg], [0, dist + seg]], color);
+    // Top UVs in metres, or (with topUvScale) across 0..width/scale and along in tiles of that size.
+    const k = topUvScale ?? 1;
+    mb.quad(top[0], top[1], top[2], top[3], faceUp(top[0], top[1], top[2]), [[0, dist / k], [width / k, dist / k], [width / k, (dist + seg) / k], [0, (dist + seg) / k]], color);
     if (sides) {
       for (const [P0, P1, h0, h1] of [[L0, L1, hl0, hl1], [R1, R0, hr1, hr0]] as const) {
         const dx = P1[0] - P0[0], dy = P1[1] - P0[1], l = Math.hypot(dx, dy) || 1;
@@ -327,11 +369,30 @@ function turnAngle(pts: Pt[], i: number) {
 }
 
 /** A disc lying on the terrain (road caps, tree pits). UVs in meters / uvScale. */
-export function addDrapedDisc(mb: MeshBuilder, c: Pt, r: number, terrain: HeightSource, lift: number, color: number[], uvScale = 4, seg = 14) {
-  for (let k = 0; k < seg; k++) {
-    const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
-    const p1: Pt = [c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r], p2: Pt = [c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r];
-    const tri: Pt[] = [c, p1, p2];
-    drapeTriangle(mb, tri, tri.map(p => [p[0] / uvScale, p[1] / uvScale]), terrain, lift, color);
+export function addDrapedDisc(mb: MeshBuilder, c: Pt, r: number, terrain: HeightSource, lift: number, color: number[], uvScale = 4, seg = r < 1.5 ? 8 : r < 4 ? 12 : 14) {
+  // Cut as one polygon: each ground triangle it covers gets one piece, not one per wedge.
+  const ring: Pt[] = [];
+  for (let k = 0; k < seg; k++) { const a = (k / seg) * Math.PI * 2; ring.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]); }
+  drapeConvex(mb, ring, p => [p[0] / uvScale, p[1] / uvScale], terrain, lift, color);
+}
+
+/** Douglas-Peucker on 3D points: drops points closer than `tol` to the line through their neighbours. */
+export function thin(pts: number[][], tol: number): number[][] {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i0, i1] = stack.pop()!;
+    const a = pts[i0], b = pts[i1];
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l2 = dx * dx + dy * dy + dz * dz || 1;
+    let worst = -1, max = tol * tol;
+    for (let i = i0 + 1; i < i1; i++) {
+      const p = pts[i], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy + (p[2] - a[2]) * dz) / l2));
+      const d2 = (p[0] - a[0] - dx * t) ** 2 + (p[1] - a[1] - dy * t) ** 2 + (p[2] - a[2] - dz * t) ** 2;
+      if (d2 > max) { max = d2; worst = i; }
+    }
+    if (worst >= 0) { keep[worst] = 1; stack.push([i0, worst], [worst, i1]); }
   }
+  return pts.filter((_, i) => keep[i]);
 }

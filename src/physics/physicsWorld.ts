@@ -26,6 +26,9 @@ const PASSABLE_MIN_HEIGHT = 2.4;
 /** Height of a standard curb above the road surface (m). */
 export const CURB_HEIGHT = 0.15;
 
+/** Chunks nearer than this (m, measured as in `stream`) get all their colliders at once. */
+const IMMEDIATE_RADIUS = 40;
+
 export class PhysicsWorld {
   world: RAPIER.World;
   private chunkBodies = new Map<string, RAPIER.RigidBody>();
@@ -51,25 +54,47 @@ export class PhysicsWorld {
     this.world.createCollider(R.ColliderDesc.cuboid(6000, 1, 6000).setTranslation(0, terrain.meta.minM - 30, 0), ground);
   }
 
+  /** Chunks whose colliders are still being created, nearest first. */
+  private pending: { body: RAPIER.RigidBody; steps: Generator<void, void, void>; d: number }[] = [];
+
+  /**
+   * Creates colliders for chunks that entered range, for up to `budgetMs` this frame. A whole
+   * chunk at once took up to 23 ms (a dropped frame) every time one came into range.
+   */
+  work(budgetMs = 1.5) {
+    const t0 = performance.now();
+    while (this.pending.length && performance.now() - t0 < budgetMs) {
+      if (this.pending[0].steps.next().done) this.pending.shift();
+    }
+  }
+
   /** Adds/removes chunk colliders so only chunks near `x, z` (world coords) are simulated. */
   stream(x: number, z: number) {
     const fx = x, fy = -z;
     for (const [key, c] of this.chunks) {
       const d = Math.hypot(c.center[0] - fx, c.center[1] - fy) - CHUNK_SIZE * 0.7;
       const body = this.chunkBodies.get(key);
-      if (d < this.colliderRadius && !body) this.chunkBodies.set(key, this.buildChunkColliders(c));
-      else if (d > this.colliderRadius + 80 && body) {
+      if (d < this.colliderRadius && !body) {
+        const made = this.world.createRigidBody(this.R.RigidBodyDesc.fixed());
+        this.chunkBodies.set(key, made);
+        const steps = this.buildChunkColliders(c, made);
+        // Chunks the cart could reach within a few seconds are solid at once (starts, resets);
+        // the rest, still a block or more away, are filled in a slice per frame by `work`.
+        if (d < IMMEDIATE_RADIUS) { while (!steps.next().done); } else this.pending.push({ body: made, steps, d });
+      } else if (d > this.colliderRadius + 80 && body) {
+        this.pending = this.pending.filter(p => p.body !== body);
         this.world.removeRigidBody(body);
         this.chunkBodies.delete(key);
       }
     }
+    this.pending.sort((a, b) => a.d - b.d);
     this.stats.chunks = this.chunkBodies.size;
     this.stats.colliders = this.world.colliders.len();
   }
 
-  private buildChunkColliders(c: ChunkContent): RAPIER.RigidBody {
+  /** Creates a chunk's colliders on `body`, pausing (yield) between pieces of work. */
+  private *buildChunkColliders(c: ChunkContent, body: RAPIER.RigidBody): Generator<void, void, void> {
     const R = this.R, T = this.terrain, W = this.world;
-    const body = W.createRigidBody(R.RigidBodyDesc.fixed());
     const post = (p: Pt, h: number, r: number) => W.createCollider(R.ColliderDesc.cylinder(h / 2, r).setTranslation(p[0], T.heightAt(p[0], p[1]) + h / 2, -p[1]), body);
     const yawQ = (ang: number) => ({ x: 0, y: Math.sin(ang / 2), z: 0, w: Math.cos(ang / 2) });
     const segmentBox = (a: Pt, e: Pt, h: number, halfT: number, base?: number) => {
@@ -80,6 +105,7 @@ export class PhysicsWorld {
     };
 
     for (const b of c.buildings) {
+      yield;
       if (b.name === 'The Plinth') {
         const { columnTop, columns, yaw } = plinthLayout(b, T);
         for (const { point: [x, y], width } of columns) {
@@ -173,16 +199,20 @@ export class PhysicsWorld {
         }
       }
     }
+    yield;
     for (const bar of c.barriers) {
       const h = bar.h ?? (bar.kind === 'fence' ? 1.8 : bar.kind === 'hedge' ? 1.2 : 1.0);
       const rp = resample(bar.pts, 4);
       for (let i = 0; i < rp.length - 1; i++) segmentBox(rp[i], rp[i + 1], h, bar.kind === 'hedge' ? 0.5 : 0.15);
     }
     // Curbs: a strip mesh per run that the wheels climb (15 cm) and the chassis clears.
+    let nc = 0;
     for (const line of c.curbs) {
       const m = stripMesh(line, 0.2, CURB_HEIGHT, T);
       if (m) W.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices).setFriction(0.9), body);
+      if (++nc % 4 === 0) yield;
     }
+    yield;
     for (const b of c.bumps) {
       const { left, right, base } = bumpSolid(b, T);
       const pts: number[] = [];
@@ -213,6 +243,7 @@ export class PhysicsWorld {
         if (m) W.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices), body);
       }
     }
+    yield;
     for (const p of c.lamps) post(p, 7, 0.12);
     for (const p of c.bollards) post(p, 1.0, 0.12);
     for (const p of c.bikeRacks) post(p, 0.9, 0.3);
@@ -221,10 +252,12 @@ export class PhysicsWorld {
       if (sm) W.createCollider(R.ColliderDesc.trimesh(sm.vertices, sm.indices).setFriction(0.9), body);
     }
     for (const p of c.flagpoles) post(p, 6, 0.1);
+    yield;
     for (const bx of this.extraBoxes(c))
       W.createCollider(R.ColliderDesc.cuboid(bx.hx, bx.hy, bx.hz).setTranslation(bx.x, bx.y, bx.z).setRotation(yawQ(bx.yaw)).setFriction(0.5), body);
-    for (const t of c.trees) post([t[0], t[1]], Math.min(4, t[2] * 0.4), Math.min(0.45, 0.1 + t[2] * 0.015));
-    return body;
+    yield;
+    let nt = 0;
+    for (const t of c.trees) { post([t[0], t[1]], Math.min(4, t[2] * 0.4), Math.min(0.45, 0.1 + t[2] * 0.015)); if (++nt % 40 === 0) yield; }
   }
 
   step() {

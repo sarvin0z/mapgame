@@ -126,7 +126,8 @@ export class Environment {
         const p = center + offset;
         // Keep the original edge sampling near the streamed map. The distant skirt
         // changes only gradually as it fades into the fog.
-        if ((p >= lo - 300 && p <= hi + 300) || (offset + radius) % (4 * step) === 0) samples.push(p);
+        // Under the streamed map itself the skirt is sunk out of sight, so it is coarse there too.
+        if ((p >= lo - 300 && p <= lo + step) || (p >= hi - step && p <= hi + 300) || (offset + radius) % (4 * step) === 0) samples.push(p);
       }
       return samples;
     };
