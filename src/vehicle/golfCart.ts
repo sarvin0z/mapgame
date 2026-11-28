@@ -26,6 +26,9 @@ export class GolfCart {
   private lightTime = 0;
   private steerQ = new THREE.Quaternion();
   private yAxis = new THREE.Vector3(0, 1, 0);
+  private flatQ = new THREE.Quaternion();
+  private invQ = new THREE.Quaternion();
+  private flatV = new THREE.Vector3();
   private connY: number;
   private maxCenter: number;
 
@@ -172,6 +175,26 @@ export class GolfCart {
         this.model.contactShadow.position.y = y;
         this.model.frontGlow.position.y = this.model.rearGlow.position.y = y + 0.03;
       }
+    }
+    // The contact shadow and the beacons' glow on the ground are parts of the cart, so they would
+    // lean and roll with it. On its wheels that is right (they follow the slope). As the cart
+    // tips over they are eased onto the ground under it instead, flat and facing the same way,
+    // so a cart on its side does not carry its shadow up into the air.
+    const root = this.model.root;
+    const upright = this.flatV.set(0, 1, 0).applyQuaternion(root.quaternion).y;
+    const tipped = THREE.MathUtils.smoothstep(0.9 - upright, 0, 0.3);
+    const f = this.flatV.set(0, 0, 1).applyQuaternion(root.quaternion), yaw = Math.atan2(f.x, f.z);
+    this.invQ.copy(root.quaternion).invert();
+    this.flatQ.setFromAxisAngle(this.yAxis, yaw).premultiply(this.invQ);
+    for (const [m, lift] of [[this.model.contactShadow, 0.05], [this.model.frontGlow, 0.08], [this.model.rearGlow, 0.08]] as const) {
+      const restZ = (m.userData.restZ ??= m.position.z) as number;
+      m.position.x = 0; m.position.z = restZ;
+      m.quaternion.identity();
+      if (tipped <= 0) continue;
+      const wx = root.position.x + Math.sin(yaw) * restZ, wz = root.position.z + Math.cos(yaw) * restZ;
+      this.flatV.set(wx, this.groundAt(wx, wz) + lift, wz).sub(root.position).applyQuaternion(this.invQ);
+      m.position.lerp(this.flatV, tipped);
+      m.quaternion.slerp(this.flatQ, tipped);
     }
     const sw = this.model.steeringWheel;
     // About 1.5 turns lock to lock on a golf-cart rack: wheel angle ~ 9x the road-wheel angle.

@@ -6,6 +6,8 @@ import type { Terrain } from '../world/terrain.ts';
 import { CHUNK_SIZE } from '../world/chunks.ts';
 
 export type TimeOfDay = 'golden' | 'day' | 'night';
+/** How far from the camera the sun's glare is drawn (inside every preset's far plane). */
+const GLARE_DISTANCE = 2400;
 
 /**
  * Lighting per time of day. At night the key light is the moon (the sky
@@ -26,6 +28,8 @@ export class Environment {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   sky: Sky;
+  /** The sun's glow in the sky (the moon's, fainter, at night). */
+  glare!: THREE.Sprite;
   sunDir = new THREE.Vector3();
   time: TimeOfDay = 'golden';
   /** 0 by day, 1 at night: drives lamps, lit windows and headlights. */
@@ -46,10 +50,10 @@ export class Environment {
         gl_Position.z = gl_Position.w;
       #endif`);
     this.sky.material.uniforms.mieDirectionalG.value = 0.78;
-    // The stock sun disc is ~760x brighter than the sky, which blew out the bloom pass and
-    // blinded the driver when heading toward the sun (Field Street at dusk). Keep a visible
-    // disc but below the bloom threshold.
-    this.sky.material.fragmentShader = this.sky.material.fragmentShader.replace('( 760.0 * sundisc )', '( 10.0 * sundisc )');
+    // The stock sun disc is ~760x brighter than the sky, far past white. There is no bloom pass
+    // (it cost an integrated GPU a full-screen blur every frame), so the disc is kept bright
+    // enough to read as the sun and its glow is a sprite: see `glare`.
+    this.sky.material.fragmentShader = this.sky.material.fragmentShader.replace('( 760.0 * sundisc )', '( 40.0 * sundisc )');
     // A deeper, more saturated blue overhead (the stock output reads pale after filmic tone mapping).
     this.sky.material.fragmentShader = this.sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );',
       `float skyL = dot(clearSky, vec3(0.2126, 0.7152, 0.0722));
@@ -80,6 +84,29 @@ export class Environment {
     this.sky.material.fragmentShader = 'uniform float nightGlow;\n' + this.sky.material.fragmentShader;
     this.sky.material.uniforms.nightGlow = { value: 0 };
     scene.add(this.sky);
+
+    // The sun's glare: one additive sprite in the sun's direction, far enough to be behind
+    // everything, so buildings and trees cut into it. It gives the bright core and the wide
+    // warm halo a bloom pass would, for the cost of one blended quad.
+    {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d')!, grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      for (const [stop, a] of [[0, 1], [0.04, 1], [0.075, 0.5], [0.15, 0.17], [0.34, 0.055], [0.68, 0.012], [1, 0]]) grd.addColorStop(stop, `rgba(255,255,255,${a})`);
+      g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      this.glare = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+      this.glare.frustumCulled = false;
+      this.glare.renderOrder = 50;
+      this.glare.scale.setScalar(GLARE_DISTANCE * 0.62);
+      // It keeps its direction from wherever the camera is.
+      this.glare.onBeforeRender = (_r, _s, camera) => {
+        this.glare.position.setFromMatrixPosition(camera.matrixWorld).addScaledVector(this.sunDir, GLARE_DISTANCE);
+        this.glare.updateMatrixWorld();
+      };
+      scene.add(this.glare);
+    }
 
     // Image-based lighting from a copy of the same sky (rebuilt by setTime).
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -172,6 +199,7 @@ export class Environment {
       u.sunPosition.value.copy(skySun);
     }
     this.sun.color.set(P.color);
+    this.glare.material.color.set(P.color).lerp(new THREE.Color(0xffffff), 0.15).multiplyScalar(t === 'night' ? 0.25 : 1);
     this.sun.intensity = P.intensity;
     this.hemi.color.set(P.hemi[0]);
     this.hemi.groundColor.set(P.hemi[1]);
