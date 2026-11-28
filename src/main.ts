@@ -20,12 +20,15 @@ import { initRapier, PhysicsWorld } from './physics/physicsWorld.ts';
 import { GolfCart } from './vehicle/golfCart.ts';
 import { DEFAULT_CART } from './vehicle/config.ts';
 import { Input } from './input.ts';
-import { CameraRig } from './camera/cameraRig.ts';
+import { CameraRig, type CameraMode } from './camera/cameraRig.ts';
 import { Environment, type TimeOfDay } from './graphics/environment.ts';
 import { nightUniform } from './world/occlusion.ts';
 import { PRESETS, ORDER, AdaptiveQuality, isIntegratedGpu, gpuName, type QualityName } from './graphics/quality.ts';
 import { Hud } from './ui/hud.ts';
 import { Menus } from './ui/menus.ts';
+import { TitleScreen } from './ui/titleScreen.ts';
+import { FullMap } from './ui/fullMap.ts';
+import { PhotoMode } from './ui/photoMode.ts';
 import { RouteChallenge } from './gameplay/routeChallenge.ts';
 import { Pedestrians } from './gameplay/pedestrians.ts';
 import { Siren, Horn } from './audio/siren.ts';
@@ -134,6 +137,7 @@ async function main() {
     return hit ? hit.timeOfImpact : null;
   };
   const hud = new Hud(data);
+  const cameraSelect = document.getElementById('camera-select') as HTMLSelectElement;
   const siren = new Siren();
   const horn = new Horn();
   const cartAudio = new CartAudio();
@@ -176,7 +180,7 @@ async function main() {
       rc.startPoint = [sp.pos.x, -sp.pos.z];
       cart.reset(spawn.pos, spawn.heading);
       physics.stream(spawn.pos.x, spawn.pos.z);
-      rig.setMode('chase');
+      rig.setMode(cameraSelect.value === 'cockpit' ? 'cockpit' : 'chase');
       if (!rc.start(dest, { route: menus.assisted, beam: menus.showBeam }, stops)) { hud.toast('No route found to that destination'); return; }
       shownResult = false;
       legDest = null;
@@ -193,13 +197,14 @@ async function main() {
       if (!open && rc.phase === 'finished') { rc.cancel(); hud.overlay = {}; beacon.visible = false; }
     },
     time: t => applyTime(t as TimeOfDay),
+    photo: () => { cameraSelect.value = 'free'; cameraSelect.dispatchEvent(new Event('change', { bubbles: true })); },
     // Read from the form: this runs while Menus is still being constructed.
     deployPoint: () => { const sp = starts[(document.getElementById('start-select') as HTMLSelectElement).value as keyof typeof starts] ?? starts.uv11; return [sp.pos.x, -sp.pos.z]; },
     thumb: d => destinationPhoto(d),
     cue,
   });
   // Phones and tablets: drive stick, dispatch pill, Pause and Accessibility.
-  const touch = new TouchControls(input, { pause: () => { if (!menus.isOpen) menus.open(); } });
+  const touch = new TouchControls(input, { pause: () => { if (!menus.isOpen && !fullMap.open) menus.open(); } });
   touch.onPrefs = p => { rig.reducedMotion = p.reduce; };
   rig.reducedMotion = touch.prefs.reduce;
   // Settings > Sound, and the HUD sound button (mute toggle) kept in step with it.
@@ -213,16 +218,48 @@ async function main() {
     const el = (e.target as HTMLElement).closest?.('button, label.switch, select');
     if (el && !el.closest('#touch')) cue(el.matches('label.switch') ? 'toggle' : 'tap');
   }, { capture: true });
+  /** Flashes the red frame round the screen: a collision, or (longer, pulsing) a person struck. */
+  const impactEl = document.getElementById('impact')!;
+  const impact = (strength: number, person = false) => {
+    impactEl.style.setProperty('--a', (0.45 + Math.min(1, strength) * 0.5).toFixed(2));
+    impactEl.classList.toggle('person', person);
+    impactEl.classList.remove('on'); void impactEl.offsetWidth; impactEl.classList.add('on');
+  };
   /** Speed bumps and kerbs: a sharp rise in vertical speed; a short cooldown per bump. */
   let lastVy = 0, bumpFeel = 0, lastGear = '';
   /** Where and when the last collision was counted, and the route re-plan timer. */
   const lastHit = new THREE.Vector3(Infinity, 0, 0);
   let lastHitT = -Infinity, replanT = 0;
 
+  // The title screen holds the camera until the player starts; dispatch opens from it.
+  const title = new TitleScreen({
+    camera, groundAt: (x, z) => terrain.heightAt(x, -z), obstruct: (a, b) => rig.obstruct!(a, b), cue,
+    done: view => { titleDoneAt = performance.now(); if (view === 'settings') menus.showSettings(); else menus.open(); },
+  });
+  let titleDoneAt = Infinity;
+  // The full map (M, or a click on the minimap) stops the game as dispatch does.
+  const fullMap = new FullMap(data, rc.destinations, {
+    pose: () => { const p = cart.position(new THREE.Vector3()), f = cart.forward(new THREE.Vector3()); return { x: p.x, y: -p.z, heading: -Math.atan2(f.x, -f.z) }; },
+    overlay: () => hud.overlay,
+    allowed: () => !title.active && !menus.isOpen && !marking,
+    toggled: open => { menuOpen = open; muteVehicle(open); document.body.classList.toggle('menu-open', open); },
+    pick: name => menus.showCall(name),
+  });
+  // Photo mode: the free camera, with its figures and prompts on screen.
+  const photo = new PhotoMode(rig, {
+    altitude: () => camera.position.y - terrain.heightAt(camera.position.x, -camera.position.z),
+    shoot: () => { renderer.render(scene, camera); return new Promise(done => renderer.domElement.toBlob(done, 'image/png')); },
+    exit: () => { cameraSelect.value = 'chase'; cameraSelect.dispatchEvent(new Event('change', { bubbles: true })); },
+    covered: () => title.active || menus.isOpen || fullMap.open,
+  });
+  /** Photos wait until the world around the cart has streamed in (or 10 s), so the first is not of bare ground. */
+  const worldSettled = () => streamer.stats.pending + streamer.stats.preparing === 0 || performance.now() - titleDoneAt > 10000;
+
+  // Photos wait for the title to finish: each one stalls a frame, which shows in a moving shot.
   const destinationPhoto = destinationPhotos({
     data, terrain, streamer, renderer, scene,
     camera, follow: p => { env.follow(p); env.sun.target.updateMatrixWorld(); },
-    idle: () => menuOpen && !paused,
+    idle: () => menuOpen && !title.active && !fullMap.open && !paused && worldSettled(),
     done: () => { bakedVersion = -1; },
   });
 
@@ -274,15 +311,17 @@ async function main() {
   }
   applyQuality(quality);
 
-  hud.onChip = id => input.onAction(id === 'lights' ? 'lights' : id === 'siren' ? 'siren' : id === 'horn' ? 'horn' : id === 'headlights' ? 'headlights' : id === 'location' ? 'location' : 'camera');
+  hud.onChip = id => input.onAction(id as 'lights' | 'siren' | 'horn' | 'headlights' | 'camera');
+  // The camera is a setting (and C while driving); the two stay in step.
+  cameraSelect.addEventListener('change', () => rig.setMode(cameraSelect.value as CameraMode));
   input.onAction = a => {
+    if (title.active) return;
     switch (a) {
-      case 'camera': rig.cycle(); break;
+      case 'camera': rig.cycle(); cameraSelect.value = rig.mode; cameraSelect.dispatchEvent(new Event('change', { bubbles: true })); break;
       case 'lights': cart.lightsOn = !cart.lightsOn; cartAudio.click(true); break;
       case 'headlights': cart.headlightsOn = !cart.headlightsOn; cartAudio.click(); break;
       case 'siren': siren.toggle(); break;
       case 'horn': horn.toggle(); break;
-      case 'location': hud.toggleLocation(); break;
       case 'recover': cart.recover(); break;
       case 'reset': {
         if ((rc.phase === 'running' || rc.phase === 'countdown') && rc.dest) {
@@ -292,7 +331,7 @@ async function main() {
       }
       case 'help': menus.showControls(); break;
       case 'perf': hud.togglePerf(); break;
-      case 'map': hud.toggleMap(); break;
+      case 'map': fullMap.toggle(); break;
       case 'quality': {
         adaptive.enabled = false;
         const next = ORDER[(ORDER.indexOf(quality) + 1) % ORDER.length];
@@ -382,11 +421,12 @@ async function main() {
   cart.model.headlight.visible = cart.headlightsOn;
   console.info(`[load] fetch ${Math.round(T_LOAD.fetched - T_LOAD.start)} ms, setup ${Math.round(tWarm - T_LOAD.fetched)} ms, warm ${Math.round(tCompile - tWarm)} ms, compile ${Math.round(performance.now() - tCompile)} ms`);
   menus.restoreSettings();
+  rig.setMode(cameraSelect.value as CameraMode);
   setLoading('Ready');
   await loader.finish();
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 420);
-  menus.open();
+  title.show(cart.model.root);
 
   const FIXED = physics.world.timestep;
   let acc = 0;
@@ -429,12 +469,15 @@ async function main() {
 
     const driving = !marking && rig.mode !== 'free' && !menuOpen && rc.phase !== 'countdown' && rc.phase !== 'finished';
     const k = input.keys;
+    // The controller: driving, or (behind a menu, the map, the title or photo mode) moving through the screen.
+    input.pollPad(dt, menuOpen || title.active || photo.active);
+    const pad = input.pad;
     // Keyboard, tap pads and the touch stick (analog: partial pedal and steering) combine.
     const st = input.analog;
-    const fwd = driving ? Math.max(input.axis([], ['KeyW', 'ArrowUp']), Math.max(0, st.y)) : 0;
-    const back = driving ? Math.max(input.axis([], ['KeyS', 'ArrowDown']), Math.max(0, -st.y)) : 0;
-    const steer = driving ? THREE.MathUtils.clamp(input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) - st.x, -1, 1) : (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
-    const di = cart.mapKeys(fwd, back, steer, k.has('Space') || (!driving && rig.mode !== 'free'));
+    const fwd = driving ? Math.max(input.axis([], ['KeyW', 'ArrowUp']), Math.max(0, st.y), pad.go) : 0;
+    const back = driving ? Math.max(input.axis([], ['KeyS', 'ArrowDown']), Math.max(0, -st.y), pad.stop) : 0;
+    const steer = driving ? THREE.MathUtils.clamp(input.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) - st.x - pad.steer, -1, 1) : (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
+    const di = cart.mapKeys(fwd, back, steer, k.has('Space') || pad.brake || (!driving && rig.mode !== 'free'));
 
     acc += dt;
     let steps = 0;
@@ -455,7 +498,9 @@ async function main() {
     foliageTime.value = sim.freezeFoliage ?? now / 1000;
     mats.layers.water.normalMap?.offset.set(foliageTime.value * 0.012, foliageTime.value * 0.008);
     cart.syncVisual(dt, Math.min(1, acc / FIXED));
-    rig.update(cart, dt, now / 1000);
+    // Scripted views (free camera) keep the camera even while the title is up.
+    if (title.active && rig.mode !== 'free') { input.consumeMouse(); title.update(dt, cart.model.root); }
+    else rig.update(cart, dt, now / 1000);
     camPos.copy(camera.position);
     streamer.update(camPos);
     streamer.prepare(renderer, camera, scene);
@@ -484,10 +529,16 @@ async function main() {
     // Route Challenge update, beacon animation, result screen.
     {
       const fw = cart.forward(tmp2);
-      if (!menuOpen && !(rc.phase === 'countdown' && menus.tipOpen)) {
+      // The call's clock and the pedestrians stand still behind a menu and in photo mode.
+      if (!menuOpen && !photo.active && !(rc.phase === 'countdown' && menus.tipOpen)) {
         rc.update(dt, [cp.x, -cp.z], cart.speed, [fw.x, -fw.z]);
         const hits = peds.update(dt, [cp.x, -cp.z], [fw.x, -fw.z], Math.abs(cart.speed), horn.on || siren.on);
         for (let k = 0; k < hits; k++) rc.pedestrianHit();
+        // A person struck: the frame pulses red, the camera jolts, a thud and an alarm.
+        if (hits) {
+          impact(1, true); rig.kick(0.55); cartAudio.thump(0.8); cue('person');
+          if (touch.enabled && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([60, 40, 90]);
+        }
       }
       if (rc.phase === 'finished' || rc.phase === 'idle') peds.stop();
     }
@@ -528,8 +579,10 @@ async function main() {
         bumpCooldown = 1.5;
         // Impact feedback scaled by the speed lost: camera shake, a thump, a short buzz on phones.
         const hit = Math.min(1, (lastVel.length() - v.length()) / 6);
-        rig.kick(0.3 + hit * 0.45);
+        rig.kick(0.4 + hit * 0.5);
         cartAudio.thump(0.5 + hit * 0.5);
+        cue('crash');
+        impact(0.35 + hit * 0.65);
         if (touch.enabled && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(30 + Math.round(hit * 40));
       }
       lastVel.copy(v);
@@ -549,6 +602,7 @@ async function main() {
       if (cart.gear !== lastGear) { if (lastGear) cartAudio.click(); lastGear = cart.gear; }
     }
     menus.update([cp.x, -cp.z]);
+    photo.update();
 
     if (rc.phase !== 'idle') hud.overlay.trail = rc.trail;
     beacon.rotation.y += dt * 0.8;

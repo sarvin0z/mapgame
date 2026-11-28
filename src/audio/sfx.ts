@@ -3,7 +3,7 @@
 // third of a semitone and level by ±1 dB, so repeats never sound machine-identical.
 import { audio, audioReady, dB } from './mixer.ts';
 
-export type Cue = 'count' | 'go' | 'good' | 'bad' | 'stop' | 'done' | 'tap' | 'toggle';
+export type Cue = 'count' | 'go' | 'good' | 'bad' | 'stop' | 'done' | 'tap' | 'toggle' | 'crash' | 'person';
 
 const vary = () => 1 + (Math.random() - 0.5) * 0.04;
 const lvl = (db: number) => dB(db + (Math.random() - 0.5) * 2);
@@ -37,6 +37,9 @@ export function cue(kind: Cue) {
     // Call complete: a fuller arpeggio that rings out.
     case 'done': [523, 659, 784, 1047].forEach((f, i) => { tone(f * v, t + i * 0.1, 0.9, lvl(-21)); tone(f * 2 * v, t + i * 0.1, 0.5, lvl(-33)); }); break;
     // Menu buttons: a soft, very short tick. Switches: a slightly higher one.
+    // A collision: a low, rough crunch that drops in pitch. A person struck: a sharp two-note alarm falling away.
+    case 'crash': tone(92 * v, t, 0.42, lvl(-11), 'sawtooth', 0.003); tone(61 * v, t, 0.5, lvl(-12), 'square', 0.003); tone(310 * v, t, 0.07, lvl(-18), 'square', 0.002); break;
+    case 'person': tone(740 * v, t, 0.16, lvl(-14), 'square', 0.003); tone(494 * v, t + 0.15, 0.34, lvl(-14), 'square', 0.003); tone(70 * v, t, 0.3, lvl(-13), 'sawtooth', 0.003); break;
     case 'tap': tone(1600 * v, t, 0.035, lvl(-32), 'sine', 0.002); break;
     case 'toggle': tone(2100 * v, t, 0.04, lvl(-31), 'sine', 0.002); break;
   }

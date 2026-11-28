@@ -1,8 +1,8 @@
-// Keyboard and mouse state. Discrete actions are delivered via `onAction`.
-export type Action = 'camera' | 'lights' | 'headlights' | 'siren' | 'horn' | 'location' | 'reset' | 'recover' | 'perf' | 'quality' | 'help' | 'map';
+// Keyboard, mouse and controller state. Discrete actions are delivered via `onAction`.
+export type Action = 'camera' | 'lights' | 'headlights' | 'siren' | 'horn' | 'reset' | 'recover' | 'perf' | 'quality' | 'help' | 'map';
 
 const ACTIONS: Record<string, Action> = {
-  KeyC: 'camera', KeyL: 'lights', KeyK: 'headlights', KeyH: 'siren', KeyB: 'horn', KeyI: 'location', KeyR: 'recover',
+  KeyC: 'camera', KeyL: 'lights', KeyK: 'headlights', KeyH: 'siren', KeyB: 'horn', KeyR: 'recover',
   Backspace: 'reset', KeyP: 'perf', F3: 'perf', KeyG: 'quality', F1: 'help', Slash: 'help', KeyM: 'map',
 };
 
@@ -85,6 +85,57 @@ export class Input {
 
   axis(neg: string[], pos: string[]) {
     return (pos.some(k => this.keys.has(k)) ? 1 : 0) - (neg.some(k => this.keys.has(k)) ? 1 : 0);
+  }
+
+  /** Analog drive from a controller: steer (-1 left .. 1 right), the two triggers (0..1) and the park brake. */
+  pad = { steer: 0, go: 0, stop: 0, brake: false };
+  private padDown = new Set<number>();
+  private navHeld = '';
+  private navNext = 0;
+
+  /**
+   * Reads the first standard controller (Xbox layout), once a frame. While driving: the right
+   * trigger accelerates, the left brakes and reverses, the left stick steers, the right stick
+   * turns the camera, and the buttons are the cart's switches. With `ui` set (a menu, the map
+   * or the title is up) the left stick or D-pad, A and B act as the arrow keys, Enter and Esc,
+   * so every screen that works from the keyboard works from the controller.
+   */
+  pollPad(dt: number, ui: boolean) {
+    const p = (navigator.getGamepads?.() ?? []).find(g => g && g.mapping === 'standard' && g.connected);
+    this.pad.steer = this.pad.go = this.pad.stop = 0; this.pad.brake = false;
+    if (!p) { this.padDown.clear(); return; }
+    const dead = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
+    const val = (i: number) => p.buttons[i]?.value ?? 0, held = (i: number) => !!p.buttons[i]?.pressed;
+    const pressed: number[] = [];
+    for (let i = 0; i < p.buttons.length; i++) {
+      if (held(i)) { if (!this.padDown.has(i)) { this.padDown.add(i); pressed.push(i); } } else this.padDown.delete(i);
+    }
+    const key = (code: string) => {
+      const at = (document.activeElement as HTMLElement | null) ?? document.body;
+      const e = new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true });
+      // A on a button presses it, unless the screen had its own use for Enter there.
+      if (at.dispatchEvent(e) && code === 'Enter' && at.tagName === 'BUTTON') at.click();
+    };
+    if (ui) {
+      const x = dead(p.axes[0] ?? 0), y = dead(p.axes[1] ?? 0);
+      const dir = held(12) || y < -0.5 ? 'ArrowUp' : held(13) || y > 0.5 ? 'ArrowDown' : held(14) || x < -0.5 ? 'ArrowLeft' : held(15) || x > 0.5 ? 'ArrowRight' : '';
+      // A held direction repeats: after a pause, then steadily.
+      this.navNext -= dt;
+      if (dir !== this.navHeld) { this.navHeld = dir; this.navNext = 0.38; if (dir) key(dir); }
+      else if (dir && this.navNext <= 0) { this.navNext = 0.11; key(dir); }
+      for (const b of pressed) {
+        if (b === 0) key('Enter');
+        else if (b === 1 || b === 9) key('Escape');
+        else if (b === 8) this.onAction('map');
+      }
+      return;
+    }
+    this.navHeld = '';
+    this.pad.steer = dead(p.axes[0] ?? 0);
+    this.pad.go = val(7); this.pad.stop = val(6); this.pad.brake = held(0);
+    this.mdx += dead(p.axes[2] ?? 0) * 620 * dt; this.mdy += dead(p.axes[3] ?? 0) * 420 * dt;
+    const map: Record<number, Action> = { 1: 'lights', 3: 'siren', 2: 'horn', 5: 'headlights', 4: 'camera', 8: 'map', 12: 'recover', 13: 'reset' };
+    for (const b of pressed) { if (b === 9) key('Escape'); else if (map[b]) this.onAction(map[b]); }
   }
 
   consumeMouse() {

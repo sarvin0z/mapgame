@@ -1,10 +1,14 @@
-// Dispatch (main and pause menu), the call card in play, and the run result.
+// The menu (main and pause): one list of items down the left, the chosen item's rows in the
+// middle (destinations, multi-call, controls, a group of settings) and its poster or description
+// on the right. Also the call card in play, and the run result.
 // Runs are presented as dispatch calls: a call type with a one-line dispatch note
 // (flavor only; gameplay is the Route Challenge), a destination with its code,
 // the drive distance along the campus network and an estimated drive time.
 // Talks to the game through callbacks; holds no game state.
 import type { Destination, RouteChallenge, RunResult } from '../gameplay/routeChallenge.ts';
 import type { Pt } from '../world/campusData.ts';
+import { SettingsMenu } from './settingsMenu.ts';
+import { ControlsPane } from './controlsPane.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -17,8 +21,10 @@ export interface MenuHooks {
   menuOpen(open: boolean): void;
   /** Map position the cart deploys from (for call distances). */
   deployPoint(): Pt;
+  /** Leave the cart for photo mode (the free camera). */
+  photo(): void;
   /** Feedback sound for a menu or run event. */
-  cue?(kind: 'count' | 'go' | 'good' | 'bad' | 'stop' | 'done' | 'tap' | 'toggle'): void;
+  cue?(kind: 'count' | 'go' | 'good' | 'bad' | 'stop' | 'done' | 'tap' | 'toggle' | 'crash' | 'person'): void;
   /** A photo of the destination rendered from the game, as an image URL. */
   thumb?(d: Destination): Promise<string | null>;
 }
@@ -64,6 +70,7 @@ export class Menus {
   private search = $<HTMLInputElement>('dest-search');
   private assist = $<HTMLInputElement>('assist');
   private card = $('callcard');
+  private arrive = $('arrive');
   private cd = $('countdown');
   private calls: Call[] = [];
   private selected: Call | null = null;
@@ -79,11 +86,21 @@ export class Menus {
   private shownDest = '';
   private shownEvent = '';
   private shownCount = '';
+  /** Progress through the current stop: the farthest the cart has been from it, and the figure shown. */
+  private legTotal = 0;
+  private settings = new SettingsMenu();
+  private controls = new ControlsPane();
+  /** The pane showing: 'respond', 'multi', 'controls' or 'set:<category>'. */
+  private shownPane = 'respond';
+  private thumbTimer = 0;
+  private syncAids: (() => void)[] = [];
+  private shownPct = '';
   started = false;
 
   constructor(private rc: RouteChallenge, private hooks: MenuHooks) {
     const act = (a: string) => {
       if (a === 'free') { this.close(); hooks.free(); }
+      if (a === 'photo') { this.close(); hooks.photo(); }
       if (a === 'start' && this.selected) this.startCall(this.selected);
       if (a === 'reroll') this.newCalls();
       // Random destination (Any location tab): a fresh call somewhere not trivially close, selected
@@ -109,7 +126,7 @@ export class Menus {
         this.current = null; this.stopCalls.clear();
         this.close(); this.lastDest = undefined; this.lastStops = n; hooks.start(undefined, n);
       }
-      if (a === 'multi-choose') { this.picking = true; this.stops = []; this.search.value = ''; this.renderStops(); this.tab('locations'); this.search.focus(); }
+      if (a === 'multi-choose') { this.picking = true; this.stops = []; this.search.value = ''; this.renderStops(); this.pane('respond'); this.search.focus(); }
       if (a === 'multi-cancel') { this.picking = false; this.stops = []; this.renderStops(); }
       if (a === 'multi-start' && this.stops.length) {
         const s = this.stops.slice();
@@ -119,19 +136,64 @@ export class Menus {
       if (a === 'resume') this.close();
     };
     document.addEventListener('click', e => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-action],[data-view],[data-tab]');
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-action],[data-pane]');
       if (!b || !(this.menu.contains(b) || this.result.contains(b))) return;
       if (b.dataset.action) act(b.dataset.action);
-      else if (b.dataset.view && b.classList.contains('nav')) this.view(b.dataset.view);
-      else if (b.dataset.tab && b.getAttribute('role') === 'tab') this.tab(b.dataset.tab);
+      else if (b.tagName === 'BUTTON') this.pane(b.dataset.pane!);
     });
+    // Moving through the list with the keyboard shows each item's pane as it gets the focus.
+    $('mn-cats').addEventListener('focusin', e => { const p = (e.target as HTMLElement).dataset?.pane; if (p && p !== this.shownPane) this.pane(p); });
+    // The driving aids on the poster: each button is the face of its (unseen) checkbox.
+    for (const b of this.menu.querySelectorAll<HTMLElement>('.poster-aid')) {
+      const box = $<HTMLInputElement>(b.dataset.aid!);
+      const show = () => { b.setAttribute('aria-pressed', String(box.checked)); b.lastElementChild!.textContent = box.checked ? 'On' : 'Off'; };
+      b.addEventListener('click', () => { box.checked = !box.checked; box.dispatchEvent(new Event('change', { bubbles: true })); });
+      box.addEventListener('change', show);
+      this.syncAids.push(show);
+    }
+    // Number of calls: the arrows (or left and right) step it between 2 and 10.
+    const count = $<HTMLInputElement>('multi-count');
+    const stepCount = (d: number) => { count.value = String(Math.max(2, Math.min(10, (Number(count.value) || 3) + d))); $('multi-count-val').textContent = count.value; };
+    $('multi-count-row').addEventListener('click', e => stepCount(Number((e.target as HTMLElement).closest<HTMLElement>('[data-dir]')?.dataset.dir ?? 1)));
+    $('multi-count-row').addEventListener('keydown', e => { if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { stepCount(e.code === 'ArrowRight' ? 1 : -1); e.preventDefault(); e.stopPropagation(); } });
     this.search.addEventListener('input', () => this.renderList());
     $('dest-clear').addEventListener('click', () => { this.search.value = ''; this.renderList(); this.search.focus(); });
     $<HTMLSelectElement>('quality-select').addEventListener('change', e => hooks.quality((e.target as HTMLSelectElement).value));
     $<HTMLSelectElement>('time-select').addEventListener('change', e => hooks.time((e.target as HTMLSelectElement).value));
     $<HTMLSelectElement>('start-select').addEventListener('change', () => { this.updateDeploy(); this.newCalls(); });
     addEventListener('keydown', e => {
-      if (e.code === 'Enter' && !this.menu.hidden && this.selected && document.activeElement?.tagName !== 'INPUT') { this.startCall(this.selected); return; }
+      const at = document.activeElement as HTMLElement | null;
+      if (!this.result.hidden && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+        // The result: up and down move through what to do next.
+        const acts = [...$('res-acts').querySelectorAll<HTMLElement>('button')], i = acts.indexOf(at!);
+        acts[Math.max(0, Math.min(acts.length - 1, i + (e.code === 'ArrowDown' ? 1 : -1)))]?.focus();
+        e.preventDefault();
+        return;
+      }
+      const typing = !!at?.closest('input, select, textarea');
+      if (!this.menu.hidden) {
+        const side = [...$('mn-cats').querySelectorAll<HTMLElement>('button:not([hidden])')];
+        const rows = [...this.menu.querySelectorAll<HTMLElement>('.pane:not([hidden]) :is(#dest-list button, .set-row[tabindex], button.set-row)')];
+        const inSide = !!at && side.includes(at), inRows = !!at && rows.includes(at);
+        if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+          // Up and down move through the list on the left, or through the rows of the pane.
+          const d = e.code === 'ArrowDown' ? 1 : -1;
+          const list = inRows || typing ? rows : side;
+          const i = typing ? (d > 0 ? -1 : 0) : inRows || inSide ? list.indexOf(at!) : list.findIndex(b => b.classList.contains('on')) - d;
+          list[Math.max(0, Math.min(list.length - 1, i + d))]?.focus();
+          e.preventDefault();
+          return;
+        }
+        // Right goes from the list into the rows; left comes back (where left is not a row's own key).
+        if (e.code === 'ArrowRight' && inSide) { (rows.find(r => r.classList.contains('on')) ?? rows[0])?.focus(); e.preventDefault(); return; }
+        if (e.code === 'ArrowLeft' && inRows) { side.find(b => b.classList.contains('on'))?.focus(); e.preventDefault(); return; }
+        if (e.code === 'Enter' && !this.picking && this.shownPane === 'respond') {
+          // Enter on a destination, or with nothing else in focus, starts the chosen call.
+          const row = at?.closest<HTMLElement>('#dest-list button');
+          if (row) { const d = this.rc.destinations.find(x => x.name === row.dataset.name); if (d) { this.startCall(this.selected?.dest === d ? this.selected : this.makeCall(d)); e.preventDefault(); } return; }
+          if (this.selected && !at?.closest('button, a, input')) { this.startCall(this.selected); return; }
+        }
+      }
       if (e.code !== 'Escape' || !this.started) return;
       if (!this.result.hidden) { this.result.hidden = true; this.open(); return; }
       if (this.menu.hidden) this.open(); else this.close();
@@ -151,7 +213,7 @@ export class Menus {
    * beam aids, and the destination marker. Applied once the game has started.
    */
   restoreSettings() {
-    const ids = ['start-select', 'quality-select', 'assist', 'show-beam', 'show-target'];
+    const ids = ['start-select', 'quality-select', 'camera-select', 'assist', 'show-beam', 'show-target'];
     let saved: Record<string, string | boolean> = {};
     try { saved = JSON.parse(localStorage.getItem('utd-ems-settings') ?? '{}'); } catch { /* storage unavailable */ }
     for (const id of ids) {
@@ -178,29 +240,40 @@ export class Menus {
   open() {
     this.menu.hidden = false;
     $('resume-btn').hidden = !this.started;
-    // Assists are fixed for a run once it starts; while paused, changes apply to the next call.
-    const active = this.rc.phase === 'running' || this.rc.phase === 'countdown';
-    $('assist-note').hidden = !active;
+    $('mn-esc').hidden = !this.started;
+    for (const f of this.syncAids) f();
     replay(this.menu, 'enter');
     document.body.classList.add('menu-open');
     this.hooks.menuOpen(true);
     // The selected destination's row, in view in the list.
     requestAnimationFrame(() => this.list.querySelector<HTMLElement>('button.on')?.scrollIntoView({ block: 'nearest' }));
   }
-  /** Opens dispatch on the controls page (F1). */
-  showControls() { if (this.menu.hidden) this.open(); this.view('controls'); }
-  close() { this.showFirstDriveTip(); this.view('dispatch'); this.menu.hidden = true; this.result.hidden = true; this.started = true; document.body.classList.remove('menu-open'); this.hooks.menuOpen(false); }
-
-  private view(v: string) {
-    for (const n of this.menu.querySelectorAll<HTMLElement>('.nav[data-view]')) n.classList.toggle('on', n.dataset.view === v);
-    for (const el of this.menu.querySelectorAll<HTMLElement>('.view')) el.hidden = el.dataset.view !== v;
+  /** Opens the menu with a call to the named destination chosen (picked on the full map). */
+  showCall(name: string) {
+    const d = this.rc.destinations.find(x => x.name === name);
+    if (d) this.select(this.makeCall(d));
+    this.open();
+    this.pane('respond');
   }
+  /** Opens the menu on the controls (F1). */
+  showControls() { if (this.menu.hidden) this.open(); this.pane('controls'); }
+  /** Opens the menu on the first group of settings (from the title screen). */
+  showSettings() { if (this.menu.hidden) this.open(); this.pane('set:0'); }
+  close() { this.showFirstDriveTip(); this.pane('respond'); this.menu.hidden = true; this.result.hidden = true; this.started = true; document.body.classList.remove('menu-open'); this.hooks.menuOpen(false); }
 
-  private tab(t: string) {
-    for (const b of this.menu.querySelectorAll<HTMLElement>('[role="tab"]')) { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', String(b.dataset.tab === t)); }
-    for (const p of this.menu.querySelectorAll<HTMLElement>('.tabpanel')) p.hidden = p.dataset.tab !== t;
-    $('reroll').hidden = t !== 'locations';
-    if (t === 'locations') this.renderList();
+  /** Shows a pane: its item in the list, its rows, and the poster (calls) or the description (the rest). */
+  private pane(p: string) {
+    this.shownPane = p;
+    const kind = p.startsWith('set:') ? 'set' : p;
+    for (const b of $('mn-cats').querySelectorAll<HTMLElement>('[data-pane]')) b.classList.toggle('on', b.dataset.pane === p);
+    for (const el of this.menu.querySelectorAll<HTMLElement>('.pane')) el.hidden = el.dataset.pane !== kind;
+    const calls = kind === 'respond' || kind === 'multi';
+    $('brief').hidden = !calls;
+    $('mn-desc').hidden = calls;
+    if (kind === 'set') { this.settings.show(Number(p.slice(4))); this.settings.refresh(); }
+    $('pad-art').hidden = kind !== 'controls';
+    if (kind === 'controls') this.controls.show();
+    if (kind === 'respond') this.renderList();
     this.syncBriefMode();
   }
 
@@ -221,25 +294,8 @@ export class Menus {
     const pool = this.rc.destinations.filter(d => this.rc.distanceTo(d, from) > 150);
     const order = pool.map(d => ({ d, k: rnd() })).sort((a, b) => a.k - b.k).map(x => x.d);
     this.calls = order.slice(0, 6).map(d => this.makeCall(d));
-    this.renderCalls();
-    this.select(this.calls[0] ?? null);
-  }
-
-  private renderCalls() {
-    const box = $('calls');
-    box.innerHTML = '';
-    for (const c of this.calls) {
-      const b = document.createElement('button');
-      b.className = 'call';
-      b.innerHTML = `<img alt="" /><div><div class="t"><svg><use href="#${c.type.icon}" /></svg>${c.type.name}</div>`
-        + `<div class="l">${c.dest.name}</div><div class="d">${c.line}</div>`
-        + `<div class="m"><span><svg><use href="#i-route" /></svg>${c.dist ? miles(c.dist) : '—'}</span><span><svg><use href="#i-clock" /></svg>~${c.dist ? mmss(c.dist / REFERENCE_SPEED) : '—'}</span><span><svg><use href="#i-level" /></svg>${difficulty(c.dist)}</span></div></div>`
-        + `<svg class="chev"><use href="#i-back" /></svg>`;
-      b.addEventListener('click', () => this.select(c));
-      b.addEventListener('dblclick', () => this.startCall(c));
-      box.appendChild(b);
-      this.loadThumb(c.dest, b.querySelector('img')!);
-    }
+    // Nothing is chosen for the player: the list is there to pick from.
+    this.select(null);
   }
 
   /** Thumbnails render one at a time (each is a full frame of the campus). */
@@ -248,34 +304,44 @@ export class Menus {
     if (hit) { img.src = hit; return; }
     img.classList.add('loading');
     if (!this.hooks.thumb) return;
+    img.dataset.dest = d.name;
     this.thumbQueue = this.thumbQueue.then(async () => {
+      // Skipped when the player has moved on to another destination since this was asked for.
+      if (img.dataset.dest !== d.name) return;
       const url = this.thumbs.get(d.name) ?? await this.hooks.thumb!(d);
       if (!url) return;
       this.thumbs.set(d.name, url);
-      for (const el of document.querySelectorAll<HTMLImageElement>(`img[data-dest="${CSS.escape(d.name)}"]`)) { el.src = url; el.classList.remove('loading'); }
-      img.src = url; img.classList.remove('loading');
+      if (img.dataset.dest === d.name) { img.src = url; img.classList.remove('loading'); }
     });
-    img.dataset.dest = d.name;
   }
 
   private select(c: Call | null) {
     this.selected = c;
-    for (const [i, el] of [...$('calls').children].entries()) el.classList.toggle('on', this.calls[i] === c);
     const brief = $('brief');
+    brief.classList.toggle('empty', !c);
     $<HTMLButtonElement>('start-btn').disabled = !c;
+    for (const el of this.list.children) el.classList.toggle('on', (el as HTMLElement).dataset.name === c?.dest.name);
     if (!c) return;
     $('brief-type').textContent = c.type.name;
-    $('brief-loc').textContent = `${c.dest.name} (${locationCode(c.dest.name)})`;
-    $('brief-icon').setAttribute('href', '#' + c.type.icon);
+    $('poster-name').textContent = c.dest.name;
+    let best = 0;
+    try { best = Number(localStorage.getItem('utd-ems-best:' + c.dest.name)) || 0; } catch { /* storage unavailable */ }
+    $('brief-best').textContent = best ? String(best) : '—';
     $('brief-text').textContent = c.line;
     $('brief-dist').textContent = c.dist ? miles(c.dist) : '—';
     $('brief-time').textContent = c.dist ? '~' + mmss(c.dist / REFERENCE_SPEED) : '—';
     $('brief-diff').textContent = difficulty(c.dist);
-    $('brief-code').textContent = locationCode(c.dest.name);
-    const where = c.dest.kind === 'lot' ? `into ${c.dest.name}` : `to ${c.dest.name}, within 6 m of any wall`;
-    $('brief-obj').innerHTML = [`Drive ${where}`, 'Keep to roads, walks and lots', 'Slow to 8 mph at stop signs and over speed bumps', 'Warn pedestrians with the horn or siren'].map(t => `<li>${t}</li>`).join('');
-    this.loadThumb(c.dest, $<HTMLImageElement>('brief-img'));
+    const alias = c.dest.aliases?.[0];
+    $('brief-code').textContent = alias && /^[A-Z0-9]+$/.test(alias) ? alias : locationCode(c.dest.name);
+    // The photo: at once when there is one, otherwise after a moment on this destination
+    // (moving down the list does not queue a photo for every row passed).
+    const img = $<HTMLImageElement>('brief-img'), hit = this.thumbs.get(c.dest.name);
+    img.dataset.dest = c.dest.name;
+    clearTimeout(this.thumbTimer);
+    if (hit) { img.src = hit; img.classList.remove('loading'); }
+    else { img.classList.add('loading'); this.thumbTimer = window.setTimeout(() => { if (this.selected === c) this.loadThumb(c.dest, img); }, 220); }
     replay(brief, 'swap');
+    this.syncBriefMode();
   }
 
   /** First-drive tip: the controls, once, until dismissed or after 12 s. */
@@ -313,18 +379,17 @@ export class Menus {
       b.innerHTML = (d.kind === 'lot' ? '<i>P</i>' : '') + `<span>${d.name}</span><small>${code}</small>`;
       b.dataset.name = d.name;
       if (this.selected?.dest.name === d.name) b.classList.add('on');
+      // Choosing a destination (a click, or moving onto it with the keyboard) makes it the call on the poster.
+      const choose = () => { if (!this.picking && this.selected?.dest !== d) this.select(this.makeCall(d)); };
+      b.addEventListener('focus', choose);
+      b.addEventListener('dblclick', () => { if (!this.picking && this.selected) this.startCall(this.selected); });
       b.addEventListener('click', () => {
-        for (const el of this.list.children) el.classList.toggle('on', el === b);
         if (this.picking) {
           if (this.stops[this.stops.length - 1] !== d.name && this.stops.length < 10) this.stops.push(d.name);
           this.renderStops();
-          b.classList.add('on');
           return;
         }
-        // A chosen location becomes a call in the brief, started from there.
-        const c = this.makeCall(d);
-        this.selected = c;
-        this.select(c);
+        choose();
       });
       this.list.appendChild(b);
     }
@@ -361,10 +426,9 @@ export class Menus {
     this.syncBriefMode();
   }
 
-  /** The brief panel follows the tab: a call's brief, or the multi-call summary (no single-call Start). */
+  /** The poster follows the pane: a call, or the multi-call summary while one is being put together. */
   private syncBriefMode() {
-    const multi = !$('dispatch-tabs').querySelector('[data-tab="gauntlet"].on') ? this.picking : true;
-    $('brief').classList.toggle('multi', multi);
+    $('brief').classList.toggle('multi', this.shownPane === 'multi' || this.picking);
     $('brief-multi-stops').textContent = this.stops.length ? this.stops.map((n, i) => `${i + 1}. ${n}`).join('\n') : 'No stops picked yet.';
   }
 
@@ -380,10 +444,9 @@ export class Menus {
   update(pos: Pt) {
     const rc = this.rc;
     const active = rc.phase === 'running' || rc.phase === 'countdown';
-    $('unit-state').textContent = active ? 'Responding' : 'Available';
-    $('unit-dot').classList.toggle('busy', active);
     this.card.hidden = rc.phase === 'idle' || rc.phase === 'finished' || !rc.dest;
-    if (rc.phase === 'idle') $('event').hidden = true;
+    if (this.arrive.hidden !== this.card.hidden) this.arrive.hidden = this.card.hidden;
+    if (rc.phase === 'idle') { $('event').hidden = true; $('obj-warn').hidden = true; }
     this.cd.hidden = rc.phase !== 'countdown';
     if (rc.phase === 'idle' || !rc.dest) { this.shownDest = ''; return; }
     if (rc.phase === 'countdown') {
@@ -393,6 +456,7 @@ export class Menus {
     if (rc.dest.name !== this.shownDest) {
       // A new stop: the card changes in place, flipping like a dispatch board.
       this.shownDest = rc.dest.name;
+      this.legTotal = 0;
       const c = this.callFor(rc.dest);
       $('cc-type').textContent = c.type.name;
       $('cc-icon').setAttribute('href', '#' + c.type.icon);
@@ -403,6 +467,9 @@ export class Menus {
     $('obj-label').textContent = (si.of > 1 ? `Stop ${si.n} of ${si.of}` : 'Responding') + (rc.assisted ? ' · assisted' : '');
     $('obj-time').textContent = fmt(rc.time);
     const left = rc.distanceLeft(pos);
+    this.legTotal = Math.max(this.legTotal, left);
+    const pct = String(Math.round(Math.max(0, 1 - left / (this.legTotal || 1)) * 100));
+    if (pct !== this.shownPct) $('obj-pct').textContent = this.shownPct = pct;
     $('obj-dist').textContent = left > 400 ? miles(left) : Math.round(left) + ' m';
     $('obj-driven').textContent = rc.driven > 400 ? miles(rc.driven) : Math.round(rc.driven) + ' m';
     $('obj-warn').hidden = !(rc.phase === 'running' && rc.offNetwork > 0 && rc.lastOff);
@@ -439,7 +506,7 @@ export class Menus {
       ['Speed bumps', r.bumps.total ? `${r.bumps.slow} of ${r.bumps.total}` : 'None passed'],
       ...(multi ? r.legs.map((l, i) => [`Stop ${i + 1} · ${locationCode(l.name)}`, fmt(l.time)] as [string, string]) : []),
     ];
-    $('res-grid').innerHTML = rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+    $('res-grid').innerHTML = rows.map(([k, v]) => `<div class="set-row info"><span class="set-label">${k}</span><b class="set-val">${v}</b></div>`).join('');
     const target = r.optimal / REFERENCE_SPEED;
     const checks: [boolean, string][] = [
       [r.time <= target * 1.15, r.time <= target * 1.15 ? `Arrived within the target time (${mmss(target)})` : `Arrived ${mmss(r.time - target)} after the ${mmss(target)} target`],
@@ -449,7 +516,8 @@ export class Menus {
       [r.hits === 0, r.hits ? `${r.hits} pedestrian contact${r.hits === 1 ? '' : 's'}` : 'No pedestrian contact'],
       [r.collisions === 0, r.collisions ? `${r.collisions} collision${r.collisions === 1 ? '' : 's'}` : 'No collisions'],
     ];
-    $('res-checks').innerHTML = checks.map(([ok, t]) => `<li class="${ok ? '' : 'miss'}"><svg><use href="#${ok ? 'i-check' : 'i-miss'}" /></svg>${t}</li>`).join('');
+    $('res-checks').innerHTML = checks.map(([ok, t]) => `<div class="set-row info${ok ? '' : ' miss'}"><svg><use href="#${ok ? 'i-check' : 'i-miss'}" /></svg><span class="set-label">${t}</span></div>`).join('');
+    requestAnimationFrame(() => this.result.querySelector<HTMLElement>('[data-action="next"]')?.focus({ preventScroll: true }));
     replay(this.result.querySelector('.result')!, 'enter');
     // Map: both routes framed together over the minimap image.
     const c = $<HTMLCanvasElement>('res-map'), g = c.getContext('2d')!;

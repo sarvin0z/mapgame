@@ -1,4 +1,5 @@
-// Chase, first-person (driver seat) and free-fly cameras.
+// Chase, first-person (driver seat) and free-fly cameras. The free camera is photo mode: it
+// flies, zooms and rolls (see ui/photoMode.ts for what is shown over it).
 import * as THREE from 'three';
 import type { Input } from '../input.ts';
 import type { GolfCart } from '../vehicle/golfCart.ts';
@@ -16,6 +17,10 @@ export class CameraRig {
   private lookPitch = 0;
   private freeYaw = 0;
   private freePitch = -0.3;
+  private freeRoll = 0;
+  private freeZoom = 1;
+  /** Set when photo mode is entered from the driver's seat: it then starts behind the cart, not inside it. */
+  private freeFromSeat = false;
   private smoothedPos = new THREE.Vector3();
   private smoothedYaw = 0;
   private initialized = false;
@@ -52,6 +57,11 @@ export class CameraRig {
     this.setMode('free');
   }
 
+  /** The free camera's lens: zoom (1 = the driving view), and its angles in radians. */
+  get lens() { return { zoom: this.freeZoom, pitch: this.freePitch, yaw: this.freeYaw, roll: this.freeRoll }; }
+  /** Zoom back to 1x and the horizon level. */
+  resetLens() { this.freeZoom = 1; this.freeRoll = 0; }
+
   cycle() {
     const i = (MODES.indexOf(this.mode) + 1) % MODES.length;
     this.setMode(MODES[i]);
@@ -59,9 +69,12 @@ export class CameraRig {
 
   setMode(m: CameraMode) {
     if (m === 'free') {
+      this.freeFromSeat = this.mode === 'cockpit';
       this.e.setFromQuaternion(this.camera.quaternion, 'YXZ');
       this.freeYaw = this.e.y;
       this.freePitch = this.e.x;
+      this.freeRoll = 0;
+      this.freeZoom = 1;
     }
     this.mode = m;
     this.lookYaw = this.lookPitch = 0;
@@ -79,7 +92,8 @@ export class CameraRig {
     const cartYaw = Math.atan2(fwd.x, fwd.z);
     // Wider field of view from the driver's seat, as a driver's peripheral vision would give.
     this.speedS += (Math.min(1, Math.abs(cart.speed) / 10) - this.speedS) * (1 - Math.exp(-dt * 2.5));
-    const fov = (this.mode === 'cockpit' ? 82 : 62) + (this.reducedMotion ? 0 : this.speedS * 4);
+    const fov = this.mode === 'free' ? 2 * Math.atan(Math.tan(31 * Math.PI / 180) / this.freeZoom) * 180 / Math.PI
+      : (this.mode === 'cockpit' ? 82 : 62) + (this.reducedMotion ? 0 : this.speedS * 4);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     if (this.mode === 'chase') {
@@ -124,17 +138,27 @@ export class CameraRig {
       this.e.set(this.lookPitch - 0.12, Math.PI + this.lookYaw, 0, 'YXZ');
       cam.quaternion.copy(root.quaternion).multiply(this.q.setFromEuler(this.e));
     } else {
-      if (dx || dy) { this.freeYaw -= dx * 0.004; this.freePitch = THREE.MathUtils.clamp(this.freePitch - dy * 0.004, -1.55, 1.55); }
+      if (this.freeFromSeat) {
+        this.freeFromSeat = false;
+        cam.position.set(cartPos.x - Math.sin(cartYaw) * 5.5, cartPos.y + 2.4, cartPos.z - Math.cos(cartYaw) * 5.5);
+        cam.lookAt(cartPos.x, cartPos.y + 1.1, cartPos.z);
+        this.e.setFromQuaternion(cam.quaternion, 'YXZ');
+        this.freeYaw = this.e.y; this.freePitch = this.e.x;
+      }
+      // Looking round slows down as the lens zooms in, so the picture moves at the same pace.
+      if (dx || dy) { this.freeYaw -= dx * 0.004 / this.freeZoom; this.freePitch = THREE.MathUtils.clamp(this.freePitch - dy * 0.004 / this.freeZoom, -1.55, 1.55); }
       const k = this.input.keys;
+      // The wheel zooms (1x to 8x); Z and X roll the horizon.
+      if (wheel) this.freeZoom = THREE.MathUtils.clamp(this.freeZoom * Math.exp(-wheel * 0.0012), 1, 8);
+      this.freeRoll = THREE.MathUtils.clamp(this.freeRoll + ((k.has('KeyZ') ? 1 : 0) - (k.has('KeyX') ? 1 : 0)) * dt * 0.6, -Math.PI / 2, Math.PI / 2);
       const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 80 : 18) * dt;
-      this.e.set(this.freePitch, this.freeYaw, 0, 'YXZ');
+      this.e.set(this.freePitch, this.freeYaw, this.freeRoll, 'YXZ');
       cam.quaternion.setFromEuler(this.e);
       const move = new THREE.Vector3(
         (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0),
         (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0),
         (k.has('KeyS') ? 1 : 0) - (k.has('KeyW') ? 1 : 0),
       );
-      if (wheel) move.z += wheel * 0.02;
       move.applyQuaternion(cam.quaternion).multiplyScalar(speed);
       cam.position.add(move);
       cam.position.y = Math.max(cam.position.y, this.groundAt(cam.position.x, cam.position.z) + 0.3);

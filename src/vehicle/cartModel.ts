@@ -56,17 +56,22 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   return t;
 }
 
-/** UEMR seal: green ring with lettering, orange inner ring, Star of Life, "CAMPUS EMS" banner. */
+/**
+ * UEMR seal: green ring with lettering, orange inner ring, Star of Life, "CAMPUS EMS" banner.
+ * The same artwork as public/brand/uemr-seal.svg (the title screen and menus); keep them in step.
+ */
 function drawSeal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number) {
   g.fillStyle = GREEN;
-  g.beginPath(); g.moveTo(cx - R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.05, cy + R * 1.15); g.lineTo(cx - R * 1.05, cy + R * 1.15); g.closePath(); g.fill();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#f7f4ea'; g.beginPath(); g.arc(cx, cy, R * 0.74, 0, Math.PI * 2); g.fill();
   g.strokeStyle = ORANGE; g.lineWidth = R * 0.07; g.beginPath(); g.arc(cx, cy, R * 0.78, 0, Math.PI * 2); g.stroke();
+  // The banner lies across the foot of the ring, with a pale edge.
+  g.fillStyle = GREEN; g.strokeStyle = '#f7f4ea'; g.lineWidth = R * 0.025; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(cx - R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.05, cy + R * 1.15); g.lineTo(cx - R * 1.05, cy + R * 1.15); g.closePath(); g.fill(); g.stroke();
   const arcText = (text: string, start: number, end: number, flip: boolean) => {
     g.save();
     g.fillStyle = '#ffffff';
-    g.font = `bold ${Math.round(R * 0.16)}px Arial, sans-serif`;
+    g.font = `bold ${Math.round(R * 0.125)}px Arial, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = 0; i < text.length; i++) {
       const a = start + (end - start) * (i + 0.5) / text.length;
@@ -78,8 +83,7 @@ function drawSeal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number
     }
     g.restore();
   };
-  arcText('UNIVERSITY EMERGENCY', Math.PI * 1.12, Math.PI * 1.88, false);
-  arcText('MEDICAL RESPONSE', Math.PI * 0.78, Math.PI * 0.22, true);
+  arcText('UNIVERSITY EMERGENCY MEDICAL RESPONSE', Math.PI * 0.86, Math.PI * 2.14, false);
   g.fillStyle = '#ffffff';
   g.font = `bold ${Math.round(R * 0.26)}px Arial, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';

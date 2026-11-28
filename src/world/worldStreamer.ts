@@ -47,7 +47,8 @@ export class WorldStreamer {
   /** Longest single build step seen (diagnostics: a step longer than a frame is a hitch). */
   slowStep = { ms: 0, at: '' };
   slowByStage: Record<string, number> = {};
-  stats = { loaded: 0, visible: 0, detailVisible: 0, nearVisible: 0, preparing: 0 };
+  /** `pending`: chunks still to build for the last focus; `preparing`: built, not yet shown. */
+  stats = { loaded: 0, visible: 0, detailVisible: 0, nearVisible: 0, preparing: 0, pending: 0 };
   /**
    * A chunk appearing or changing within this distance (m) of the focus changes the baked sun
    * shadows; set to the shadow area's half-width plus a chunk. Further ones never trigger a re-bake.
@@ -108,6 +109,7 @@ export class WorldStreamer {
       }
     }
     pending.sort((a, b) => a[0] - b[0]);
+    const toBuild = pending.length + (this.building ? 1 : 0);
     if (buildBudget === Infinity) {
       // At startup (and for screenshots) the full-detail chunks around the focus are built
       // and shown at once; the far ones (horizon) stream in over the next frames.
@@ -129,7 +131,7 @@ export class WorldStreamer {
         if (r.done) { this.enqueue(this.building.key, r.value, this.building.far); this.building = null; }
       }
     }
-    this.stats = { loaded: this.built.size, visible, detailVisible, nearVisible, preparing: this.preparing.length };
+    this.stats = { loaded: this.built.size, visible, detailVisible, nearVisible, preparing: this.preparing.length, pending: toBuild };
   }
 
   /** Queues a built chunk for GPU preparation; it enters the scene when that is done. */

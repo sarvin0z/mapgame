@@ -1,6 +1,7 @@
 // End-to-end smoke test: `npm run test:smoke`.
 //
-// Plays the game the way a person does, in an installed Edge or Chrome: waits for the menu and
+// Plays the game the way a person does, in an installed Edge or Chrome: starts from the title
+// screen, waits for the menu and
 // its destination photos, starts a response, holds the accelerator, switches the headlights
 // and beacons, cycles the graphics presets, and checks that the cart moved, the picture is not
 // blank and nothing threw. Saves tests/visual/out/smoke-menu.png and smoke-driving.png.
@@ -34,10 +35,25 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => window.__sim && !document.getElementById('loading'), null, { timeout: 240_000 });
 
-  // The menu shows dispatch cards, and their photos arrive (rendered by the game in the background).
-  await page.waitForFunction(() => [...document.querySelectorAll('#calls img')].some(i => i.src.startsWith('data:image')), null, { timeout: 60_000 }).catch(() => {});
-  const photos = await page.evaluate(() => [...document.querySelectorAll('#calls img')].filter(i => i.src.startsWith('data:image')).length);
-  check(photos > 0, `destination photos on the menu (${photos})`);
+  // The title screen comes first: the lockup over the cart, with the camera moving. Enter starts.
+  check(await page.isVisible('#title .lockup') && !(await page.isVisible('#menu')), 'the title screen shows after loading');
+  const camAt = () => page.evaluate(() => window.__sim.camera.position.toArray());
+  const c0 = await camAt();
+  await page.waitForTimeout(2600);
+  const c1 = await camAt();
+  check(Math.hypot(c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]) > 0.05, 'the title camera moves');
+  await page.screenshot({ path: resolve(OUT, 'smoke-title.png') });
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#menu', { state: 'visible', timeout: 5000 });
+  check(!(await page.isVisible('#title')), 'Enter leaves the title for dispatch');
+
+  // The destination list is there to pick from; nothing is chosen for the player. Choosing one
+  // shows its poster, and its photo arrives (rendered by the game in the background).
+  check(await page.isVisible('#dest-list button') && await page.isDisabled('#start-btn'), 'the destination list shows, with no call chosen yet');
+  await page.click('#dest-list button');
+  await page.waitForFunction(() => document.getElementById('brief-img').src.startsWith('data:image'), null, { timeout: 60_000 }).catch(() => {});
+  const photos = await page.evaluate(() => +document.getElementById('brief-img').src.startsWith('data:image'));
+  check(photos > 0, 'the destination photo on the call poster');
   await page.screenshot({ path: resolve(OUT, 'smoke-menu.png') });
 
   const before = await page.evaluate(() => { const t = window.__sim.cart.body.translation(); return [t.x, t.z]; });
