@@ -586,8 +586,7 @@ export function timberTexture() {
 }
 
 /**
- * Building-name signs (UTD style: dark green panel, white serif name, orange
- * rule and "The University of Texas at Dallas" line). One shared atlas, 4 slots of
+ * Building-name signs (dark green panel, white serif name). One shared atlas, 4 slots of
  * 512 x 128 px per row.
  *
  * `prepareSigns` draws every name before play. The atlas used to be filled as chunks were
@@ -600,14 +599,11 @@ const SIGN_COLS = 4, SIGN_W = 512, SIGN_H = 128;
 function drawSign(g: CanvasRenderingContext2D, name: string, i: number) {
   const x = (i % SIGN_COLS) * SIGN_W, y = Math.floor(i / SIGN_COLS) * SIGN_H;
   g.fillStyle = '#154734'; g.fillRect(x, y, SIGN_W, SIGN_H);
-  g.strokeStyle = '#e87500'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 24, y + 92); g.lineTo(x + 488, y + 92); g.stroke();
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   let size = 46;
   g.font = `bold ${size}px Georgia, serif`;
   while (g.measureText(name).width > 470 && size > 18) { size -= 2; g.font = `bold ${size}px Georgia, serif`; }
-  g.fillText(name, x + 256, y + 52);
-  g.font = '15px Georgia, serif';
-  g.fillText('The University of Texas at Dallas', x + 256, y + 110);
+  g.fillText(name, x + 256, y + 64);
 }
 
 /** Creates the sign atlas with a slot for each of `names` (and a few spare), all drawn. */

@@ -48,7 +48,7 @@ export class PhotoMode {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `uemr-photo-${String(++this.count).padStart(2, '0')}.png`;
+    a.download = `cart-photo-${String(++this.count).padStart(2, '0')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     this.el.classList.remove('flash'); void this.el.offsetWidth; this.el.classList.add('flash');

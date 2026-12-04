@@ -54455,7 +54455,7 @@
               "color": "e8e9dd",
               "labelBackground": "283f42",
               "labels": [
-                "UT DALLAS VISITOR CENTER"
+                "VISITOR CENTER"
               ]
             }
           },
@@ -54974,14 +54974,14 @@
           ],
           "signs": [
             {
-              "text": "UT DALLAS VISITOR CENTER",
+              "text": "VISITOR CENTER",
               "point": [
-                -50.13,
-                483.0
+                -50.349,
+                483.03
               ],
               "normal": [
-                -0.99,
-                -0.14
+                -0.9905,
+                0.1378
               ],
               "height": 2.53,
               "size": 0.43,

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="brand/uemr-seal.svg" />
+  <link rel="icon" href="data:," />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0a09" />
-  <title>UEMR Cart Simulator</title>
+  <title>Cart Simulator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/style.css" />
@@ -56,7 +56,7 @@
   <div id="impact"></div>
 
   <div id="loading">
-    <div class="wordmark"><img class="seal" src="brand/uemr-seal.svg" alt="" /><span><strong>UEMR</strong><small>Cart Simulator</small></span></div>
+    <div class="wordmark"><strong>Cart Simulator</strong></div>
     <div class="load-meter" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <b id="load-pct">0<small>%</small></b>
       <div class="bar"><i id="load-bar"></i></div>
@@ -70,9 +70,7 @@
   <div id="title" class="overlay" hidden>
     <div class="title-shade"></div>
     <div class="lockup">
-      <img class="seal" src="brand/uemr-seal.svg" alt="" />
-      <h1 aria-label="UEMR Cart Simulator"><span class="t-word" aria-hidden="true"><i>U</i><i>E</i><i>M</i><i>R</i></span><span class="t-slab" aria-hidden="true"><b>Cart Simulator</b></span></h1>
-      <p class="t-sub">University Emergency Medical Response <span>·</span> UT Dallas</p>
+      <h1><span class="t-slab"><b>Cart Simulator</b></span></h1>
     </div>
     <div class="prompts">
       <button id="title-start" class="prompt"><kbd class="kb-only">Enter</kbd><svg class="touch-only"><use href="#i-play" /></svg><span>Start game</span></button>
@@ -174,7 +172,7 @@
   <div id="menu" class="overlay" hidden>
     <div class="mn">
       <nav class="mn-side">
-        <h1><img class="seal" src="brand/uemr-seal.svg" alt="" />Dispatch</h1>
+        <h1>Dispatch</h1>
         <div class="mn-list" id="mn-cats">
           <button data-action="resume" id="resume-btn" hidden>Resume</button>
           <button data-pane="respond" class="on">Respond to a call</button>
@@ -219,7 +217,7 @@
       </div>
 
       <aside class="mn-info">
-        <!-- The chosen call's poster: its photo printed in UEMR orange, the figures, and Start. -->
+        <!-- The chosen call's poster: its photo printed in orange, the figures, and Start. -->
         <div class="poster empty" id="brief">
           <div id="brief-multi">
             <h2>Multi-call</h2>
@@ -229,13 +227,13 @@
           </div>
           <div class="poster-art">
             <img id="brief-img" alt="" />
-            <div class="poster-mark"><b>UEMR</b><span>Dispatch</span></div>
+            <div class="poster-mark"><b>Dispatch</b></div>
           </div>
           <div class="poster-info">
             <p class="poster-empty">Choose a destination from the list, or take a random call.</p>
             <div class="poster-row"><b id="brief-type">—</b><span id="brief-code">—</span></div>
             <strong id="poster-name">—</strong>
-            <p class="poster-from"><span id="brief-text"></span> From <span id="deploy-label">the UEMR apartment</span>.</p>
+            <p class="poster-from"><span id="brief-text"></span> From <span id="deploy-label">the apartment</span>.</p>
             <div class="facts">
               <div><small>Distance</small><b id="brief-dist">—</b></div>
               <div><small>Est. drive</small><b id="brief-time">—</b></div>
@@ -264,7 +262,7 @@
 
     <!-- The controls the settings rows read and change (not shown). -->
     <div class="settings" hidden>
-      <label>Deploy from <select id="start-select"><option value="uv11">UEMR apartment · UV Building 11</option><option value="sg">Safety and Grounds</option></select></label>
+      <label>Deploy from <select id="start-select"><option value="uv11">Apartment · UV Building 11</option><option value="sg">Safety and Grounds</option></select></label>
       <select id="time-select" hidden><option value="golden">Golden hour</option></select>
       <label>Camera <select id="camera-select"><option value="chase">Chase</option><option value="cockpit">Driver's seat</option><option value="free">Photo mode</option></select></label>
       <label>Graphics <select id="quality-select"><option value="auto">Auto</option><option value="performance">Performance</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
@@ -303,7 +301,7 @@
   <!-- The full campus map (M, or a click on the minimap): src/ui/fullMap.ts. -->
   <div id="bigmap" class="overlay" hidden>
     <canvas id="bigmap-canvas"></canvas>
-    <div class="bigmap-card"><img class="seal sm" src="brand/uemr-seal.svg" alt="" /><div><b id="bigmap-name">Campus map</b><span id="bigmap-sub"></span></div></div>
+    <div class="bigmap-card"><div><b id="bigmap-name">Campus map</b><span id="bigmap-sub"></span></div></div>
     <div class="bigmap-keys">
       <button id="bigmap-go" disabled><kbd class="kb-only">Enter</kbd>Open call</button>
       <button id="bigmap-close"><kbd class="kb-only">Esc</kbd>Close map</button>

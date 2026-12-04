@@ -1,5 +1,5 @@
 // The title screen: the cart parked on campus under a slow camera that cuts between a few
-// shots, the UEMR lockup at the bottom left and the prompts to start or open settings.
+// shots, the title lockup at the bottom left and the prompts to start or open settings.
 // Shown once, after loading; dispatch follows.
 import * as THREE from 'three';
 
@@ -15,7 +15,7 @@ const SHOTS: Shot[] = [
   { az: [-96, -72], dist: [7.4, 6.8], h: [0.85, 0.7], look: 0.9, fov: 28, secs: 8 },   // along the side, drifting toward the nose
   { az: [158, 140], dist: [6.0, 5.4], h: [0.55, 1.6], look: 0.95, fov: 34, secs: 8 },  // rear quarter, rising
   { az: [-26, -50], dist: [10, 12.5], h: [3.2, 4.8], look: 0.9, fov: 38, secs: 10 },   // wide, the campus behind
-  { az: [12, -8], dist: [4.3, 3.9], h: [1.2, 1.1], look: 0.95, fov: 32, secs: 7 },     // close on the cowl and seal
+  { az: [12, -8], dist: [4.3, 3.9], h: [1.2, 1.1], look: 0.95, fov: 32, secs: 7 },     // close on the cowl
 ];
 /** Seconds each shot takes to come up from black and to go back down. */
 const CUT = 0.7;

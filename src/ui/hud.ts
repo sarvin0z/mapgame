@@ -33,6 +33,7 @@ export class Hud {
   private lastStatus = '';
   // Last values written to the page: the DOM is only touched when one changes.
   private shown = { mph: '', arc: '', needle: '', gear: '', compass: '', target: '' };
+  private mapTimer = 0;
   overlay: MapOverlay = {};
 
   constructor(private data: CampusData) {
@@ -49,7 +50,7 @@ export class Hud {
     this.mapImage = this.renderMap(Math.ceil((maxX - minX) * this.MAP_SCALE), Math.ceil((maxY - minY) * this.MAP_SCALE));
     this.buildTicks();
     this.buildCompass();
-    addEventListener('resize', () => { this.compassWidth = 0; this.mapPx = 0; });
+    addEventListener('resize', () => { this.compassWidth = 0; });
   }
 
   /** Compass strip: a tick every 5 degrees, bearings every 15 and cardinal letters, laid out over -360..720 so it wraps. */
@@ -99,10 +100,23 @@ export class Hud {
     c.width = w; c.height = h;
     const g = c.getContext('2d')!;
     const s = this.MAP_SCALE;
-    g.fillStyle = MAP_COLORS.mini.ground; g.fillRect(0, 0, w, h);
-    // World metres (x east, y north) to image pixels.
-    g.setTransform(s, 0, 0, -s, -this.bounds.minX * s, this.bounds.maxY * s);
-    paintCampus(g, this.data, s, 'mini');
+    const tx = (p: Pt) => [(p[0] - this.bounds.minX) * s, (this.bounds.maxY - p[1]) * s] as const;
+    const poly = (ring: Pt[]) => { g.beginPath(); ring.forEach((p, i) => (i ? g.lineTo(...tx(p)) : g.moveTo(...tx(p)))); g.closePath(); };
+    g.fillStyle = '#1d211a'; g.fillRect(0, 0, w, h);
+    for (const a of this.data.areas) {
+      g.fillStyle = a.kind === 'water' || a.kind === 'pool' ? '#1f4a6b' : a.kind === 'parking' ? '#2e3338' : a.kind === 'plaza' ? '#4a4840' : '#24392a';
+      poly(a.outer); g.fill();
+    }
+    g.lineCap = g.lineJoin = 'round';
+    for (const pass of [0, 1]) for (const r of this.data.roads) {
+      const drive = DRIVABLE.has(r.cls);
+      if (!drive && !PATHS.has(r.cls)) continue;
+      if ((pass === 0) !== drive) continue;
+      g.strokeStyle = drive ? '#5b636c' : '#7f7a6e';
+      g.lineWidth = Math.max(1, r.w * s);
+      g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(...tx(p)) : g.moveTo(...tx(p)))); g.stroke();
+    }
+    for (const b of this.data.buildings) { g.fillStyle = b.name && !/^\d+$/.test(b.name) ? '#c9b58f' : '#8f8676'; poly(b.outer); g.fill(); }
     return c;
   }
 
@@ -154,70 +168,45 @@ export class Hud {
       this.locSub.textContent = `${bd === 0 ? 'Inside' : bd < 25 ? 'Beside' : `${Math.round(bd)} m from`} · ${o.lat.toFixed(5)}°, ${o.lon.toFixed(5)}°`;
     }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toastEl.hidden = true; }
-    // Every frame, so the map turns and slides as smoothly as the picture (only what is on
-    // the disc is drawn, a few dozen shapes).
-    this.drawMinimap(o.x, -o.z, o.heading);
+    // The minimap is a 2D canvas, which shares the GPU with the game: 15 redraws a second.
+    this.mapTimer -= dt;
+    if (this.mapTimer <= 0) { this.mapTimer = 1 / 15; this.drawMinimap(o.x, -o.z, o.heading); }
   }
 
   toast(msg: string, secs = 2.5) { this.toastEl.textContent = msg; this.toastEl.hidden = false; this.toastTimer = secs; }
 
-  /** Minimap scale: CSS pixels per metre on the 240-unit disc (about 130 m from the cart to the rim). */
-  private static readonly MINI_SCALE = 0.9;
-  /** How far down the disc its flat top is cut, as a fraction of its height (matches the style sheet). */
-  private static readonly MINI_CUT = 0.12;
-  /** Pixel size of the minimap canvas: its size on screen times the display's pixel ratio. */
-  private mapPx = 0;
-
-  /**
-   * The minimap is drawn from the map data itself every time, at the screen's own resolution
-   * (not a stretched picture of the campus), turned so the cart's heading is up. Only what lies
-   * within the disc is drawn.
-   */
+  /** The minimap: the pre-rendered campus image, turned so the cart's heading is up. */
   private drawMinimap(x: number, y: number, heading: number) {
     if (this.mapWrap.hidden) return;
     const c = this.mapCanvas, g = c.getContext('2d')!;
-    if (!this.mapPx) {
-      this.mapPx = Math.max(160, Math.round((c.clientWidth || 240) * Math.min(devicePixelRatio || 1, 2.5)));
-      c.width = c.height = this.mapPx;
-    }
-    // Markers are laid out on a 240-unit disc; `u` scales that to the canvas.
-    const W = 240, H = 240, u = this.mapPx / W, k = Hud.MINI_SCALE * u;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = MAP_COLORS.mini.ground;
-    g.fillRect(0, 0, this.mapPx, this.mapPx);
-    // World metres to canvas pixels: the cart at the centre, its heading up.
-    g.translate(this.mapPx / 2, this.mapPx / 2);
+    const W = c.width, H = c.height, s = this.MAP_SCALE, zoom = 1.5;
+    const toLocal = (p: Pt) => [(p[0] - this.bounds.minX) * s, (this.bounds.maxY - p[1]) * s] as const;
+    g.save();
+    g.clearRect(0, 0, W, H);
+    g.translate(W / 2, H / 2);
     g.rotate(heading);
-    g.scale(k, -k);
-    g.translate(-x, -y);
-    paintCampus(g, this.data, k, 'mini', { x, y, r: W / 2 / Hud.MINI_SCALE + 8 });
+    g.scale(zoom, zoom);
+    g.translate(-(x - this.bounds.minX) * s, -(this.bounds.maxY - y) * s);
+    g.drawImage(this.mapImage, 0, 0);
     const line = (pts: Pt[], color: string, w: number) => {
-      g.strokeStyle = color; g.lineWidth = w * u / k; g.lineCap = g.lineJoin = 'round';
-      g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
+      g.strokeStyle = color; g.lineWidth = w / zoom; g.lineCap = g.lineJoin = 'round';
+      g.beginPath(); pts.forEach((p, i) => { const [px, py] = toLocal(p); if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
     };
-    if (this.overlay.route?.length) line(this.overlay.route, 'rgba(78,230,164,0.95)', 5);
-    if (this.overlay.trail?.length) line(this.overlay.trail, 'rgba(255,138,31,0.9)', 3);
-    g.setTransform(u, 0, 0, u, 0, 0);
+    if (this.overlay.trail?.length) line(this.overlay.trail, 'rgba(232,117,0,0.85)', 3);
+    if (this.overlay.route?.length) line(this.overlay.route, 'rgba(61,220,151,0.95)', 4);
+    g.restore();
     // Target: on the map, or pinned to the rim in its direction.
     if (this.overlay.target) {
-      const dx = (this.overlay.target[0] - x) * Hud.MINI_SCALE, dy = -(this.overlay.target[1] - y) * Hud.MINI_SCALE;
+      const dx = (this.overlay.target[0] - x) * s * zoom, dy = -(this.overlay.target[1] - y) * s * zoom;
       const rx = dx * Math.cos(heading) - dy * Math.sin(heading), ry = dx * Math.sin(heading) + dy * Math.cos(heading);
-      const d = Math.hypot(rx, ry), R = W / 2 - 14, f = d > R ? R / d : 1;
+      const d = Math.hypot(rx, ry), R = W / 2 - 14, k = d > R ? R / d : 1;
       g.fillStyle = '#ff3b30'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-      g.beginPath(); g.arc(W / 2 + rx * f, H / 2 + ry * f, 7, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.arc(W / 2 + rx * k, H / 2 + ry * k, 7, 0, Math.PI * 2); g.fill(); g.stroke();
     }
-    // The cart: an orange arrowhead with a white heart, always pointing up.
-    g.lineJoin = 'round';
-    g.fillStyle = '#ff8a1f'; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(W / 2, H / 2 - 13); g.lineTo(W / 2 + 10, H / 2 + 11); g.lineTo(W / 2, H / 2 + 5); g.lineTo(W / 2 - 10, H / 2 + 11); g.closePath(); g.stroke(); g.fill();
-    g.fillStyle = '#fff';
-    g.beginPath(); g.moveTo(W / 2, H / 2 - 5); g.lineTo(W / 2 + 4.5, H / 2 + 6); g.lineTo(W / 2, H / 2 + 3); g.lineTo(W / 2 - 4.5, H / 2 + 6); g.closePath(); g.fill();
-    // North, on the rim: a white N on a black tab. The top of the disc is cut flat (see the
-    // style sheet); there the tab slides along just under the cut.
-    const nx = W / 2 + Math.sin(heading) * (W / 2 - 17), ny = H / 2 - Math.cos(heading) * (W / 2 - 17);
-    g.save(); g.translate(nx, Math.max(ny, H * Hud.MINI_CUT + 13));
-    g.fillStyle = '#000'; g.fillRect(-10, -9, 20, 18);
-    g.fillStyle = '#fff'; g.font = 'italic 700 14px Barlow, system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 1);
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#e87500'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W / 2, H / 2 - 10); g.lineTo(W / 2 + 7, H / 2 + 8); g.lineTo(W / 2, H / 2 + 4); g.lineTo(W / 2 - 7, H / 2 + 8); g.closePath(); g.fill(); g.stroke();
+    g.save(); g.translate(W / 2, H / 2); g.rotate(heading); g.translate(0, -(W / 2 - 16));
+    g.fillStyle = '#fff'; g.font = '700 12px Barlow, system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 0);
     g.restore();
   }
 
@@ -227,9 +216,8 @@ export class Hud {
   setPerf(lines: [string, string][]) { this.perfEl.innerHTML = lines.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(''); }
 }
 
-/** Map colours: the minimap is near-black with pale roads; the full map is green ground with light buildings. */
+/** Map colours of the full map: green ground with light buildings (the minimap keeps its own, in renderMap). */
 const MAP_COLORS = {
-  mini: { ground: '#0e1011', grass: '#141716', parking: '#1b1e1f', plaza: '#232627', water: '#12303f', road: '#c4c8cc', path: '#63686c', building: '#34383a', named: '#454a4c' },
   full: { ground: '#31493a', grass: '#3d5b45', parking: '#4d5a55', plaza: '#6d7268', water: '#2b5d7c', road: '#e8eae6', path: '#a9b3a4', building: '#b9b6a8', named: '#f1eee4' },
 };
 

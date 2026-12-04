@@ -277,7 +277,7 @@ export class Menus {
     this.syncBriefMode();
   }
 
-  private updateDeploy() { $('deploy-label').textContent = this.startKey === 'sg' ? 'Safety and Grounds' : 'the UEMR apartment'; }
+  private updateDeploy() { $('deploy-label').textContent = this.startKey === 'sg' ? 'Safety and Grounds' : 'the apartment'; }
 
   /** A call to `dest`: a type that suits it (vehicle incidents in lots, the rest at buildings). */
   private makeCall(dest: Destination): Call {

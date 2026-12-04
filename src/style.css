@@ -50,12 +50,9 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px 2px; border-radiu
 .glass { background: var(--ground); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow); }
 
-/* Wordmark: the UEMR seal (public/brand/uemr-seal.svg) beside the name. */
+/* Wordmark on the loading screen. */
 .wordmark { display: flex; align-items: center; gap: 12px; }
-.seal { display: block; width: 54px; height: auto; flex: none; }
-.seal.sm { width: 38px; }
 .wordmark strong { display: block; font: 700 24px/1 var(--display); letter-spacing: 0.01em; }
-.wordmark small { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 
 /* ------------------------------------------------------------ loading */
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 30px; background: radial-gradient(circle at 50% 40%, #1d1712, #0b0a09 70%);
@@ -76,9 +73,8 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px 2px; border-radiu
 }
 
 /* ------------------------------------------------------------ title screen
-   The lockup sits at the bottom left over the cart: the seal, the letters UEMR spread to the
-   width of the slab under them, and the slab in the cart's livery colours (orange, green edge).
-   It builds once as the first shot comes up from black: seal, letters, slab, then the prompts. */
+   The lockup sits at the bottom left over the cart: the name on a slab in the cart's livery colours
+   (orange, green edge). It builds once as the first shot comes up from black: slab, then the prompts. */
 #title-fade { position: fixed; inset: 0; z-index: 25; background: #000; opacity: 1; pointer-events: none; }
 #title { z-index: 30; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; cursor: pointer;
   padding: clamp(20px, 4vw, 60px); padding-bottom: calc(clamp(22px, 5vh, 52px) + env(safe-area-inset-bottom));
@@ -86,16 +82,11 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px 2px; border-radiu
 .title-shade { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(to top, rgba(8, 7, 6, 0.8) 0%, rgba(8, 7, 6, 0.3) 28%, transparent 54%), linear-gradient(to right, rgba(8, 7, 6, 0.5), transparent 48%); }
 .lockup { position: relative; display: grid; justify-items: start; margin-bottom: clamp(18px, 4.5vh, 46px); filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.5)); }
-.lockup .seal { width: clamp(78px, 10.5vw, 150px); margin: 0 0 clamp(10px, 1.5vw, 20px) 2px; }
 .lockup h1 { margin: 0; display: grid; gap: clamp(7px, 0.9vw, 13px); width: max-content; }
-.t-word { display: flex; justify-content: space-between; padding: 0 0.04em; font: 700 clamp(34px, 5.2vw, 78px)/0.82 var(--display); color: #fff; }
-.t-word i { display: block; font-style: normal; }
 .t-slab { position: relative; display: block; overflow: hidden; padding: 0.1em 0.5em 0.14em 0.4em; transform: skewX(-10deg); transform-origin: 0 100%;
   background: linear-gradient(100deg, var(--orange) 0%, var(--orange-hi) 100%); border-right: 0.22em solid #0f7a3e; }
 .t-slab b { display: block; font: 700 clamp(28px, 4.5vw, 66px)/1 var(--display); letter-spacing: 0.005em; text-transform: uppercase; white-space: nowrap; color: #fff; }
 .t-slab::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%); translate: -110% 0; }
-.t-sub { margin: clamp(10px, 1.3vw, 18px) 0 0 2px; font: 600 clamp(10.5px, 1vw, 13.5px)/1.3 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); }
-.t-sub span { color: var(--orange-hi); margin: 0 0.3em; }
 .prompts { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
 .prompt { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px 4px 2px; border-radius: 8px; font: 600 17px/1 var(--display); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   transition-property: scale, opacity; transition-duration: 150ms; transition-timing-function: ease-out; }
@@ -108,23 +99,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px 2px; border-radiu
 #title.leaving .lockup, #title.leaving .prompts, #title.leaving .credit { opacity: 0; translate: -20px 0; transition: opacity 200ms ease-in, translate 200ms ease-in; }
 @media (max-width: 560px) { #title .credit { position: static; margin-top: 12px; } }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.reduce-motion) #title.enter .lockup .seal { animation: title-seal 900ms var(--ease-out) 500ms both; }
-  body:not(.reduce-motion) #title.enter .t-word i { animation: title-rise 700ms var(--ease-out) both; }
-  body:not(.reduce-motion) #title.enter .t-word i:nth-child(1) { animation-delay: 850ms; }
-  body:not(.reduce-motion) #title.enter .t-word i:nth-child(2) { animation-delay: 920ms; }
-  body:not(.reduce-motion) #title.enter .t-word i:nth-child(3) { animation-delay: 990ms; }
-  body:not(.reduce-motion) #title.enter .t-word i:nth-child(4) { animation-delay: 1060ms; }
-  body:not(.reduce-motion) #title.enter .t-slab { animation: title-wipe 650ms var(--ease-in-out) 1200ms both; }
-  body:not(.reduce-motion) #title.enter .t-slab b { animation: title-slide 600ms var(--ease-out) 1400ms both; }
-  body:not(.reduce-motion) #title.enter .t-slab::after { animation: title-sheen 900ms ease-in-out 2100ms both; }
-  body:not(.reduce-motion) #title.enter .t-sub { animation: enter 500ms var(--ease-out) 1800ms both; }
-  body:not(.reduce-motion) #title.enter .prompts, body:not(.reduce-motion) #title.enter .credit { animation: fade 600ms ease-out 2300ms both; }
-  body:not(.reduce-motion) #title.enter #title-start span { animation: title-breathe 2.6s ease-in-out 3200ms infinite; }
+  body:not(.reduce-motion) #title.enter .t-slab { animation: title-wipe 650ms var(--ease-in-out) 600ms both; }
+  body:not(.reduce-motion) #title.enter .t-slab b { animation: title-slide 600ms var(--ease-out) 800ms both; }
+  body:not(.reduce-motion) #title.enter .t-slab::after { animation: title-sheen 900ms ease-in-out 1500ms both; }
+  body:not(.reduce-motion) #title.enter .prompts, body:not(.reduce-motion) #title.enter .credit { animation: fade 600ms ease-out 1500ms both; }
+  body:not(.reduce-motion) #title.enter #title-start span { animation: title-breathe 2.6s ease-in-out 2400ms infinite; }
 }
 @media (prefers-reduced-motion: reduce) { #title.enter .lockup, #title.enter .prompts { animation: fade 400ms ease both; } }
 body.reduce-motion #title.enter .lockup, body.reduce-motion #title.enter .prompts { animation: fade 400ms ease both; }
-@keyframes title-seal { from { opacity: 0; scale: 0.8; filter: blur(8px); } }
-@keyframes title-rise { from { opacity: 0; translate: 0 55%; filter: blur(3px); } }
 @keyframes title-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes title-slide { from { opacity: 0; translate: -18px 0; } }
 @keyframes title-sheen { from { translate: -110% 0; } to { translate: 110% 0; } }
@@ -132,7 +114,7 @@ body.reduce-motion #title.enter .lockup, body.reduce-motion #title.enter .prompt
 
 /* ------------------------------------------------------------ HUD */
 /* No panels: italic display numerals and labels sit straight on the picture with a shadow, as
-   in a racing game. Progress and time top left, distance to go top right, a tilted minimap with
+   in a racing game. Progress and time top left, distance to go top right, a round minimap with
    the location card under it bottom left, the dial and a large speed figure bottom right. */
 #hud { --hud-shadow: 0 2px 3px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 0, 0, 0.45); }
 #compass { position: fixed; left: 50%; top: 18px; width: min(440px, 46vw); height: 38px; translate: -50% 0; overflow: hidden; pointer-events: none; text-shadow: var(--hud-shadow);
@@ -210,28 +192,20 @@ body.reduce-motion #title.enter .lockup, body.reduce-motion #title.enter .prompt
 #gear-strip span { display: none; }
 #gear-strip span.on { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(10, 9, 8, 0.78); border: 2px solid rgba(255, 255, 255, 0.65); font: italic 700 25px/1 var(--display); color: #fff; }
 
-/* The minimap: a flat, near-black disc with pale roads and a thin rim. A click opens the full map. */
+/* The minimap: a round map of the campus in a faint rim, the distance to go above it. A click opens the full map. */
 #corner { position: fixed; left: 26px; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 body.touch-ui #corner { display: contents; }
-#minimap-wrap { position: relative; width: 244px; height: 244px; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: pointer; }
+#minimap-wrap { position: relative; width: 220px; height: 220px; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: pointer; box-shadow: var(--shadow); }
 body.touch-ui #minimap-wrap { position: fixed; }
-#minimap { display: block; width: 100%; height: 100%; border-radius: 50%; opacity: 0.9; }
-#minimap-wrap .ring { position: absolute; inset: 0; border-radius: 50%; }
-body:not(.touch-ui) #minimap-wrap .ring { border: 2px solid rgba(170, 176, 172, 0.75); }
-/* The top of the disc is cut flat (12% down) and the distance to go sits on the cut. The line
-   along the cut is 65% of the disc wide: the chord at that height. */
-body:not(.touch-ui) #minimap-wrap { clip-path: inset(12% 0 0 0); }
-body:not(.touch-ui) #minimap-wrap::after { content: ''; position: absolute; top: 12%; left: 17.5%; width: 65%; height: 2px; background: rgba(170, 176, 172, 0.75); }
-#arrive { position: relative; z-index: 1; display: grid; justify-items: center; gap: 3px; width: 244px; margin-bottom: calc(-18% - 8px + 4px); pointer-events: none; color: #fff; text-shadow: var(--hud-shadow); }
-#corner > #arrive { margin-bottom: -32px; }
+#minimap { display: block; width: 100%; height: 100%; border-radius: 50%; }
+#minimap-wrap .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 240, 220, 0.2); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.5); }
+#arrive { position: relative; z-index: 1; display: grid; justify-items: center; gap: 3px; width: 220px; margin-bottom: 4px; pointer-events: none; color: #fff; text-shadow: var(--hud-shadow); }
 .ar-big { display: flex; align-items: baseline; gap: 10px; font: italic 700 40px/0.9 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ar-big span { font: italic 600 16px/1 var(--display); }
 .ar-sub { display: flex; gap: 12px; font: italic 600 14px/1.2 var(--display); white-space: nowrap; }
 .ar-sub span:first-child { color: var(--orange-hi); }
 .ar-sub b { font-weight: 700; font-variant-numeric: tabular-nums; }
 body.touch-ui #arrive { display: none; }
-body.touch-ui #minimap-wrap { overflow: hidden; box-shadow: var(--shadow); }
-body.touch-ui #minimap-wrap .ring { border: 2px solid rgba(255, 240, 220, 0.2); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.5); }
 
 #toast { position: fixed; left: 50%; bottom: 120px; translate: -50% 0; padding: 10px 18px; border-radius: 12px; background: var(--ground); border: 1px solid var(--line); font-weight: 600; font-size: 14px; pointer-events: none; box-shadow: var(--shadow); }
 
@@ -263,7 +237,6 @@ body.menu-open #hud { opacity: 0; pointer-events: none; }
 .mn > * { min-width: 0; }
 .mn-side { display: flex; flex-direction: column; min-height: 0; }
 .mn-side h1 { display: flex; align-items: center; gap: 12px; height: 53px; margin: 0 0 9px; padding: 0 20px 2px 12px; background: #000; font: 600 30px/1 var(--display); flex: none; }
-.mn-side h1 .seal { width: 38px; }
 .mn-list { display: grid; gap: 5px; align-content: start; min-height: 0; overflow: auto; padding: 6px; margin: -6px; }
 #set-cats { display: contents; }
 .mn-list button { display: block; width: 100%; height: clamp(38px, 5.5vh, 52px); padding: 0 14px; background: #e6ecea; color: #0c0c0c; font: 600 clamp(18px, 2.6vh, 23px)/1 var(--display); text-align: left;
@@ -329,7 +302,7 @@ body.menu-open #hud { opacity: 0; pointer-events: none; }
 #pad-art [data-pad].lit { fill: var(--orange-hi); stroke: #fff; stroke-width: 2; }
 #pad-art .lbl text { fill: #fff; font: 700 10px var(--display); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 
-/* The poster: the destination's photo printed in UEMR orange, then the call and its figures. */
+/* The poster: the destination's photo printed in orange, then the call and its figures. */
 .poster { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #000; overflow: auto; overscroll-behavior: contain; }
 .poster-art { position: relative; flex: 1 1 0; min-height: 120px; overflow: hidden; background: var(--orange-hi); }
 .poster-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.3) brightness(1.12); mix-blend-mode: multiply; transition: opacity 200ms ease-out; }
@@ -337,7 +310,6 @@ body.menu-open #hud { opacity: 0; pointer-events: none; }
 .poster-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 72%, #000); }
 .poster-mark { position: absolute; z-index: 1; top: 9%; left: 0; right: 0; display: grid; justify-items: center; gap: 9px; }
 .poster-mark b { padding: 2px 18px 5px; background: #000; color: var(--orange-hi); font: italic 700 clamp(30px, 3.2vw, 52px)/1 var(--display); letter-spacing: 0.02em; transform: skewX(-8deg); }
-.poster-mark span { padding-left: 0.6em; font: 700 clamp(11px, 1vw, 15px)/1 var(--display); letter-spacing: 0.6em; text-transform: uppercase; color: #000; }
 .poster-info { flex: none; display: grid; gap: 9px; padding: 2px 22px 14px; }
 .poster-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .poster-row b { padding-bottom: 7px; border-bottom: 2px solid #fff; font: 700 clamp(19px, 2.8vh, 25px)/1.1 var(--display); }
@@ -520,7 +492,6 @@ body.touch-ui .bigmap-keys > * { padding: 0 16px; }
   #result .mn-info { order: 3; } #result .set-desc h2 { display: grid; }
   .mn { display: flex; flex-direction: column; flex: none; gap: 8px; }
   .mn-side h1 { height: 44px; font-size: 24px; margin-bottom: 6px; }
-  .mn-side h1 .seal { width: 30px; }
   .mn-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
   .mn-list button { height: 42px; font-size: 18px; padding: 0 14px; }
   .mn-gap { display: none; }
@@ -537,7 +508,7 @@ body.touch-ui .bigmap-keys > * { padding: 0 16px; }
   .set-row.empty { display: none; }
   #dest-list { grid-template-columns: 1fr; }
   #dest-list button { padding: 0 12px 0 14px; }
-  #corner { left: 12px; } #minimap-wrap { width: 160px; height: 160px; } #arrive { width: 160px; } #corner > #arrive { margin-bottom: -22px; } .ar-big { font-size: 28px; } .ar-big span { display: none; } .ar-sub { font-size: 12px; }
+  #corner { left: 12px; } #minimap-wrap { width: 160px; height: 160px; } #arrive { width: 160px; } .ar-big { font-size: 28px; } .ar-big span { display: none; } .ar-sub { font-size: 12px; }
   #dash { transform: scale(0.8); transform-origin: bottom right; }
   .cc-main { left: 16px; top: 14px; } .cc-big { font-size: 40px; } .cc-big span { font-size: 15px; } .cc-time { width: 170px; font-size: 14px; }
   #compass { display: none; }

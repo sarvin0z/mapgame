@@ -12,7 +12,7 @@ interface Category { name: string; desc: string; options: Option[]; /** Rows tha
 
 const CATEGORIES: Category[] = [
   { name: 'Game', desc: 'Where the cart deploys from, the camera, and what the map shows. The best route and the destination beam are chosen with the call. A call scores route efficiency (40%), pace (30%), staying on roads and walks (15%) and traffic (15%: 8 mph or under at stop signs and over speed bumps); each pedestrian contact costs 50 points and each collision 100.', options: [
-    { id: 'start-select', label: 'Deploy from', desc: 'Where every call and free roam starts: the UEMR apartment at University Village Building 11, or Safety and Grounds.' },
+    { id: 'start-select', label: 'Deploy from', desc: 'Where every call and free roam starts: the apartment at University Village Building 11, or Safety and Grounds.' },
     { id: 'camera-select', label: 'Camera', desc: 'Chase follows behind the cart and can be turned with the mouse. Driver\'s seat looks out from the cart. Photo mode leaves the cart: fly with W A S D and the mouse, zoom, roll and save a picture; the clock of the call stops meanwhile. C switches between them while driving.' },
     { id: 'show-target', label: 'Destination marker', desc: 'Shows the destination on the minimap and the compass. It does not cost any score.' },
   ] },
