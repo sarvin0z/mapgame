@@ -30,6 +30,10 @@ interface Preparing {
   queue: THREE.Mesh[];
 }
 
+/** Photos (see `snapshot`): full detail this close to the camera or subject, the far level out to the reach. */
+const SNAPSHOT_FULL = 120;
+const SNAPSHOT_REACH = 450;
+
 /** Vertex data sent to the GPU per frame while a chunk is being prepared. */
 const UPLOAD_BYTES_PER_FRAME = 400_000;
 
@@ -85,22 +89,8 @@ export class WorldStreamer {
         const isFar = this.far.get(key)!;
         if (isFar && d < fullR) { if (!underway(key, false)) pending.push([d, key, c, false]); }
         else if (!isFar && d > downR) { if (!underway(key, true)) pending.push([d + 1e5, key, c, true]); }
-        const v = d < this.settings.viewDistance;
-        b.base.visible = v;
-        b.detail.visible = v && d < this.settings.detailDistance;
-        b.near.visible = v && d < this.settings.nearDistance;
-        b.mid.visible = b.detail.visible && !b.near.visible;
-        b.coarse.visible = v && !b.near.visible;
-        // A far-level chunk inside the detail range (awaiting its rebuild) keeps its tree blobs.
-        b.farOnly.visible = v && (!b.detail.visible || isFar);
-        b.trees.visible = b.detail.visible;
-        if (b.trees.visible) for (const m of b.trees.children) {
-          // Detailed cell meshes are drawn while any of their trees or cars could be within the
-          // switch distance; the shader then picks, per instance, which version shows.
-          const cell = m.userData.cell as [number, number] | undefined;
-          m.visible = !cell || Math.hypot(cell[0] - fx, cell[1] - fy) < lodReach[m.userData.reach as 'trees' | 'cars'].value + (m.userData.radius as number);
-        }
-        if (v) visible++;
+        this.show(b, isFar, d, fx, fy);
+        if (d < this.settings.viewDistance) visible++;
         if (b.detail.visible) detailVisible++;
         if (b.near.visible) nearVisible++;
       } else if (d < this.settings.viewDistance) {
@@ -235,6 +225,64 @@ export class WorldStreamer {
     for (const m of meshes) m.visible = true;
     scene.remove(holder);
     holder.clear();
+  }
+
+  /**
+   * Draws the campus around `center` as seen from `eye`, wherever the focus is: for photos of
+   * places the player is nowhere near. Chunks missing there (or loaded only at the far level)
+   * are built for this one picture, a few per frame (`pause` waits for the next frame); then,
+   * with no frame in between, they are shown, `draw` renders, and they are freed again. The
+   * loaded chunks stay: moving the focus there instead would throw them away.
+   */
+  async snapshot(eye: THREE.Vector3, center: THREE.Vector3, pause: () => Promise<unknown>, draw: () => void) {
+    const from = (key: string, p: THREE.Vector3) => { const c = this.chunks.get(key)!.center; return Math.hypot(c[0] - p.x, c[1] + p.z) - CHUNK_SIZE * 0.7; };
+    const near = (key: string) => Math.min(from(key, eye), from(key, center));
+    const temps = new Map<string, { b: BuiltChunk; far: boolean }>();
+    let t0 = performance.now();
+    for (const [key, c] of this.chunks) {
+      const d = near(key);
+      if (d >= SNAPSHOT_REACH) continue;
+      const far = d >= SNAPSHOT_FULL;
+      if (this.built.has(key) && (far || !this.far.get(key))) continue;
+      const it = buildChunkSteps(c, this.mats, this.ctx, far);
+      let r = it.next();
+      for (; !r.done; r = it.next()) if (performance.now() - t0 > this.buildBudgetMs * 3) { await pause(); t0 = performance.now(); }
+      temps.set(key, { b: r.value, far });
+    }
+    lodReach.trees.value = this.settings.treeFullDistance ?? 90;
+    lodReach.cars.value = this.settings.carFullDistance ?? lodReach.trees.value * 0.75;
+    for (const [key, b] of this.built) {
+      if (temps.has(key)) for (const g of Object.values(b)) g.visible = false;
+      else this.show(b, this.far.get(key)!, near(key), eye.x, -eye.z);
+    }
+    for (const [key, t] of temps) {
+      this.root.add(...Object.values(t.b));
+      this.show(t.b, t.far, near(key), eye.x, -eye.z);
+    }
+    try { draw(); } finally {
+      for (const t of temps.values()) this.dispose(t.b);
+      // The loaded chunks' levels of detail for the real focus again (builds nothing).
+      this.update(new THREE.Vector3(this.lastFocus[0], 0, -this.lastFocus[1]), 0);
+    }
+  }
+
+  /** Shows a chunk's levels of detail for a viewer at map point (fx, fy), `d` metres from it. */
+  private show(b: BuiltChunk, isFar: boolean, d: number, fx: number, fy: number) {
+    const v = d < this.settings.viewDistance;
+    b.base.visible = v;
+    b.detail.visible = v && d < this.settings.detailDistance;
+    b.near.visible = v && d < this.settings.nearDistance;
+    b.mid.visible = b.detail.visible && !b.near.visible;
+    b.coarse.visible = v && !b.near.visible;
+    // A far-level chunk inside the detail range (awaiting its rebuild) keeps its tree blobs.
+    b.farOnly.visible = v && (!b.detail.visible || isFar);
+    b.trees.visible = b.detail.visible;
+    if (b.trees.visible) for (const m of b.trees.children) {
+      // Detailed cell meshes are drawn while any of their trees or cars could be within the
+      // switch distance; the shader then picks, per instance, which version shows.
+      const cell = m.userData.cell as [number, number] | undefined;
+      m.visible = !cell || Math.hypot(cell[0] - fx, cell[1] - fy) < lodReach[m.userData.reach as 'trees' | 'cars'].value + (m.userData.radius as number);
+    }
   }
 
   /** Builds everything within view distance immediately (used at startup). */

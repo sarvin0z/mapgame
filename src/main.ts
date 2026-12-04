@@ -251,7 +251,7 @@ async function main() {
   // Photos wait for the title to finish: each one stalls a frame, which shows in a moving shot.
   const destinationPhoto = destinationPhotos({
     data, terrain, streamer, renderer, scene,
-    camera, follow: p => { env.follow(p); env.sun.target.updateMatrixWorld(); },
+    follow: p => { env.follow(p); env.sun.target.updateMatrixWorld(); },
     idle: () => menuOpen && !title.active && !fullMap.open && !paused && worldSettled(),
     done: () => { bakedVersion = -1; },
   });

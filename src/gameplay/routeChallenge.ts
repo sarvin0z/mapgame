@@ -63,10 +63,10 @@ const ALIASES: Record<string, string[]> = {
 };
 const CAMPUS_KINDS = new Set(['university', 'dormitory', 'public', 'school', 'garage', 'apartments']);
 /**
- * Buildings not offered as destinations: Waterview, and the Northside apartments
- * (UEMR no longer responds there).
+ * Buildings not offered as destinations: Waterview, the Student Union Food Court, and the
+ * Northside apartments (UEMR no longer responds there).
  */
-const EXCLUDED = (name: string) => name === 'Waterview Science and Technology Center' || /^Northside/.test(name);
+const EXCLUDED = (name: string) => name === 'Waterview Science and Technology Center' || name === 'Student Union Food Court' || /^Northside/.test(name);
 /** Points taken off per collision with something solid. */
 export const COLLISION_PENALTY = 100;
 
