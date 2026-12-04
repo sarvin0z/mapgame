@@ -47,19 +47,42 @@ const MIN_LEG_M = 40;
 // Slowing to 8 mph (3.6 m/s) or under on the approach counts.
 const STOP_SPEED = 3.6;
 const BUMP_SPEED = 3.6; // m/s (~8 mph) or slower over a speed bump
-/** UT Dallas building codes and common names, searchable in the destination list. */
+/**
+ * Official UT Dallas building codes as listed on the campus map (map.utdallas.edu), keyed by the
+ * building's name in the map data. Energy Plant is from the Facilities mail stop list. Buildings
+ * without an official code get one made from their initials.
+ */
+export const BUILDING_CODES: Record<string, string> = {
+  'Activity Center': 'AB', 'Activity Center Bookstore': 'ACB', 'Administration Building': 'AD',
+  'Andromeda Hall': 'RHA', 'Bioengineering and Sciences Building': 'BSB',
+  'Callier Center Richardson': 'CR', 'Callier Center Richardson Addition': 'CRA',
+  'Canyon Creek Heights North (CH7)': 'CH7', 'Canyon Creek Heights South (CH6)': 'CH6', 'Capella Hall': 'RHC',
+  'Cecil H. Green Hall': 'GR', 'Classroom Building': 'CB', 'Davidson-Gundy Alumni Center': 'DGA',
+  'Dining Hall West': 'DHW', "Edith O'Donnell Arts & Technology Building": 'ATC', 'Energy Plant': 'EP',
+  'Engineering and Computer Science North': 'ECSN', 'Engineering and Computer Science South': 'ECSS',
+  'Engineering and Computer Science West': 'ECSW', 'Erik Jonsson Academic Center': 'JO',
+  'Eugene McDermott Library': 'MC', 'Facilities Management': 'FM', 'Facilities Management Events Building': 'FME',
+  'Facilities Management Pole Barn': 'FMPB', 'Facilities Management Shop Building': 'FMSB',
+  'Facilities Management Storage Building': 'FMF', 'Founders Building': 'FO', 'Founders North': 'FN',
+  'Founders West Annex': 'FA', 'Helix Hall': 'RHH', 'Karl Hoblitzelle Hall': 'HH', 'Lloyd V. Berkner Hall': 'BE',
+  'Modular Lab 1': 'ML1', 'Modular Lab 2': 'ML2', 'Natural Science and Engineering Research Lab': 'RL',
+  'Naveen Jindal School of Management': 'JSOM', 'North Lab': 'NL', 'North Office Building': 'NB',
+  'Parking Structure 1': 'PS1', 'Parking Structure 3': 'PS3', 'Parking Structure 4': 'PS4',
+  'Physics Annex': 'PHA', 'Physics Building': 'PHY', 'Police Building': 'PD',
+  'Research Operations Center West': 'ROW', 'Recreation Center West': 'RCW',
+  'Research and Operations Center': 'ROC', 'Safety and Grounds': 'SG', 'Science Learning Center': 'SLC',
+  'Sciences Building': 'SCI', 'Service Building': 'SB', 'Sirius Hall': 'RHS', 'Student Services Building': 'SSB',
+  'Student Services Building Addition': 'SSA', 'Student Union': 'SU', 'Synergy Park North': 'SPN',
+  'Synergy Park North 2': 'SP2', 'University Surplus': 'FMCS', 'University Theatre': 'TH', 'Vega Hall': 'RHV',
+  'Waterview Academic and Administrative Center': 'WAAC',
+};
+/** Common and former names, searchable in the destination list alongside the code. */
 const ALIASES: Record<string, string[]> = {
-  'Engineering and Computer Science West': ['ECSW'], 'Engineering and Computer Science South': ['ECSS'], 'Engineering and Computer Science North': ['ECSN'],
-  'Bioengineering and Sciences Building': ['BSB', 'Bioengineering Science Building'], 'Naveen Jindal School of Management': ['JSOM', 'SOM'],
-  'Student Union': ['SU'], 'Student Services Building': ['SSB'], 'Student Services Building Addition': ['SSA', 'SSB Addition'],
-  "Edith O'Donnell Arts & Technology Building": ['ATC', 'ATEC'], 'Natural Science and Engineering Research Lab': ['NSERL'],
-  'Science Learning Center': ['SLC'], 'Eugene McDermott Library': ['MC', 'Library'], 'Sciences Building': ['SCI'],
-  'Founders Building': ['FO'], 'Founders North': ['FN'], 'Erik Jonsson Academic Center': ['JO'], 'Karl Hoblitzelle Hall': ['HH'],
-  'Lloyd V. Berkner Hall': ['BE'], 'Cecil H. Green Hall': ['GR'], 'Administration Building': ['AD'], 'Activity Center': ['AB', 'Rec Center'],
-  'Callier Center Richardson': ['CR'], 'Callier Center Richardson Addition': ['CRA'], 'Research Operations Center West': ['ROW', 'Reasearch Operations Center West'],
-  'Research and Operations Center': ['ROC'], 'Davidson-Gundy Alumni Center': ['AL'], 'Physics Building': ['PHY'], 'Classroom Building': ['CB'],
-  'Recreation Center West': ['RCW'], 'Comets LANding': ['Esports'], 'Dining Hall West': ['DHW'], 'Parking Structure 1': ['PS1'],
-  'Parking Structure 3': ['PS3'], 'Parking Structure 4': ['PS4'],
+  'Activity Center': ['AC', 'Rec Center'], 'Bioengineering and Sciences Building': ['Bioengineering Science Building'],
+  'Naveen Jindal School of Management': ['SOM'], 'Student Services Building Addition': ['SSB Addition'],
+  "Edith O'Donnell Arts & Technology Building": ['ATEC'], 'Natural Science and Engineering Research Lab': ['NSERL'],
+  'Eugene McDermott Library': ['Library'],
+  'Comets LANding': ['Esports'],
 };
 const CAMPUS_KINDS = new Set(['university', 'dormitory', 'public', 'school', 'garage', 'apartments']);
 /**
@@ -147,7 +170,8 @@ export class RouteChallenge {
       const reach = d.kind === 'lot' ? 10 : 25;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const r of d.outlines) for (const p of r) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
-      d.aliases = ALIASES[d.name];
+      const code = BUILDING_CODES[d.name];
+      d.aliases = [...(code ? [code] : []), ...(ALIASES[d.name] ?? [])];
       d.access = this.graph.nodesNear([x0 - reach, y0 - reach, x1 + reach, y1 + reach], p => this.distanceTo(d, p) <= reach);
       if (!d.access.includes(d.node)) d.access.push(d.node);
     }

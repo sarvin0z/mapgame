@@ -3,6 +3,7 @@
 // distance along the campus network and an estimated drive time. A run ends on arrival.
 // Talks to the game through callbacks; holds no game state.
 import type { Destination, RouteChallenge, RunResult } from '../gameplay/routeChallenge.ts';
+import { BUILDING_CODES } from '../gameplay/routeChallenge.ts';
 import type { Pt } from '../world/campusData.ts';
 import { ControlsPane } from './controlsPane.ts';
 
@@ -30,8 +31,12 @@ interface Call { dest: Destination; dist: number | null }
 const REFERENCE_SPEED = 7; // m/s, the pace the Route Challenge rewards
 const rnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 2 ** 32; };
 
-/** Short location code: "Lot M East" -> "M EAST", "University Village Building 11" -> "UV11", "Andromeda Hall" -> "AH". */
+/**
+ * Short location code: the official building code where there is one ("Activity Center" -> "AB"),
+ * else "Lot M East" -> "M EAST", "University Village Building 11" -> "UV11", "Comets LANding" -> "CL".
+ */
 export function locationCode(name: string) {
+  if (BUILDING_CODES[name]) return BUILDING_CODES[name];
   const uv = name.match(/^University Village Building (\d+)/);
   if (uv) return 'UV' + uv[1];
   if (/^Lot /.test(name)) return name.slice(4).toUpperCase();
@@ -321,8 +326,7 @@ export class Menus {
     $('dest-empty-q').textContent = this.search.value.trim();
     for (const d of hits) {
       const b = document.createElement('button');
-      const code = d.aliases?.[0] && /^[A-Z0-9]+$/.test(d.aliases[0]) ? d.aliases[0] : locationCode(d.name);
-      b.innerHTML = (d.kind === 'lot' ? '<i>P</i>' : '') + `<span>${d.name}</span><small>${code}</small>`;
+      b.innerHTML = (d.kind === 'lot' ? '<i>P</i>' : '') + `<span>${d.name}</span><small>${locationCode(d.name)}</small>`;
       b.dataset.name = d.name;
       if (this.selected?.dest.name === d.name) b.classList.add('on');
       b.addEventListener('click', () => {
@@ -364,9 +368,7 @@ export class Menus {
     // The stop bar above the destination list: what has been picked, and Start / Cancel.
     const bar = $('pick-bar');
     bar.hidden = !this.picking;
-    // Same codes as the destination list: the official abbreviation where there is one.
-    const code = (n: string) => { const a = this.rc.destinations.find(d => d.name === n)?.aliases?.[0]; return a && /^[A-Z0-9]+$/.test(a) ? a : locationCode(n); };
-    $('pick-count').textContent = this.stops.length ? `${this.stops.length} stop${this.stops.length === 1 ? '' : 's'}: ${this.stops.map(code).join(' → ')}` : 'Tap destinations in the order to visit them';
+    $('pick-count').textContent = this.stops.length ? `${this.stops.length} stop${this.stops.length === 1 ? '' : 's'}: ${this.stops.map(locationCode).join(' → ')}` : 'Tap destinations in the order to visit them';
     const go = $<HTMLButtonElement>('pick-start');
     go.disabled = this.stops.length < 1;
     go.lastElementChild!.textContent = `Start ${this.stops.length || ''} call${this.stops.length === 1 ? '' : 's'}`.replace('  ', ' ');
