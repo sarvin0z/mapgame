@@ -1,4 +1,4 @@
-// HUD: speedometer, status buttons, minimap (with route and target) and the location under it,
+// HUD: speedometer, status chips, location card, minimap (with route and target),
 // performance monitor and help.
 import type { CampusData, Pt } from '../world/campusData.ts';
 import { DRIVABLE, PATHS } from '../world/campusData.ts';
@@ -12,7 +12,6 @@ export interface MapOverlay { target?: Pt; route?: Pt[]; trail?: Pt[] }
 export class Hud {
   private speedEl = $('speed-value');
   private arc = document.getElementById('speed-arc') as unknown as SVGPathElement;
-  private needle = document.getElementById('speed-needle') as unknown as SVGLineElement;
   private gears = [...document.querySelectorAll<HTMLElement>('#gear-strip span')];
   private statusEl = $('status');
   private locName = $('loc-name');
@@ -27,12 +26,13 @@ export class Hud {
   readonly bounds: { minX: number; maxY: number };
   readonly MAP_SCALE = 0.6; // px per meter in the pre-rendered map
   private named: { name: string; ring: Pt[]; c: Pt; r: number }[];
-  /** Called when a status button is clicked (lights, siren, horn, headlights). */
+  private locCard = $('location');
+  /** Called when a status chip is clicked (lights, siren, horn, headlights, camera, location). */
   onChip: (id: string) => void = () => {};
   private nearTimer = 0;
   private lastStatus = '';
   // Last values written to the page: the DOM is only touched when one changes.
-  private shown = { mph: '', arc: '', needle: '', gear: '', compass: '', target: '' };
+  private shown = { mph: '', arc: '', gear: '', compass: '', target: '' };
   private mapTimer = 0;
   overlay: MapOverlay = {};
 
@@ -71,24 +71,22 @@ export class Hud {
     this.compassStrip.innerHTML = html;
   }
 
-  /** The dial runs from lower left, over the top, to lower right: degrees clockwise from east. */
-  private static readonly DIAL = { from: 135, sweep: 235, max: 25 };
-  /** Speedometer ticks every mph from 0 to 25 along the dial, labels every 5. */
+  /** Speedometer ticks every mph from 0 to 25 along the 270° arc, labels every 5. */
   private buildTicks() {
     const g = document.getElementById('ticks')!;
     const ns = 'http://www.w3.org/2000/svg';
     for (let mph = 0; mph <= 25; mph += 1) {
-      const a = (Hud.DIAL.from + (mph / Hud.DIAL.max) * Hud.DIAL.sweep) * Math.PI / 180;
+      const a = (135 + (mph / 25) * 270) * Math.PI / 180;
       const major = mph % 5 === 0;
-      const r0 = major ? 84 : 90, r1 = 97;
+      const r0 = major ? 70 : 74, r1 = 79;
       const l = document.createElementNS(ns, 'line');
-      l.setAttribute('x1', String(120 + Math.cos(a) * r0)); l.setAttribute('y1', String(120 + Math.sin(a) * r0));
-      l.setAttribute('x2', String(120 + Math.cos(a) * r1)); l.setAttribute('y2', String(120 + Math.sin(a) * r1));
+      l.setAttribute('x1', String(100 + Math.cos(a) * r0)); l.setAttribute('y1', String(100 + Math.sin(a) * r0));
+      l.setAttribute('x2', String(100 + Math.cos(a) * r1)); l.setAttribute('y2', String(100 + Math.sin(a) * r1));
       if (major) l.setAttribute('class', 'major');
       g.appendChild(l);
       if (major) {
         const t = document.createElementNS(ns, 'text');
-        t.setAttribute('x', String(120 + Math.cos(a) * 69)); t.setAttribute('y', String(120 + Math.sin(a) * 69));
+        t.setAttribute('x', String(100 + Math.cos(a) * 60)); t.setAttribute('y', String(100 + Math.sin(a) * 60));
         t.textContent = String(mph);
         g.appendChild(t);
       }
@@ -126,18 +124,18 @@ export class Hud {
     const mphText = mph.toFixed(0), arc = `${(Math.min(1, mph / 25) * 100).toFixed(1)} 100`;
     if (mphText !== sh.mph) this.speedEl.textContent = sh.mph = mphText;
     if (arc !== sh.arc) this.arc.setAttribute('stroke-dasharray', sh.arc = arc);
-    const needle = `rotate(${(Hud.DIAL.from + Math.min(1, mph / Hud.DIAL.max) * Hud.DIAL.sweep).toFixed(1)} 120 120)`;
-    if (needle !== sh.needle) this.needle.setAttribute('transform', sh.needle = needle);
     if (o.gear !== sh.gear) { sh.gear = o.gear; for (const s of this.gears) s.classList.toggle('on', s.dataset.g === o.gear); }
-    const st = `${o.lights}${o.siren}${o.horn}${o.headlights}`;
+    const loc = !this.locCard.hidden;
+    const st = `${o.lights}${o.siren}${o.horn}${o.headlights}${o.camera}${loc}`;
     if (st !== this.lastStatus) {
       this.lastStatus = st;
       // Icon buttons; the state is carried by colour and aria-pressed, the name by the label.
       const chip = (id: string, label: string, on: boolean, key: string) =>
-        `<button data-id="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${label} (${key})" title="${label} · ${key}"><svg><use href="#i-${id}" /></svg></button>`;
+        `<button data-id="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${label} (${key})" title="${label} · ${key}"><svg><use href="#i-${id === 'location' ? 'pin' : id}" /></svg></button>`;
       this.statusEl.innerHTML = [
         chip('lights', 'Emergency lights', o.lights, 'L'), chip('siren', 'Siren', o.siren, 'H'), chip('horn', 'Horn', o.horn, 'B'),
-        chip('headlights', 'Headlights', o.headlights, 'K'),
+        chip('headlights', 'Headlights', o.headlights, 'K'), chip('location', 'Location card', loc, 'I'),
+        `<button data-id="camera" aria-label="Camera: ${o.camera} (C)" title="Camera: ${o.camera} · C"><svg><use href="#i-camera" /></svg></button>`,
       ].join('');
     }
     // Compass: bearing of travel (clockwise from north), and the destination's bearing when shown.
@@ -175,7 +173,6 @@ export class Hud {
 
   toast(msg: string, secs = 2.5) { this.toastEl.textContent = msg; this.toastEl.hidden = false; this.toastTimer = secs; }
 
-  /** The minimap: the pre-rendered campus image, turned so the cart's heading is up. */
   private drawMinimap(x: number, y: number, heading: number) {
     if (this.mapWrap.hidden) return;
     const c = this.mapCanvas, g = c.getContext('2d')!;
@@ -210,6 +207,8 @@ export class Hud {
     g.restore();
   }
 
+  toggleLocation() { this.locCard.hidden = !this.locCard.hidden; this.lastStatus = ''; }
+  toggleMap() { this.mapWrap.hidden = !this.mapWrap.hidden; this.mapTimer = 0; }
   togglePerf() { this.perfEl.hidden = !this.perfEl.hidden; }
   toggleHelp() { this.helpEl.hidden = !this.helpEl.hidden; }
   get perfVisible() { return !this.perfEl.hidden; }

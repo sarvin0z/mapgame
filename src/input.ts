@@ -1,8 +1,8 @@
 // Keyboard, mouse and controller state. Discrete actions are delivered via `onAction`.
-export type Action = 'camera' | 'lights' | 'headlights' | 'siren' | 'horn' | 'reset' | 'recover' | 'perf' | 'quality' | 'help' | 'map';
+export type Action = 'camera' | 'lights' | 'headlights' | 'siren' | 'horn' | 'location' | 'reset' | 'recover' | 'perf' | 'quality' | 'help' | 'map';
 
 const ACTIONS: Record<string, Action> = {
-  KeyC: 'camera', KeyL: 'lights', KeyK: 'headlights', KeyH: 'siren', KeyB: 'horn', KeyR: 'recover',
+  KeyC: 'camera', KeyL: 'lights', KeyK: 'headlights', KeyH: 'siren', KeyB: 'horn', KeyI: 'location', KeyR: 'recover',
   Backspace: 'reset', KeyP: 'perf', F3: 'perf', KeyG: 'quality', F1: 'help', Slash: 'help', KeyM: 'map',
 };
 

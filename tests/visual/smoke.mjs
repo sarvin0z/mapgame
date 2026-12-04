@@ -47,13 +47,13 @@ try {
   await page.waitForSelector('#menu', { state: 'visible', timeout: 5000 });
   check(!(await page.isVisible('#title')), 'Enter leaves the title for dispatch');
 
-  // The destination list is there to pick from; nothing is chosen for the player. Choosing one
-  // shows its poster, and its photo arrives (rendered by the game in the background).
-  check(await page.isVisible('#dest-list button') && await page.isDisabled('#start-btn'), 'the destination list shows, with no call chosen yet');
+  // A call is already chosen in dispatch; picking a destination shows its brief, and its photo
+  // arrives (rendered by the game in the background).
+  check(await page.isVisible('#dest-list button') && !(await page.isDisabled('#start-btn')), 'dispatch shows the destination list with a call ready');
   await page.click('#dest-list button');
   await page.waitForFunction(() => document.getElementById('brief-img').src.startsWith('data:image'), null, { timeout: 60_000 }).catch(() => {});
   const photos = await page.evaluate(() => +document.getElementById('brief-img').src.startsWith('data:image'));
-  check(photos > 0, 'the destination photo on the call poster');
+  check(photos > 0, 'the destination photo in the call brief');
   await page.screenshot({ path: resolve(OUT, 'smoke-menu.png') });
 
   const before = await page.evaluate(() => { const t = window.__sim.cart.body.translation(); return [t.x, t.z]; });

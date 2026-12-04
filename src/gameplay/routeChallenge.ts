@@ -324,7 +324,7 @@ export class RouteChallenge {
           this.stopsAll++;
           const ok = c.minSpeed <= STOP_SPEED;
           if (ok) this.stopsOk++;
-          this.flash(ok ? 'Stop sign — slowed' : 'Stop sign — too fast', ok);
+          this.flash(ok ? 'Stop sign: slowed' : 'Stop sign: too fast', ok);
         }
       } else if (d < 2.5) {
         c.armed = true;
@@ -334,7 +334,7 @@ export class RouteChallenge {
         this.bumpsAll++;
         const ok = c.minSpeed <= BUMP_SPEED;
         if (ok) this.bumpsOk++;
-        this.flash(ok ? 'Speed bump — eased over' : 'Speed bump — too fast', ok);
+        this.flash(ok ? 'Speed bump: eased over' : 'Speed bump: too fast', ok);
       }
     }
   }
@@ -359,7 +359,7 @@ export class RouteChallenge {
     this.optimal = r ?? { pts: [pos, next.target], length: Math.hypot(next.target[0] - pos[0], next.target[1] - pos[1]) };
     this.optimalTotal += Math.max(MIN_LEG_M, this.optimal.length);
     this.legStart = this.time;
-    this.flash(`Stop ${this.legs.length} reached — next: ${next.name}`, true);
+    this.flash(`Stop ${this.legs.length} reached. Next: ${next.name}`, true);
   }
 
   distanceLeft(pos: Pt) { return this.dest ? Math.max(0, this.distanceTo(this.dest, pos) - ARRIVAL_M) : 0; }

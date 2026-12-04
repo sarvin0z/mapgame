@@ -1,4 +1,4 @@
-// The Controls pane of the menu: one action per row with its keys and its controller button,
+// The Controls page of the menu: one action per row with its keys and its controller button,
 // under a picture of the keyboard; a picture of the controller sits beside it. Pointing at a
 // row (or moving onto it) lights its keys and its button in both pictures.
 
@@ -22,6 +22,7 @@ const GROUPS: { name: string; items: Control[] }[] = [
   { name: 'Camera and map', items: [
     { label: 'Change camera', keys: ['KeyC'], pad: 'LB', desc: 'Steps through the chase camera, the driver\'s seat and photo mode.' },
     { label: 'Look around', keys: [], pad: 'RS', desc: 'Drag with the mouse, or move the right stick, to turn the chase camera or look round from the seat. The mouse wheel moves the chase camera in and out.' },
+    { label: 'Location card', keys: ['KeyI'], desc: 'Shows or hides the card with the nearest building and your coordinates.' },
     { label: 'Campus map', keys: ['KeyM'], pad: 'VIEW', desc: 'Opens the full map. Choose a destination there to open its call.' },
   ] },
   { name: 'Recovery', items: [

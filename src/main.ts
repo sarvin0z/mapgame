@@ -218,13 +218,6 @@ async function main() {
     const el = (e.target as HTMLElement).closest?.('button, label.switch, select');
     if (el && !el.closest('#touch')) cue(el.matches('label.switch') ? 'toggle' : 'tap');
   }, { capture: true });
-  /** Flashes the red frame round the screen: a collision, or (longer, pulsing) a person struck. */
-  const impactEl = document.getElementById('impact')!;
-  const impact = (strength: number, person = false) => {
-    impactEl.style.setProperty('--a', (0.45 + Math.min(1, strength) * 0.5).toFixed(2));
-    impactEl.classList.toggle('person', person);
-    impactEl.classList.remove('on'); void impactEl.offsetWidth; impactEl.classList.add('on');
-  };
   /** Speed bumps and kerbs: a sharp rise in vertical speed; a short cooldown per bump. */
   let lastVy = 0, bumpFeel = 0, lastGear = '';
   /** Where and when the last collision was counted, and the route re-plan timer. */
@@ -311,7 +304,7 @@ async function main() {
   }
   applyQuality(quality);
 
-  hud.onChip = id => input.onAction(id as 'lights' | 'siren' | 'horn' | 'headlights' | 'camera');
+  hud.onChip = id => input.onAction(id as 'lights' | 'siren' | 'horn' | 'headlights' | 'location' | 'camera');
   // The camera is a setting (and C while driving); the two stay in step.
   cameraSelect.addEventListener('change', () => rig.setMode(cameraSelect.value as CameraMode));
   input.onAction = a => {
@@ -322,6 +315,7 @@ async function main() {
       case 'headlights': cart.headlightsOn = !cart.headlightsOn; cartAudio.click(); break;
       case 'siren': siren.toggle(); break;
       case 'horn': horn.toggle(); break;
+      case 'location': hud.toggleLocation(); break;
       case 'recover': cart.recover(); break;
       case 'reset': {
         if ((rc.phase === 'running' || rc.phase === 'countdown') && rc.dest) {
@@ -421,6 +415,8 @@ async function main() {
   cart.model.headlight.visible = cart.headlightsOn;
   console.info(`[load] fetch ${Math.round(T_LOAD.fetched - T_LOAD.start)} ms, setup ${Math.round(tWarm - T_LOAD.fetched)} ms, warm ${Math.round(tCompile - tWarm)} ms, compile ${Math.round(performance.now() - tCompile)} ms`);
   menus.restoreSettings();
+  // Photo mode is somewhere to visit, not a view to start in: the title screen needs the camera.
+  if (cameraSelect.value === 'free') cameraSelect.value = 'chase';
   rig.setMode(cameraSelect.value as CameraMode);
   setLoading('Ready');
   await loader.finish();
@@ -534,9 +530,9 @@ async function main() {
         rc.update(dt, [cp.x, -cp.z], cart.speed, [fw.x, -fw.z]);
         const hits = peds.update(dt, [cp.x, -cp.z], [fw.x, -fw.z], Math.abs(cart.speed), horn.on || siren.on);
         for (let k = 0; k < hits; k++) rc.pedestrianHit();
-        // A person struck: the frame pulses red, the camera jolts, a thud and an alarm.
+        // A person struck: the camera jolts, a thud and an alarm.
         if (hits) {
-          impact(1, true); rig.kick(0.55); cartAudio.thump(0.8); cue('person');
+          rig.kick(0.55); cartAudio.thump(0.8); cue('person');
           if (touch.enabled && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([60, 40, 90]);
         }
       }
@@ -582,7 +578,6 @@ async function main() {
         rig.kick(0.4 + hit * 0.5);
         cartAudio.thump(0.5 + hit * 0.5);
         cue('crash');
-        impact(0.35 + hit * 0.65);
         if (touch.enabled && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(30 + Math.round(hit * 40));
       }
       lastVel.copy(v);

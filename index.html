@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0a09" />
-  <title>Cart Simulator</title>
+  <title>UTD Cart Simulator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/style.css" />
@@ -13,12 +13,6 @@
 <body>
   <!-- Icon sprite: one stroke family (1.75 px on a 24 grid), recoloured with currentColor. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-cross" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/></symbol>
-    <symbol id="i-fall" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="2"/><path d="M13 8l-4 4 3 3-2 6M13 8l4 3 3-1M9 12l-5 1"/></g></symbol>
-    <symbol id="i-lungs" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8M12 11c-1 1-3 1-4 0M12 11c1 1 3 1 4 0"/><path d="M8 7c-3 1-5 5-5 10 0 2 2 3 4 2l2-1V9M16 7c3 1 5 5 5 10 0 2-2 3-4 2l-2-1V9"/></g></symbol>
-    <symbol id="i-allergy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></g></symbol>
-    <symbol id="i-people" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3.3-.4 6 1.6 6 5.5"/></g></symbol>
-    <symbol id="i-car" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-4l2-5h12l2 5v4z"/><path d="M4 12h16"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/></g></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></g></symbol>
     <symbol id="i-miss" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z"/><path d="M9 9l6 6M15 9l-6 6"/></g></symbol>
     <symbol id="i-radio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="2"/><path d="M9 8V3M10 13h4M10 16h4"/></g></symbol>
@@ -52,11 +46,9 @@
 
   <div id="app"></div>
   <div id="vignette"></div>
-  <!-- A red frame that flashes round the screen on a collision or when a person is struck. -->
-  <div id="impact"></div>
 
   <div id="loading">
-    <div class="wordmark"><strong>Cart Simulator</strong></div>
+    <div class="wordmark"><strong>UTD Cart Simulator</strong></div>
     <div class="load-meter" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <b id="load-pct">0<small>%</small></b>
       <div class="bar"><i id="load-bar"></i></div>
@@ -70,7 +62,7 @@
   <div id="title" class="overlay" hidden>
     <div class="title-shade"></div>
     <div class="lockup">
-      <h1><span class="t-slab"><b>Cart Simulator</b></span></h1>
+      <h1><span class="t-slab"><b>UTD Cart Simulator</b></span></h1>
     </div>
     <div class="prompts">
       <button id="title-start" class="prompt"><kbd class="kb-only">Enter</kbd><svg class="touch-only"><use href="#i-play" /></svg><span>Start game</span></button>
@@ -80,15 +72,26 @@
   </div>
 
   <div id="hud">
-    <div id="compass" aria-hidden="true"><div id="compass-strip"></div><i class="needle"></i><i id="compass-target" hidden></i></div>
+    <div id="unit" class="glass">
+      <span><strong>UTD Cart Simulator</strong><small><i class="dot" id="unit-dot"></i><span id="unit-state">Available</span></small></span>
+    </div>
 
-    <!-- The call in play: progress, time and the call, top left (the distance to go sits on the minimap). -->
-    <div id="callcard" hidden>
-      <div class="cc-main">
-        <div class="cc-big"><b id="obj-pct">0</b><i>%</i><span>Progress</span></div>
-        <div class="cc-time"><span>Time</span><b id="obj-time">0:00.0</b></div>
-        <div class="cc-head"><span class="cc-icon"><svg><use id="cc-icon" href="#i-cross" /></svg></span><div><b id="cc-type">Medical Assist</b><span id="obj-target">—</span></div></div>
+    <div id="compass" class="glass" aria-hidden="true"><div id="compass-strip"></div><i class="needle"></i><i id="compass-target" hidden></i></div>
+
+    <div id="callcard" class="glass" hidden>
+      <div class="cc-head"><span class="cc-icon"><svg><use href="#i-pin" /></svg></span><div><b id="cc-name">—</b><span id="obj-target">—</span></div></div>
+      <div class="cc-row">
+        <div><small>Time</small><b id="obj-time">0:00.0</b></div>
+        <div><small>To arrival</small><b id="obj-dist">—</b></div>
+        <div><small>Driven</small><b id="obj-driven">0 m</b></div>
       </div>
+      <div class="cc-stop" id="obj-label">Route Challenge</div>
+    </div>
+
+    <div id="location" class="glass" hidden>
+      <small>Location</small>
+      <div class="loc-name" id="loc-name">—</div>
+      <div class="loc-sub" id="loc-sub"></div>
     </div>
 
     <div id="countdown" hidden></div>
@@ -96,39 +99,23 @@
     <div id="dash">
       <div id="status" role="toolbar" aria-label="Cart controls"></div>
       <div id="speedo">
-        <svg viewBox="0 0 240 240">
-          <path d="M 49.3 190.7 A 100 100 0 1 1 218.5 137.4" class="track" />
-          <path d="M 189 47.6 A 100 100 0 0 1 218.5 137.4" class="red" />
-          <path id="speed-arc" d="M 49.3 190.7 A 100 100 0 1 1 218.5 137.4" class="value" pathLength="100" stroke-dasharray="0 100" />
+        <svg viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="94" class="bezel" />
           <g id="ticks"></g>
-          <line id="speed-needle" x1="150" y1="120" x2="214" y2="120" transform="rotate(135 120 120)" />
+          <path d="M 39.9 160.1 A 85 85 0 1 1 160.1 160.1" class="track" />
+          <path id="speed-arc" d="M 39.9 160.1 A 85 85 0 1 1 160.1 160.1" class="value" pathLength="100" stroke-dasharray="0 100" />
         </svg>
-        <div id="gear-strip" aria-label="Gear"><span data-g="F">D</span><span data-g="R">R</span></div>
-        <div class="readout"><small>MPH</small><span id="speed-value">0</span></div>
+        <div class="readout"><span id="speed-value">0</span><small>MPH</small></div>
       </div>
+      <div id="gear-strip" aria-label="Gear"><span data-g="F">D</span><span data-g="R">R</span></div>
     </div>
 
-    <!-- Notices in the middle of the screen: what just happened (a collision, a stop sign) and a standing warning. -->
-    <div id="notices">
-      <div id="event" hidden></div>
-      <div class="cc-warn" id="obj-warn" hidden>Off the road network · stay on roads and walks</div>
-    </div>
+    <div id="event" hidden></div>
+    <div id="obj-warn" class="bad" role="status" hidden>Off road: stay on roads and walks</div>
 
-    <!-- Bottom-left corner: the distance to go, the minimap (its top cut flat to seat that), and the nearest building's name. -->
-    <div id="corner">
-      <!-- Distance to go and the stop, seated in the flat cut across the top of the minimap. -->
-      <div id="arrive" hidden>
-        <div class="ar-big"><span>To arrival</span><b id="obj-dist">—</b></div>
-        <div class="ar-sub"><span id="obj-label">Responding</span><span>Driven <b id="obj-driven">0 m</b></span></div>
-      </div>
-      <div id="minimap-wrap">
-        <canvas id="minimap" width="240" height="240"></canvas>
-        <div class="ring"></div>
-      </div>
-      <div id="location">
-        <div class="loc-name" id="loc-name">—</div>
-        <div class="loc-sub" id="loc-sub"></div>
-      </div>
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="240" height="240"></canvas>
+      <div class="ring"></div>
     </div>
 
     <div id="first-tip" class="glass" role="dialog" aria-label="Driving controls" hidden>
@@ -153,6 +140,7 @@
       <div id="m-speed" aria-label="Speed"><svg><use href="#i-gauge" /></svg><b id="m-mph">0</b><span>MPH</span><i id="m-gear" hidden>R</i></div>
     </div>
     <div id="toast" hidden></div>
+    <div id="hint"><kbd>Esc</kbd> Dispatch <kbd>F1</kbd> Controls</div>
   </div>
 
   <div id="perf" class="glass" hidden></div>
@@ -167,117 +155,101 @@
   </div>
 
   <!-- Dispatch: the main and pause menu. -->
-  <!-- The menu, main and pause: one list down the left (calls, free roam, controls, each group of
-       settings), the chosen item's rows in the middle, and its poster or description on the right. -->
-  <div id="menu" class="overlay" hidden>
-    <div class="mn">
-      <nav class="mn-side">
+  <div id="menu" class="overlay shell" hidden>
+    <nav class="side">
+      <div class="wordmark"><strong>UTD Cart Simulator</strong></div>
+      <button class="nav" data-action="resume" id="resume-btn" hidden><svg><use href="#i-play" /></svg>Resume</button>
+      <button class="nav on" data-view="dispatch"><svg><use href="#i-radio" /></svg>Dispatch</button>
+      <button class="nav" data-action="free"><svg><use href="#i-roam" /></svg>Free roam</button>
+      <button class="nav" data-action="photo"><svg><use href="#i-camera" /></svg>Photo mode</button>
+      <button class="nav" data-view="settings"><svg><use href="#i-gear" /></svg>Settings</button>
+      <button class="nav" data-view="controls"><svg><use href="#i-keys" /></svg>Controls</button>
+    </nav>
+
+    <section class="board view" data-view="dispatch">
+      <header>
         <h1>Dispatch</h1>
-        <div class="mn-list" id="mn-cats">
-          <button data-action="resume" id="resume-btn" hidden>Resume</button>
-          <button data-pane="respond" class="on">Respond to a call</button>
-          <button data-pane="multi">Multi-call</button>
-          <button data-action="free">Free roam</button>
-          <button data-action="photo">Photo mode</button>
-          <i class="mn-gap"></i>
-          <button data-pane="controls">Controls</button>
-          <span id="set-cats"></span>
-        </div>
-      </nav>
-
-      <div class="mn-main">
-        <section class="pane" data-pane="respond">
-          <div id="pick-bar" role="status" hidden>
-            <span id="pick-count">Tap destinations in the order to visit them</span>
-            <button class="ghost small" data-action="multi-cancel">Cancel</button>
-            <button class="primary small" id="pick-start" data-action="multi-start" disabled><svg><use href="#i-play" /></svg><span>Start calls</span></button>
-          </div>
-          <input id="dest-search" placeholder="Search buildings, lots or codes (BSB, ECSW, Lot J)" autocomplete="off" aria-controls="dest-list" />
-          <div id="dest-empty" role="status" hidden>No destinations match “<span id="dest-empty-q"></span>”. Try a building code or part of the name. <button class="ghost small" id="dest-clear">Clear search</button></div>
-          <div id="dest-list"></div>
-        </section>
-        <section class="pane" data-pane="multi" hidden>
-          <div class="set-row" id="multi-count-row" tabindex="0" role="group" aria-label="Number of calls">
-            <span class="set-label">Number of calls</span>
-            <button class="set-arrow back" data-dir="-1" tabindex="-1" aria-label="Fewer"><svg><use href="#i-play" /></svg></button>
-            <b class="set-val" id="multi-count-val">3</b>
-            <button class="set-arrow" data-dir="1" tabindex="-1" aria-label="More"><svg><use href="#i-play" /></svg></button>
-            <input id="multi-count" type="number" min="2" max="10" value="3" hidden />
-          </div>
-          <button class="set-row act" data-action="multi-random"><span class="set-label">Start random calls</span><svg><use href="#i-play" /></svg></button>
-          <button class="set-row act" data-action="multi-choose"><span class="set-label">Pick each stop</span><svg><use href="#i-pin" /></svg></button>
-          <div id="multi-list"></div>
-        </section>
-        <section class="pane" data-pane="set" hidden><div id="set-rows"></div></section>
-        <!-- Controls: a picture of the keyboard, then one action per row (src/ui/controlsPane.ts). -->
-        <section class="pane" data-pane="controls" id="help" hidden>
-          <div id="kb-art" aria-hidden="true"></div>
-          <div id="ctl-rows"></div>
-        </section>
+        <p>Respond to calls across campus from <b id="deploy-label">the apartment</b>.</p>
+      </header>
+      <div class="tabs" role="tablist" id="dispatch-tabs">
+        <button role="tab" class="on" data-tab="locations" aria-selected="true">Any location</button>
+        <button role="tab" data-tab="gauntlet">Multi-call</button>
+        <button class="ghost small" data-action="random-dest" id="reroll" title="Pick a random destination"><svg><use href="#i-retry" /></svg>Random</button>
       </div>
-
-      <aside class="mn-info">
-        <!-- The chosen call's poster: its photo printed in orange, the figures, and Start. -->
-        <div class="poster empty" id="brief">
-          <div id="brief-multi">
-            <h2>Multi-call</h2>
-            <p>Several calls back to back from the same cart. Each stop is timed, and so is the whole run.</p>
-            <pre id="brief-multi-stops">No stops picked yet.</pre>
-            <p>Random calls starts straight away. Pick each stop lets you build the list on the destination list, then start it from the bar above it.</p>
-          </div>
-          <div class="poster-art">
-            <img id="brief-img" alt="" />
-            <div class="poster-mark"><b>Dispatch</b></div>
-          </div>
-          <div class="poster-info">
-            <p class="poster-empty">Choose a destination from the list, or take a random call.</p>
-            <div class="poster-row"><b id="brief-type">—</b><span id="brief-code">—</span></div>
-            <strong id="poster-name">—</strong>
-            <p class="poster-from"><span id="brief-text"></span> From <span id="deploy-label">the apartment</span>.</p>
-            <div class="facts">
-              <div><small>Distance</small><b id="brief-dist">—</b></div>
-              <div><small>Est. drive</small><b id="brief-time">—</b></div>
-              <div><small>Difficulty</small><b id="brief-diff">—</b></div>
-              <div><small>Best</small><b id="brief-best">—</b></div>
-            </div>
-          </div>
-          <div class="poster-go">
-            <!-- The two driving aids, chosen with the call (each costs 10% of the score). -->
-            <button class="poster-aid" data-aid="assist" aria-pressed="false"><span>Best route</span><em>−10% score</em><b>Off</b></button>
-            <button class="poster-aid" data-aid="show-beam" aria-pressed="false"><span>Destination beam</span><em>−10% score</em><b>Off</b></button>
-            <button id="start-btn" data-action="start" disabled><kbd class="kb-only">Enter</kbd>Start response</button>
-            <button id="reroll" data-action="random-dest">Random call</button>
-          </div>
+      <div class="tabpanel" data-tab="locations">
+        <div id="pick-bar" role="status" hidden>
+          <span id="pick-count">Tap destinations in the order to visit them</span>
+          <button class="ghost small" data-action="multi-cancel">Cancel</button>
+          <button class="primary small" id="pick-start" data-action="multi-start" disabled><svg><use href="#i-play" /></svg><span>Start calls</span></button>
         </div>
-        <div class="set-desc" id="mn-desc" hidden><h2>Description</h2><div id="pad-art" aria-hidden="true" hidden></div><p id="set-desc"></p></div>
-      </aside>
-    </div>
+        <input id="dest-search" placeholder="Search buildings, lots or codes (BSB, ECSW, Lot J)" autocomplete="off" aria-controls="dest-list" />
+        <div id="dest-empty" role="status" hidden>No destinations match “<span id="dest-empty-q"></span>”. Try a building code or part of the name. <button class="ghost small" id="dest-clear">Clear search</button></div>
+        <div id="dest-list"></div>
+      </div>
+      <div class="tabpanel" data-tab="gauntlet" hidden>
+        <p class="lede">Several calls back to back. Each stop is timed, and so is the whole run.</p>
+        <div class="gauntlet-row">
+          <label>Calls <input id="multi-count" type="number" min="2" max="10" value="3" /></label>
+          <button class="ghost" data-action="multi-random">Random calls</button>
+          <button class="ghost" data-action="multi-choose">Pick each stop</button>
+        </div>
+        <p class="lede small">Random calls uses the number above. Pick each stop builds your own list in order, up to 10; the same stop twice in a row is skipped.</p>
+        <div id="multi-list"></div>
+      </div>
+    </section>
 
-    <div class="set-keys menu-keys kb-only">
-      <span><kbd>↑</kbd><kbd>↓</kbd>Select</span>
-      <span><kbd>←</kbd><kbd>→</kbd>Change</span>
-      <span><kbd>Enter</kbd>Start</span>
-      <span id="mn-esc"><kbd>Esc</kbd>Resume</span>
-    </div>
+    <aside class="brief view" data-view="dispatch" id="brief">
+      <div id="brief-multi">
+        <h2>Multi-call</h2>
+        <p>Several calls back to back from the same cart. Each stop is timed, and so is the whole run.</p>
+        <pre id="brief-multi-stops">No stops picked yet.</pre>
+        <p class="assist-note">Random calls starts straight away. Pick each stop lets you build the list on the destination list, then start it from the bar above it.</p>
+      </div>
+      <div class="brief-shot"><img id="brief-img" alt="" /><div class="brief-title"><span class="cc-icon"><svg><use href="#i-pin" /></svg></span><div><b id="brief-name">—</b><span id="brief-kind">—</span></div></div></div>
+      <div class="facts">
+        <div><svg><use href="#i-route" /></svg><small>Distance</small><b id="brief-dist">—</b></div>
+        <div><svg><use href="#i-clock" /></svg><small>Est. drive</small><b id="brief-time">—</b></div>
+        <div><svg><use href="#i-level" /></svg><small>Difficulty</small><b id="brief-diff">—</b></div>
+        <div><svg><use href="#i-pin" /></svg><small>Code</small><b id="brief-code">—</b></div>
+      </div>
+      <h2>Objectives</h2>
+      <ul class="objectives" id="brief-obj"></ul>
+      <div class="assists">
+        <label class="switch"><input type="checkbox" id="assist" /><i></i>Show the best route <small>−10% score</small></label>
+        <label class="switch"><input type="checkbox" id="show-beam" /><i></i>Destination beam <small>−10% score</small></label>
+        <p class="assist-note" id="assist-note" hidden>The call in progress keeps the assists it started with; changes here apply to the next call.</p>
+      </div>
+      <button class="primary" data-action="start" id="start-btn"><svg><use href="#i-play" /></svg><span>Start response</span></button>
+    </aside>
 
-    <!-- The controls the settings rows read and change (not shown). -->
-    <div class="settings" hidden>
-      <label>Deploy from <select id="start-select"><option value="uv11">Apartment · UV Building 11</option><option value="sg">Safety and Grounds</option></select></label>
-      <select id="time-select" hidden><option value="golden">Golden hour</option></select>
-      <label>Camera <select id="camera-select"><option value="chase">Chase</option><option value="cockpit">Driver's seat</option><option value="free">Photo mode</option></select></label>
-      <label>Graphics <select id="quality-select"><option value="auto">Auto</option><option value="performance">Performance</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
-      <label class="switch"><input type="checkbox" id="show-target" checked /><i></i>Show the destination on the map and compass</label>
-      <label class="switch"><input type="checkbox" id="assist" /><i></i>Show the best route</label>
-      <label class="switch"><input type="checkbox" id="show-beam" /><i></i>Destination beam</label>
-      <label class="vol">Master <input type="range" id="vol-master" min="0" max="100" step="1" /><output for="vol-master"></output></label>
-      <label class="vol">Siren and horn <input type="range" id="vol-siren" min="0" max="100" step="1" /><output for="vol-siren"></output></label>
-      <label class="vol">Cart motor <input type="range" id="vol-cart" min="0" max="100" step="1" /><output for="vol-cart"></output></label>
-      <label class="vol">Effects <input type="range" id="vol-sfx" min="0" max="100" step="1" /><output for="vol-sfx"></output></label>
-      <label class="switch"><input type="checkbox" id="vol-mute" /><i></i>Mute all sound</label>
-      <label class="switch"><input type="checkbox" id="a11y-reduce" /><i></i>Reduced motion</label>
-      <label class="switch"><input type="checkbox" id="a11y-tap" /><i></i>Tap steering</label>
-      <label class="switch"><input type="checkbox" id="a11y-left" /><i></i>Left-handed</label>
-    </div>
+    <section class="board view" data-view="settings" hidden>
+      <header><h1>Settings</h1><p>Changes apply straight away.</p></header>
+      <div class="settings">
+        <label>Deploy from <select id="start-select"><option value="uv11">Apartment · UV Building 11</option><option value="sg">Safety and Grounds</option></select></label>
+        <label>Camera <select id="camera-select"><option value="chase">Chase</option><option value="cockpit">Driver's seat</option><option value="free">Photo mode</option></select></label>
+        <select id="time-select" hidden><option value="golden">Golden hour</option></select>
+        <label>Graphics <select id="quality-select"><option value="auto">Auto</option><option value="performance">Performance</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
+        <label class="switch"><input type="checkbox" id="show-target" checked /><i></i>Show the destination on the map and compass</label>
+        <h2 class="set-h">Sound</h2>
+        <label class="vol">Master <input type="range" id="vol-master" min="0" max="100" step="1" /><output for="vol-master"></output></label>
+        <label class="vol">Siren and horn <input type="range" id="vol-siren" min="0" max="100" step="1" /><output for="vol-siren"></output></label>
+        <label class="vol">Cart motor <input type="range" id="vol-cart" min="0" max="100" step="1" /><output for="vol-cart"></output></label>
+        <label class="vol">Effects <input type="range" id="vol-sfx" min="0" max="100" step="1" /><output for="vol-sfx"></output></label>
+        <label class="switch"><input type="checkbox" id="vol-mute" /><i></i>Mute all sound</label>
+        <h2 class="set-h">Accessibility</h2>
+        <label class="switch"><input type="checkbox" id="a11y-reduce" /><i></i>Reduced motion <small>No camera shake or speed zoom</small></label>
+        <label class="switch touch-row"><input type="checkbox" id="a11y-tap" /><i></i>Tap steering <small>Buttons instead of the stick</small></label>
+        <label class="switch touch-row"><input type="checkbox" id="a11y-left" /><i></i>Left-handed <small>Stick on the right</small></label>
+      </div>
+      <p class="credit">Created by Sarvinoz Hasanova</p>
+    </section>
+
+    <section class="board view" data-view="controls" hidden id="help">
+      <header><h1>Controls</h1><p id="set-desc"></p></header>
+      <div class="ctl-art"><div id="kb-art" aria-hidden="true"></div><div id="pad-art" aria-hidden="true"></div></div>
+      <div id="ctl-rows"></div>
+      <p class="note">A run scores route efficiency (40%), pace (30%), staying on roads and walks (15%) and traffic (15%: slow to 8 mph or under at stop signs and over speed bumps). Each pedestrian contact costs 50 points and each collision 100; the horn and siren clear people from your path. Arrive within 6 m of any wall of the building, or inside the lot. The best route and the destination beam cost 10% each.</p>
+    </section>
   </div>
 
   <!-- Photo mode (the free camera): a reticle, the camera's figures and the prompts (src/ui/photoMode.ts). -->
@@ -310,42 +282,28 @@
     </div>
   </div>
 
-  <!-- The result of a call, laid out as the menu is: what to do next on the left, the run's
-       figures and conduct as rows, and the grade with the route on the right. -->
   <div id="result" class="overlay" hidden>
-    <div class="result mn">
-      <nav class="mn-side">
-        <h1>Call complete</h1>
-        <div class="mn-list" id="res-acts">
-          <button data-action="next">Next call</button>
-          <button data-action="retry">Retry</button>
-          <button data-action="dispatch">Back to dispatch</button>
+    <div class="result glass">
+      <header class="res-head"><span class="cc-icon ok"><svg><use href="#i-check" /></svg></span><div><h1>Response complete</h1><span id="res-dest"></span></div></header>
+      <div class="res-body">
+        <div class="res-grid" id="res-grid"></div>
+        <div class="res-grade">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track" /><circle id="res-ring" cx="60" cy="60" r="52" class="value" pathLength="100" stroke-dasharray="0 100" /></svg>
+          <b id="res-grade">A</b><span><b id="res-score">0</b> / 1000</span><small id="res-best"></small>
         </div>
-      </nav>
-      <div class="mn-main">
-        <div class="pane">
-          <h3 class="ctl-group">The run</h3>
-          <div id="res-grid"></div>
-          <h3 class="ctl-group">Conduct</h3>
-          <div id="res-checks"></div>
-        </div>
+        <div class="res-checks"><h2>Performance</h2><ul id="res-checks"></ul></div>
       </div>
-      <aside class="mn-info">
-        <div class="set-desc">
-          <h2>Grade</h2>
-          <div class="res-panel">
-            <b id="res-dest"></b>
-            <div class="res-grade">
-              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track" /><circle id="res-ring" cx="60" cy="60" r="52" class="value" pathLength="100" stroke-dasharray="0 100" /></svg>
-              <b id="res-grade">A</b><span><b id="res-score">0</b> / 1000</span><small id="res-best"></small>
-            </div>
-            <canvas id="res-map" width="720" height="440"></canvas>
-            <div class="res-legend"><span class="opt">Best route</span><span class="you">Your route</span></div>
-          </div>
-        </div>
-      </aside>
+      <canvas id="res-map" width="720" height="220"></canvas>
+      <div class="res-legend"><span class="opt">Best route</span><span class="you">Your route</span></div>
+      <div class="res-actions">
+        <button class="ghost" data-action="dispatch"><svg><use href="#i-radio" /></svg>Back to dispatch</button>
+        <button class="ghost" data-action="retry"><svg><use href="#i-retry" /></svg>Retry</button>
+        <button class="primary" data-action="next"><span>Next call</span><svg><use href="#i-play" /></svg></button>
+      </div>
     </div>
   </div>
+
+  <div id="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · Elevation: USGS 3DEP · Trees: canopy height © Meta &amp; WRI (CC BY 4.0)</div>
 
   <script type="module" src="./src/main.ts"></script>
 </body>
