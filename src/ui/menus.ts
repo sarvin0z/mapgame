@@ -264,12 +264,8 @@ export class Menus {
 
   /** Thumbnails render one at a time (each is a full frame of the campus). */
   private loadThumb(d: Destination, img: HTMLImageElement) {
-    // Which destination this picture is for now: the brief's one <img> is reused, and a photo
-    // that arrives after another destination was chosen must not land in it.
-    img.dataset.dest = d.name;
     const hit = this.thumbs.get(d.name);
-    if (hit) { img.src = hit; img.classList.remove('loading'); return; }
-    img.removeAttribute('src');
+    if (hit) { img.src = hit; return; }
     img.classList.add('loading');
     if (!this.hooks.thumb) return;
     this.thumbQueue = this.thumbQueue.then(async () => {
@@ -277,7 +273,9 @@ export class Menus {
       if (!url) return;
       this.thumbs.set(d.name, url);
       for (const el of document.querySelectorAll<HTMLImageElement>(`img[data-dest="${CSS.escape(d.name)}"]`)) { el.src = url; el.classList.remove('loading'); }
-    }).catch(e => console.warn(`No photo of ${d.name}`, e)); // one failure must not stop the rest
+      img.src = url; img.classList.remove('loading');
+    });
+    img.dataset.dest = d.name;
   }
 
   private select(c: Call | null) {
