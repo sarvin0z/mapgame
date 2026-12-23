@@ -144,6 +144,11 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   'Naveen Jindal School of Management': { style: 'jsom' },
   // Three storeys, taller than the Union it adjoins, all glass in a grey frame.
   'Comets LANding': { style: 'cometsGlass', levels: 3, h: 15.5 },
+  // Main roof heights measured in the 2018 USGS laser scan.
+  'Cecil H. Green Hall': { levels: 3, h: 13.1 },
+  'Lloyd V. Berkner Hall': { h: 9 },
+  'Eugene McDermott Library': { h: 13.4 },
+  'Founders Building': { h: 11.9 },
 };
 
 /**

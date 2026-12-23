@@ -730,6 +730,13 @@ class Model:
         return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
 
     def build(self):
+        if form := self.recipe.get("form"):
+            from campus_forms import FORMS
+
+            FORMS[form](self)
+            root = self.mesh.finish(self.spec["slug"], recalc=False)
+            root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
+            return root, self.solids
         for volume in self.recipe["volumes"]:
             self.volume(volume)
         for shell in self.recipe.get("shells", []):

@@ -1,0 +1,127 @@
+# Campus remodel spec
+
+Agreed with the project owner on 2026-12-23. Goal: the campus in the game looks like the real UT Dallas campus, with better shapes and textures, and runs no slower than it does today.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Textures | Photos the owner takes on campus may ship as textures in the public game. Straighten them, crop to a repeating patch, and remove people, licence plates and reflections of people. The 95 photos in `data/refs/` are other people's work: compare against them by eye, never ship or trace them. |
+| Google imagery | Unchanged rule: never scrape, trace or extract from Google 3D Tiles, Earth or Street View. |
+| Performance | Every measured view stays at or below the baseline below. Extra detail is paid for with distance versions and savings elsewhere. |
+| Signs | As in real life, including UTD logos on buildings and signs. The menus and title screen are not part of this work. |
+| Lighting | Do not change it. Golden hour tints everything pink-orange, so correct material colours inside the textures. |
+| Scope | Buildings, trees and planting, paving and plazas, street furniture, water and landscape edges. |
+| Repeated housing | Model each real University Village and Northside building type once, accurately, and reuse it. |
+| Date shown | Winter 2026-27, including active construction. The owner's new photos win over older sources. |
+| Order | Start with buildings the existing photos show well. Add the owner's photos as they arrive. |
+| Sides with no photo | Continue the known side's window pattern and materials. Log the side as unverified. |
+| Driving | The real shape wins. Collisions follow the model. Every destination must stay reachable. |
+| Download | Building models and textures may grow from 7.1 MB to about 15 MB. Video memory stays at or below today's. |
+| Delivery | One branch, `campus-remodel`, committed in batches with a before/after sheet for each. Nothing reaches `main` or the live site until the owner merges it. |
+| Priority | Recognisable from the road: silhouette, window rhythm, depth, entrances. Fine detail only where the cart stops. |
+
+## Performance baseline
+
+Commit 9371b22, Intel UHD Graphics, headless Edge, 1280 x 720. Triangles and draw calls do not depend on the machine; times do.
+
+| Preset | View | ms | Draw calls | Triangles (thousands) |
+|---|---|---:|---:|---:|
+| medium | start | 29.6 | 458 | 729 |
+| medium | start, beacons lit | 25.2 | 467 | 729 |
+| medium | campus middle | 24.5 | 408 | 705 |
+| medium | largest building | 23.3 | 473 | 684 |
+| low | start | 21.4 | 328 | 531 |
+| low | start, beacons lit | 21.8 | 337 | 531 |
+| low | campus middle | 21.5 | 278 | 507 |
+| low | largest building | 24.5 | 307 | 481 |
+| performance | start | 19.4 | 242 | 346 |
+| performance | start, beacons lit | 20.0 | 251 | 346 |
+| performance | campus middle | 18.9 | 193 | 325 |
+| performance | largest building | 22.5 | 245 | 395 |
+
+149 / 147 / 145 shader programs and 164 textures. Scripted drive, medium: median frame 28.9 ms, 95% 42 ms.
+
+**Already failing before this work:** the scripted drive's worst texture upload was 181 ms against a limit of 60 ms.
+
+## Laser scan
+
+The owner approved using the 2018 USGS 3DEP scan (public domain). It gives roof heights and plan edges; photos give openings and finishes. Its ground level matches the game terrain to 1 cm. Method: `scripts/lidar/README.md`.
+
+Main roof heights above the ground floor, scan against the game before the remodel, in metres:
+
+| Building | Scan | Game | | Building | Scan | Game |
+|---|---:|---:|---|---|---:|---:|
+| Berkner | 9 | 18.3 | | Vega, Sirius, Capella | 17 | 21.3 |
+| Founders | 12 | 16.8 | | Andromeda | 20.7 | 18.9 |
+| Green Hall | 13.1 | 13.7 | | Dining Hall West | 6 | 11.3 |
+| ECS South | 15 | 7.6 | | Northside 1 and 2 | 14 | 18.9 |
+| ECS North | 14 | 7.6 | | Student Services | 16 to 20 | 22.9 |
+| Sciences | 20.5 to 26 | 15.4 | | Waterview Science and Technology | 10 | 6.1 |
+
+## Progress
+
+**Batch 1, done 2026-12-23.** Green Hall, Berkner, Library, Founders. Triangles for the four: 38,802 before, 14,821 after. Every measured view is at or below its baseline for triangles and draw calls.
+
+Unverified sides: Founders north, south and west (modelled after Berkner, no photo); Library east, south and west; Berkner north, east and west; Green Hall north, east and south.
+
+## How the models are made
+
+- Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.
+- Follow the installed `blender-director` and `references/reference-image-match.md` workflow: describe the photo, match its camera, then silhouette, depth, materials, and compare up to three times.
+- Model depth that is visible from the road (deep frames, overhangs, recessed ground floors, stairs, columns). Leave mullions and joints to textures.
+- At most two materials per building, sharing texture sheets between buildings of the same family.
+- Write collision from the same parts as the visible model.
+
+## Batches
+
+1. **Known concrete core:** Green Hall, Berkner, McDermott Library, Founders.
+2. **Known landmarks:** ATEC, NSERL, Student Union and Plinth, Administration, Hoblitzelle and Theatre, Activity Center.
+3. **Known halls and service buildings:** Sirius, Helix, Vega, Capella, Andromeda, Canyon Creek, Dining Hall West, Police, Parking Structure 4.
+4. **Ground:** paving, seat walls, steps, mall pools, pond edges, street furniture, trees.
+5. **Needs the owner's photos:** the lists below.
+
+## Definition of done, per batch
+
+- A side-by-side from the photo's own angle, reviewed for silhouette, floor count, window rhythm, depth and colour.
+- `npm test`, `npm run build`, `npm run test:perf` and `npm run test:smoke` give no new failures, and no view exceeds the baseline.
+- `npm run test:compare` differs only in views that contain changed objects; those reference pictures are retaken.
+- Collision checks in `blender/` pass, and no destination becomes unreachable.
+
+## Photo list
+
+How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.
+
+### Trip 1: materials and the biggest gaps
+
+**Material close-ups** (straight on, about 2 m of wall filling the frame, no shadow, letter paper in one corner):
+Berkner rough concrete; Green Hall and Library concrete; Founders panels; Sciences limestone; NSERL tiles, violet and blue; Andromeda brick; University Village stone and siding; Canyon Creek brick; the checkered Rutford walkway; the Hoblitzelle pebble paving; the Green Hall plaza brick; typical sidewalk; Union timber steps; live-oak bark.
+
+**Buildings with no usable outside photo:**
+1. JSOM and the Davidson Building: all sides, atrium entrance, sunshades
+2. ECS North, and ECS South entrance
+3. Jonsson Academic Center
+4. Student Union: the Plinth side, timber steps, the corridor; Comets LANding
+5. Student Success Center and any current construction
+6. Bioengineering: south and west sides
+7. Callier Center Richardson: orange screens and red stair
+
+### Trip 2: housing, garages, south campus
+
+8. University Village: one of each different building type (front, back, end, breezeway) and a photo of each phase map
+9. Residence halls: the back and one wing of Sirius, Helix, Vega and Capella; Andromeda from the road
+10. Canyon Creek Heights: street sides
+11. Parking Structures 1, 3 and 4: corners, entrances, one interior level
+12. Synergy Park North 2, Waterview Academic Center, Energy Plant, Classroom Building, Founders West Annex, Service Building
+13. Police and Safety and Grounds: the back lot
+
+### Trip 3: ground, planting and gaps
+
+14. The library mall: pools, tree rows, seat walls, from both ends
+15. The Plinth and its fountain, including underneath the canopy
+16. One each: lamp post, bench, bike rack, blue phone, bollard, bin, building sign, street sign
+17. Trees: one whole tree and one leaf close-up of each common kind
+18. The pond by Dining Hall West: banks and edges
+19. Anything marked unverified by then
+
+Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so originals are never published.

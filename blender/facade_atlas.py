@@ -105,12 +105,123 @@ def label_image(image, tile):
     return image
 
 
+def cloud(rng, size, cells):
+    """Smooth noise in -1..1 from a coarse random grid."""
+    grid = rng.uniform(-1, 1, (cells + 1, cells + 1))
+    t = (np.arange(size) + .5) / size * cells
+    i = t.astype(int)
+    f = t - i
+    f = f * f * (3 - 2 * f)
+    rows = grid[i] * (1 - f)[:, None] + grid[i + 1] * f[:, None]
+    return rows[:, i] * (1 - f) + rows[:, i + 1] * f
+
+
+def paint_surface(tile, rng, x, y):
+    """Weathered finishes for walls seen at real scale (one tile covers about 4 m). y runs down."""
+    size = x.shape[0]
+    rgb = np.array(list(bytes.fromhex(tile["color"])), dtype=float)
+    kind = tile["pattern"]
+    metre = tile.get("metres", 4.0)
+    px = metre / size
+    grain = rng.normal(0, 1, x.shape)
+    tone = 5 * cloud(rng, size, 3) + 4 * cloud(rng, size, 9) + 3 * cloud(rng, size, 40)
+    warm = 2.5 * cloud(rng, size, 5)
+    if kind == "cast":
+        tone += 2.2 * grain
+        # Air holes, a few form-tie plugs and rain streaks that start at the top edge.
+        pits = rng.random(x.shape) > .9985
+        tone -= 26 * pits
+        if tile.get("ties", True):
+            for cx in (.19, .5, .81):
+                for cy in (.22, .72):
+                    d = np.hypot(x - cx, y - cy) * metre
+                    tone -= 17 * (d < .028) + 6 * ((d < .05) & (d >= .028))
+        streaks = np.zeros(size)
+        for _ in range(tile.get("streaks", 9)):
+            c, w = rng.random(), rng.uniform(.004, .028)
+            streaks += rng.uniform(.25, 1) * np.exp(-((x[0] - c) / w) ** 2)
+        reach = np.exp(-y / (.16 + .22 * (cloud(rng, size, 24) + 1)))
+        tone -= 21 * np.minimum(streaks, 1.2) * reach + 9 * np.exp(-y / .035)
+        if tile.get("joints", True):
+            tone -= 34 * (np.minimum(x, 1 - x) * metre < .011) + 30 * (np.minimum(y, 1 - y) * metre < .011)
+            tone += 9 * ((x * metre > .011) & (x * metre < .022))
+    elif kind == "hammered":
+        # Vertical ribs broken by hand tooling, exposing dark and pale pebbles.
+        ribs = np.sin(x * metre / .062 * 2 * np.pi + 1.1 * cloud(rng, size, 30))
+        rough = cloud(rng, size, size // 5) + .8 * cloud(rng, size, size // 9)
+        tone += 7 * ribs + 10 * rough + 4 * grain - 5 * (ribs < -.55)
+        tone -= 10 * np.exp(-y / .05)
+        tone -= 40 * (np.minimum(x, 1 - x) * metre < .014) + 34 * (np.minimum(y, 1 - y) * metre < .014)
+    elif kind == "seam":
+        n = tile.get("divisions", 9)
+        u = x * n % 1
+        tone += rng.uniform(-7, 7, n)[(x * n).astype(int)] + 1.2 * grain
+        tone += 30 * (u < .05) - 26 * ((u >= .05) & (u < .11))
+        tone -= 9 * (cloud(rng, size, 12) > .35) * y
+    elif kind == "gravel":
+        tone += 11 * cloud(rng, size, size // 4) + 6 * grain
+    elif kind == "pebble":
+        # Exposed-aggregate paving with saw-cut joints.
+        a = cloud(rng, size, size // 6)
+        tone += 17 * a + 4 * grain
+        warm += 8 * cloud(rng, size, size // 6)
+        tone -= 38 * ((x * 2 % 1) * metre / 2 < .012) + 38 * ((y * 2 % 1) * metre / 2 < .012)
+    elif kind == "sheet":
+        columns, rows = tile.get("courses", [2, 4])
+        tone = .35 * tone + 1.0 * grain * .6 + 6 * (.5 - y)
+        edge = lambda t, n: np.minimum(t * n % 1, 1 - t * n % 1) * metre / n
+        tone -= 46 * ((edge(x, columns) < .009) | (edge(y, rows) < .009))
+    elif kind in ("darkGlass", "teal"):
+        columns, rows = tile.get("courses", [2, 1])
+        col, row = (x * columns).astype(int), (y * rows).astype(int)
+        # Sky reflected at the top fading to the dim room; each pane sits at a slightly different angle.
+        lift = rng.uniform(.4, 1.2, (rows, columns))[row, col]
+        local = y * rows % 1
+        sky = np.array(tile.get("sky", [70, 84, 96]), dtype=float)
+        amount = np.clip(.5 * lift * (1 - y) + .12 * cloud(rng, size, 6), 0, .75)[..., None]
+        color = rgb * (1 - amount) + sky * amount
+        if tile.get("ceiling"):
+            color += 17 * (np.abs(local - .16) < .02)[..., None] * (np.abs((x * columns % 1) - .5) < .3)[..., None]
+        bar = tile.get("bar", .05)
+        width, height = tile.get("unit", [3.0, 2.6])
+        ex = np.minimum(x * columns % 1, 1 - x * columns % 1) * width / columns
+        ey = np.minimum(local, 1 - local) * height / rows
+        frame = np.array(tile.get("frame", [46, 42, 38]), dtype=float)
+        color[(ex < bar / 2) | (ey < bar / 2) | (np.minimum(x, 1 - x) * width < bar) |
+              (np.minimum(y, 1 - y) * height < bar)] = frame
+        if tile.get("doors"):
+            color[(np.abs(x - .5) < .11) & (np.abs(y - .56) < .012)] = [168, 166, 158]
+        return np.clip(color + grain[..., None] * .8, 0, 255).astype(np.uint8)
+    out = rgb + tone[..., None] + warm[..., None] * np.array([1, .3, -1])
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+PALETTE_GRID = 3  # a palette tile holds up to nine plain finishes
+
+
+def paint_palette(tile, rng, size):
+    """Small plain finishes (sills, soffits, lettering) that do not need a tile each."""
+    cells = np.zeros((PALETTE_GRID, PALETTE_GRID, 3))
+    for i, color in enumerate(tile["finishes"].values()):
+        cells[i // PALETTE_GRID, i % PALETTE_GRID] = list(bytes.fromhex(color))
+    index = np.minimum(np.arange(size) * PALETTE_GRID // size, PALETTE_GRID - 1)
+    pixels = cells[index][:, index] + (2.5 * cloud(rng, size, 60) + rng.normal(0, 1.2, (size, size)))[..., None]
+    return np.clip(pixels, 0, 255).astype(np.uint8)
+
+
+SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal"}
+
+
 def paint(tile, seed, size):
     rng = np.random.default_rng(seed)
     y, x = (np.indices((size, size), dtype=float) + 0.5) / size
+    kind = tile.get("pattern", "plain")
+    if kind == "palette":
+        return paint_palette(tile, rng, size)
+    if kind in SURFACES:
+        return paint_surface(tile, rng, x, y)
     rgb = np.array(list(bytes.fromhex(tile["color"])), dtype=float)
     detail = rng.normal(0, 1.3, x.shape)
-    kind = tile.get("pattern", "plain")
     if tile.get("labels"):
         return label_image(np.empty((size, size, 3), dtype=np.uint8), tile)
 
@@ -222,6 +333,7 @@ class FacadeAtlas:
             normal_data[:] = (128, 128, 255)
         normal_groups = set()
         self.tiles = {}
+        self.finishes = {}  # finish name -> (palette tile, cell)
         materials = {}
         for i, (key, tile) in enumerate(tiles.items()):
             column, row = i % GRID, i // GRID
@@ -245,6 +357,8 @@ class FacadeAtlas:
                 normal_data[area] = np.pad(paint_normal(tile, color), padding, mode="edge")
                 normal_groups.add(group)
             self.tiles[key] = (column, row, group)
+            for cell, finish in enumerate(tile.get("finishes", {})):
+                self.finishes[finish] = (key, cell)
             materials[group] = None
         write_png(path, data)
         img = bpy.data.images.load(str(path), check_existing=False)
@@ -296,9 +410,15 @@ class FacadeAtlas:
             self.materials[group] = mat
 
     def material(self, key):
+        key = self.finishes.get(key, (key,))[0]
         return self.materials[self.tiles[key][2]]
 
     def uv(self, key, u, v):
+        if key in self.finishes:
+            key, cell = self.finishes[key]
+            # Stay in the middle of the cell so mipmaps do not mix neighbours.
+            u = (cell % PALETTE_GRID + .3 + .4 * u) / PALETTE_GRID
+            v = 1 - (cell // PALETTE_GRID + .3 + .4 * (1 - v)) / PALETTE_GRID
         column, row, _ = self.tiles[key]
         usable = self.tile_size - 2 * PADDING - 1
         size = GRID * self.tile_size

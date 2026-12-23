@@ -546,5 +546,175 @@
         146
       ]
     }
+  },
+  "concrete_core": {
+    "cast_a": {
+      "color": "b9b4a8",
+      "pattern": "cast"
+    },
+    "cast_b": {
+      "color": "b5b0a5",
+      "pattern": "cast",
+      "streaks": 15
+    },
+    "palette": {
+      "pattern": "palette",
+      "finishes": {
+        "sill": "c6c1b5",
+        "soffit": "a8a296",
+        "dark": "332f2b",
+        "fin": "c3c7ca",
+        "letters": "3a3632",
+        "letters_white": "dcd9d0"
+      }
+    },
+    "cast_plain": {
+      "color": "b8b3a7",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 3
+    },
+    "rough_a": {
+      "color": "b0aa9d",
+      "pattern": "hammered"
+    },
+    "rough_b": {
+      "color": "aca699",
+      "pattern": "hammered"
+    },
+    "pane": {
+      "color": "1c2023",
+      "pattern": "darkGlass",
+      "material": "glass",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        2.6,
+        1.9
+      ],
+      "frame": [
+        44,
+        40,
+        37
+      ]
+    },
+    "storefront": {
+      "color": "1d2222",
+      "pattern": "darkGlass",
+      "material": "glass",
+      "courses": [
+        3,
+        1
+      ],
+      "unit": [
+        3,
+        2.8
+      ],
+      "frame": [
+        44,
+        40,
+        37
+      ],
+      "ceiling": true
+    },
+    "doors": {
+      "color": "1f2525",
+      "pattern": "darkGlass",
+      "material": "glass",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        1.9,
+        2.3
+      ],
+      "frame": [
+        58,
+        52,
+        46
+      ],
+      "bar": 0.13,
+      "doors": true
+    },
+    "curtain": {
+      "color": "2f6467",
+      "pattern": "teal",
+      "material": "glass",
+      "courses": [
+        2,
+        6
+      ],
+      "unit": [
+        2.8,
+        7.6
+      ],
+      "frame": [
+        196,
+        200,
+        202
+      ],
+      "sky": [
+        96,
+        150,
+        172
+      ],
+      "bar": 0.07
+    },
+    "lobby": {
+      "color": "26383a",
+      "pattern": "teal",
+      "material": "glass",
+      "courses": [
+        2,
+        3
+      ],
+      "unit": [
+        2.8,
+        3.1
+      ],
+      "frame": [
+        150,
+        152,
+        150
+      ],
+      "sky": [
+        84,
+        112,
+        120
+      ],
+      "bar": 0.06
+    },
+    "panel": {
+      "color": "b4b8bc",
+      "pattern": "sheet",
+      "courses": [
+        2,
+        3
+      ]
+    },
+    "metal": {
+      "color": "85898c",
+      "pattern": "sheet",
+      "courses": [
+        2,
+        2
+      ]
+    },
+    "seam": {
+      "color": "6f7670",
+      "pattern": "seam"
+    },
+    "roof": {
+      "color": "aaa69c",
+      "pattern": "gravel"
+    },
+    "paving": {
+      "color": "a08d74",
+      "pattern": "pebble"
+    }
   }
 }

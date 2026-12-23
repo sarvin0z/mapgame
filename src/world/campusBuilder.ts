@@ -715,6 +715,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       const lv = baseLevel(ring, T);
       m.position.set(cx, lv.base, -cy);
       base.add(m);
+      if (m.children[0]?.userData.ownBase) continue; // walls reach below the ground, floors are modelled
       // Foundation from the lowest ground to the ground floor, so no model ever floats on a slope.
       // (left open under any canopy drawn over the footprint: an arcade the cart drives through).
       const over = ctx.buildings.filter(cp => cp.style === 'canopy' && cp.outer.some(p => pointInRing(p, ring)));

@@ -63,7 +63,7 @@ npm run process-rasters  # -> public/data/terrain.bin/.json and trees.json; prev
 npm run build-cart       # Blender 5.2, headless -> public/models/uemr_cart.glb
 ```
 
-Map data © OpenStreetMap contributors (ODbL). Elevation: USGS 3DEP (public domain). Canopy heights © Meta and World Resources Institute (CC BY 4.0). These credits are shown in the game under Settings, Credits, and must stay there.
+Map data © OpenStreetMap contributors (ODbL). Elevation, and roof heights and plans of the remodelled buildings: USGS 3DEP (public domain). Canopy heights © Meta and World Resources Institute (CC BY 4.0). These credits are shown in the game under Settings, Credits, and must stay there.
 
 During `npm run dev`, the page can POST a PNG to `/__capture?name=x` and it is saved to `data/preview/x.png`. Automated visual checks use this when the browser window is not on screen.
 
