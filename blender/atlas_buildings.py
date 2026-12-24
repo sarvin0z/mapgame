@@ -734,8 +734,10 @@ class Model:
             import campus_forms
             import campus_halls
             import campus_landmarks
+            import campus_schools
 
-            {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS}[form](self)
+            forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS}
+            forms[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
             return root, self.solids
