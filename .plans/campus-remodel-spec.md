@@ -90,6 +90,8 @@ Not done: pond edges, pond fountains and creek banks (they wait for the ground f
 
 **Dining Hall West, done 2026-12-24.** From a pond photo the owner confirmed and the laser scan: a 6.3 m main roof, a 4.6 m strip along the north-east glass, the two rooftop screens in their scanned places, and a four-bar deck rail. Waiting for the ground fix below: the pond under the deck (the game's ground covers most of it with grass), the deck's true edge, which the scan shows up to 2.9 m beyond the roof on the pond side, its concrete wall, and the fountain.
 
+**Parking Structure 4 refined, 2026-12-24.** From a 2016 photo the owner confirmed as current: tower glass dark at the top and foot with pale panels between, uneven column widths, dark joints and thin white fins down one face; a thicker wave that sweeps down from each tower and ripples about every 19 m. Same triangles and draw calls. Unverified: the photo shows one corner, so the wave on the other sides and the panel pattern on the other towers repeat it.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

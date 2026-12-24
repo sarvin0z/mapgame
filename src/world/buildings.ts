@@ -590,38 +590,49 @@ function parkingStructure(b: Building, outer: Pt[], T: Terrain, s: Seat, kit: Bu
     for (let k = 1; k < levels; k++) addWalls(kit.concrete, guard, s.base + k * fh - 0.35, s.base + k * fh + 1, [0.46, 0.45, 0.43], false, 3, 1.35);
     const towers = [[-214.5, 66.4, -202.1, 74.8], [-208.9, -2.6, -198, 10.6], [-307.5, -0.8, -301.6, 5.6]];
     const inTower = (x: number, y: number) => towers.some(t => x > t[0] - 0.6 && y > t[1] - 0.6 && x < t[2] + 0.6 && y < t[3] + 0.6);
-    // The wave: a second layer of fins filling the gaps of the first, rising and falling in a sine.
-    let acc = 0;
+    // The wave: a second layer of fins filling the gaps of the first. It sweeps down from the roof
+    // beside each tower, then ripples about every 19 m (photo of one face; the others repeat it).
+    let acc = 0, run = 0;
     for (const ed of edges(ensureCCW(outer))) {
       const steps = Math.max(1, Math.round(ed.len / 2.4));
       const at = (k: number) => {
         const t = ed.len * k / steps, u = (acc + t) / 2 + 0.0625;
-        const mid = (low + high) / 2 + Math.sin((acc + t) / 7.5) * (high - low) * 0.26;
+        const mid = low + (high - low) * (0.46 + 0.12 * Math.sin((run + t) / 3) + 0.34 * Math.exp(-(run + t) / 4.5));
         return { u, mid, x: ed.a[0] + ed.u[0] * t + ed.n[0] * 0.3, z: -(ed.a[1] + ed.u[1] * t + ed.n[1] * 0.3) };
       };
       for (let k = 0; k < steps; k++) {
-        const p = at(k), q = at(k + 1), half = 1.25;
-        if (inTower((p.x + q.x) / 2, -(p.z + q.z) / 2)) continue;
+        const probe = at(k + 0.5);
+        if (inTower(probe.x, -probe.z)) { run = -ed.len * (k + 1) / steps; continue; }
+        const p = at(k), q = at(k + 1), half = 1.5;
         screen.quad([p.x, p.mid - half, p.z], [q.x, q.mid - half, q.z], [q.x, q.mid + half, q.z], [p.x, p.mid + half, p.z],
-          [ed.n[0], 0, -ed.n[1]], [[p.u, 0], [q.u, 0], [q.u, 0.8], [p.u, 0.8]], [0.74, 0.76, 0.79]);
+          [ed.n[0], 0, -ed.n[1]], [[p.u, 0], [q.u, 0], [q.u, 0.8], [p.u, 0.8]], [0.86, 0.88, 0.91]);
       }
       acc += ed.len;
+      run += ed.len;
     }
-    // Corner stair towers at the places and heights in the laser scan, clad in a patchwork of
-    // dark and pale glass panels with white fins on the corners.
+    // Corner stair towers at the places and heights in the laser scan, clad in glass panels:
+    // dark at the top and foot, pale between, with white fins on the corners and down one face.
     for (const [x0, y0, x1, y1] of towers) {
       const ring: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], tall = s.base + 17.4;
-      addWalls(kit.white, ring, s.ground - 0.3, tall, [0.5, 0.53, 0.56], false);
+      addWalls(kit.white, ring, s.ground - 0.3, tall, [0.1, 0.11, 0.12], false);
       for (const ed of edges(ring)) {
         const n = Math.max(3, Math.round(ed.len / 1.5));
-        for (let c = 0; c < n; c++) for (let r = 0, y = s.ground - 0.3; y < tall - 0.01; r++) {
+        // Faces that look into the garage show only above the roof deck.
+        const hidden = pointInRing([(ed.a[0] + ed.b[0]) / 2 + ed.n[0] * 1.5, (ed.a[1] + ed.b[1]) / 2 + ed.n[1] * 1.5], outer);
+        const foot = hidden ? s.top : s.ground - 0.3;
+        const split = (c: number) => (c <= 0 || c >= n ? c : c + ((Math.abs(Math.sin(c * 51.3 + ed.len) * 731.7) % 1) - 0.5) * 0.6) / n;
+        for (let c = 0; c < n; c++) for (let r = 0, y = foot; y < tall - 0.01; r++) {
           const top = Math.min(tall, y + 2.2 + (Math.abs(Math.sin(c * 37.7 + r * 9.1) * 951.1) % 1) * 1.9);
-          const dark = Math.abs(Math.sin(c * 12.9 + r * 78.2 + ed.len) * 43758.5) % 1 < 0.55;
+          const dark = Math.abs(Math.sin(c * 12.9 + r * 78.2 + ed.len) * 43758.5) % 1 < Math.min(0.95, 0.08 + 5.5 * (((y + top) / 2 - s.ground) / (tall - s.ground) - 0.52) ** 2);
           const P = (t: number): Pt => [ed.a[0] + ed.u[0] * ed.len * t + ed.n[0] * 0.05, ed.a[1] + ed.u[1] * ed.len * t + ed.n[1] * 0.05];
-          const seam = 0.03 / ed.len, p = P(c / n + seam), q = P((c + 1) / n - seam);
+          const seam = 0.03 / ed.len, p = P(split(c) + seam), q = P(split(c + 1) - seam);
           kit.white.quad([p[0], y, -p[1]], [q[0], y, -q[1]], [q[0], top - 0.06, -q[1]], [p[0], top - 0.06, -p[1]],
-            [ed.n[0], 0, -ed.n[1]], [[0, 0], [1, 0], [1, 1], [0, 1]], dark ? [0.1, 0.11, 0.15] : [0.27, 0.34, 0.4]);
+            [ed.n[0], 0, -ed.n[1]], [[0, 0], [1, 0], [1, 1], [0, 1]], dark ? [0.075, 0.08, 0.115] : [0.24, 0.35, 0.43]);
           y = top;
+        }
+        if (!hidden && pointInRing([ed.a[0] - ed.n[0] * 1.5 - ed.u[0] * 1.5, ed.a[1] - ed.n[1] * 1.5 - ed.u[1] * 1.5], outer)) for (let c = 1; c < n; c += 2) {
+          const t = split(c) * ed.len;
+          box(kit.white, [ed.a[0] + ed.u[0] * t + ed.n[0] * 0.12, (s.ground + tall) / 2, -(ed.a[1] + ed.u[1] * t + ed.n[1] * 0.12)], [0.07, tall - s.ground + 0.3, 0.2], Math.atan2(ed.u[1], ed.u[0]), [0.94, 0.94, 0.92]);
         }
         box(kit.white, [ed.a[0], (s.ground + tall) / 2, -ed.a[1]], [0.24, tall - s.ground + 0.3, 0.24], 0, [0.94, 0.94, 0.92]);
       }
