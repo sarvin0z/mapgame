@@ -145,6 +145,12 @@ def paint_surface(tile, rng, x, y):
         if tile.get("joints", True):
             tone -= 34 * (np.minimum(x, 1 - x) * metre < .011) + 30 * (np.minimum(y, 1 - y) * metre < .011)
             tone += 9 * ((x * metre > .011) & (x * metre < .022))
+        if courses := tile.get("reveals"):
+            # Horizontal grooves cast into the panel: a dark slot with a lit lower lip.
+            slot = y * courses % 1 * metre / courses
+            tone -= 40 * (slot < .03)
+            tone += 12 * ((slot >= .03) & (slot < .055))
+            tone += np.take(tile.get("bands", [0]), (y * courses).astype(int), mode="wrap")
     elif kind == "hammered":
         # Vertical ribs broken by hand tooling, exposing dark and pale pebbles.
         ribs = np.sin(x * metre / .062 * 2 * np.pi + 1.1 * cloud(rng, size, 30))
@@ -189,9 +195,53 @@ def paint_surface(tile, rng, x, y):
         frame = np.array(tile.get("frame", [46, 42, 38]), dtype=float)
         color[(ex < bar / 2) | (ey < bar / 2) | (np.minimum(x, 1 - x) * width < bar) |
               (np.minimum(y, 1 - y) * height < bar)] = frame
+        if transom := tile.get("transom"):
+            color[(np.abs(y - transom) * height < bar / 2) |
+                  ((y > transom) & (np.minimum(x * columns * 2 % 1, 1 - x * columns * 2 % 1) * width / columns / 2 < bar / 2))] = frame
+        for level in tile.get("lines", []):
+            color[np.abs(y - level) * height < bar / 2] = frame
+        if floor := tile.get("floor"):
+            color[y * height < floor] = tile.get("floorColor", [214, 218, 218])
         if tile.get("doors"):
             color[(np.abs(x - .5) < .11) & (np.abs(y - .56) < .012)] = [168, 166, 158]
         return np.clip(color + grain[..., None] * .8, 0, 255).astype(np.uint8)
+    elif kind == "scales":
+        # Diamond shingles in several anodised colours; each one laps the one below.
+        across, down = tile.get("courses", [10, 14])
+        a, b = x * across + y * down, x * across - y * down
+        i, j = np.floor(a).astype(int), np.floor(b).astype(int)
+        # Cells repeat across the tile edges, so neighbouring tiles line up.
+        key = ((i + j) % (2 * across), (i - j) % (2 * down))
+        pick = rng.random((2 * across, 2 * down))[key]
+        drift = .5 + .3 * cloud(rng, size, 3)
+        shades = np.asarray([list(bytes.fromhex(c)) for c in tile["tones"]], dtype=float)
+        choice = np.clip((drift + .55 * (pick - .5)) * len(shades), 0, len(shades) - 1).astype(int)
+        rgb = shades[choice]
+        if spots := tile.get("spots"):
+            rgb = np.where((pick > .996)[..., None], np.array(list(bytes.fromhex(spots)), dtype=float), rgb)
+        fa, fb = a % 1, b % 1
+        tone = .5 * tone + .8 * grain + 9 * (fa - fb)
+        tone -= 30 * ((fa > .93) | (fb < .07)) - 13 * ((fa < .09) | (fb > .91))
+        warm = warm * .3
+    elif kind == "ashlar":
+        # Split limestone in uneven courses.
+        cuts = np.concatenate(([0], np.cumsum(rng.uniform(.6, 1.5, tile.get("rows", 26)))))
+        cuts /= cuts[-1]
+        row = np.clip(np.searchsorted(cuts, y[:, 0], side="right") - 1, 0, len(cuts) - 2)
+        edge = np.minimum(y[:, 0] - cuts[row], cuts[row + 1] - y[:, 0]) * metre
+        for r in range(len(cuts) - 1):
+            lines = row == r
+            joints = np.sort(rng.random(rng.integers(5, 9)))
+            stone = np.searchsorted(joints, x[0]) % len(joints)
+            tone[lines] += rng.uniform(-13, 11, len(joints))[stone]
+            gap = np.min(np.abs(x[0][:, None] - joints[None]), axis=1) * metre
+            tone[lines] -= 30 * (gap < .012)
+        tone += 9 * cloud(rng, size, size // 6) + 3 * grain
+        tone -= (34 * (edge < .012) - 9 * ((edge >= .012) & (edge < .03)))[:, None]
+    elif kind == "boards":
+        n = tile.get("divisions", 26)
+        u = x * n % 1
+        tone += rng.uniform(-13, 13, n)[(x * n).astype(int)] + 4 * cloud(rng, size, 60) - 36 * (u < .09)
     out = rgb + tone[..., None] + warm[..., None] * np.array([1, .3, -1])
     return np.clip(out, 0, 255).astype(np.uint8)
 
@@ -209,7 +259,7 @@ def paint_palette(tile, rng, size):
     return np.clip(pixels, 0, 255).astype(np.uint8)
 
 
-SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal"}
+SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal", "scales", "ashlar", "boards"}
 
 
 def paint(tile, seed, size):

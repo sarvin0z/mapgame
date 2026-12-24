@@ -84,18 +84,12 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
 function campusMaterial(material: THREE.MeshStandardMaterial, slug: string): THREE.Material {
   if (material.name.startsWith('CampusAtlas_glass')) {
     if (!material.transparent && !material.name.includes('glassWarm') &&
-        slug !== 'natural_science_and_engineering_research_lab' &&
         slug !== 'engineering_and_computer_science_west') {
       return reflectiveWindows(material);
     }
     material.envMapIntensity = /glassWarm|glassLobby/.test(material.name) ? 1.35 : 2.6;
     // The museum lobby has a visible illuminated interior behind the curtain wall.
     material.forceSinglePass = true;
-    return material;
-  }
-  if (slug === 'natural_science_and_engineering_research_lab' && material.roughnessMap) {
-    // The anodised scales and limestone share a batch but need separate reflectivity.
-    material.normalMap = null;
     return material;
   }
   // Precast, brick and concrete are mostly diffuse. The atlas supplies the

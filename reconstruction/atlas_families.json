@@ -565,7 +565,9 @@
         "dark": "332f2b",
         "fin": "c3c7ca",
         "letters": "3a3632",
-        "letters_white": "dcd9d0"
+        "letters_white": "dcd9d0",
+        "timber": "a9814f",
+        "screen": "14161b"
       }
     },
     "cast_plain": {
@@ -715,6 +717,191 @@
     "paving": {
       "color": "a08d74",
       "pattern": "pebble"
+    }
+  },
+  "landmarks": {
+    "tan": {
+      "color": "c0a688",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 5,
+      "reveals": 3,
+      "bands": [
+        3,
+        -11,
+        1
+      ]
+    },
+    "ochre": {
+      "color": "b99c70",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 7
+    },
+    "cream": {
+      "color": "cabb96",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 6,
+      "reveals": 3
+    },
+    "palette": {
+      "pattern": "palette",
+      "finishes": {
+        "white": "dfe0dc",
+        "soffit": "b6ab99",
+        "bronze": "35312f",
+        "steel": "566878",
+        "copper": "7a9089",
+        "canopy": "c9b193",
+        "dot": "cdbb62",
+        "green": "2d7d5a",
+        "banner": "22315a"
+      }
+    },
+    "violet": {
+      "pattern": "scales",
+      "color": "5a3a78",
+      "tones": [
+        "4d5cae",
+        "5f58ac",
+        "6f549f",
+        "7f5296",
+        "8a5590"
+      ],
+      "spots": "b88560"
+    },
+    "blue": {
+      "pattern": "scales",
+      "color": "1f4f86",
+      "tones": [
+        "35988f",
+        "358ba2",
+        "3473aa",
+        "3e65ae",
+        "5058a4",
+        "35929c"
+      ]
+    },
+    "ashlar": {
+      "pattern": "ashlar",
+      "color": "dcc798"
+    },
+    "curtain": {
+      "pattern": "teal",
+      "material": "glass",
+      "color": "2c5a5c",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        3.0,
+        4.6
+      ],
+      "frame": [
+        52,
+        84,
+        84
+      ],
+      "sky": [
+        104,
+        150,
+        158
+      ],
+      "bar": 0.06,
+      "lines": [
+        0.28,
+        0.52,
+        0.76
+      ],
+      "floor": 0.14
+    },
+    "pane": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "1c2023",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        2.6,
+        1.9
+      ],
+      "frame": [
+        46,
+        43,
+        41
+      ]
+    },
+    "window": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "22282b",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        3.2,
+        2.2
+      ],
+      "frame": [
+        208,
+        206,
+        198
+      ],
+      "bar": 0.07,
+      "transom": 0.72
+    },
+    "doors": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "27302f",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        1.9,
+        2.3
+      ],
+      "frame": [
+        196,
+        197,
+        194
+      ],
+      "bar": 0.13,
+      "doors": true
+    },
+    "navy": {
+      "pattern": "sheet",
+      "color": "34486b",
+      "courses": [
+        1,
+        8
+      ]
+    },
+    "stucco": {
+      "pattern": "cast",
+      "color": "cfccc4",
+      "ties": false,
+      "joints": false,
+      "streaks": 4
+    },
+    "seam": {
+      "pattern": "seam",
+      "color": "9b9e9c",
+      "divisions": 9
+    },
+    "roof": {
+      "pattern": "gravel",
+      "color": "b0aca2"
+    },
+    "timber": {
+      "pattern": "boards",
+      "color": "9a6b40"
     }
   }
 }

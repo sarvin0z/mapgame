@@ -731,9 +731,10 @@ class Model:
 
     def build(self):
         if form := self.recipe.get("form"):
-            from campus_forms import FORMS
+            import campus_forms
+            import campus_landmarks
 
-            FORMS[form](self)
+            {**campus_forms.FORMS, **campus_landmarks.FORMS}[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
             return root, self.solids

@@ -113,6 +113,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   const flares = roadFlares(campus.roads);
   campus.areas.push(...flares);
   campus.curbs = trimCurbs(campus.curbs, flares);
+  campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});
     if (b.name === 'The Plinth') b.h = 7.62 / PLINTH_HEIGHT_SCALE - 1.5;
@@ -149,7 +150,26 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   'Lloyd V. Berkner Hall': { h: 9 },
   'Eugene McDermott Library': { h: 13.4 },
   'Founders Building': { h: 11.9 },
+  'Administration Building': { h: 10.9 },
+  'Karl Hoblitzelle Hall': { h: 6.7 },
+  'University Theatre': { h: 7.2 },
+  'Edith O\'Donnell Arts & Technology Building': { h: 18.4 },
+  'Natural Science and Engineering Research Lab': { h: 21 },
+  'Student Union': { h: 9.9 },
+  'Student Union Food Court': { h: 5.4 },
+  'Activity Center': { h: 11 },
 };
+
+/**
+ * Mapped roofs that are part of a detailed building model (covered courts, overhangs, a
+ * link bridge). Drawing the generic canopy as well would put a second roof under them.
+ */
+const MODELLED_ROOFS = new Set([
+  'w1213224258', 'w1213224260', 'w1213224284', 'r16437912', // Karl Hoblitzelle Hall
+  'w1211157846', 'w1211157847', 'w1211157848', // University Theatre
+  'w1213168132', 'w1315284713', 'w1315284714', // Edith O'Donnell Arts & Technology
+  'w1210807902', 'w1245155728', // Student Union
+]);
 
 /**
  * The sidewalk round the central roundabout runs right along its curb on site

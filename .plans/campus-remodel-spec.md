@@ -65,6 +65,12 @@ Main roof heights above the ground floor, scan against the game before the remod
 
 Unverified sides: Founders north, south and west (modelled after Berkner, no photo); Library east, south and west; Berkner north, east and west; Green Hall north, east and south.
 
+**Batch 2, done 2026-12-24.** Administration, Hoblitzelle Hall, University Theatre, ATEC, NSERL, Student Union, Student Union food court, Activity Center. Triangles for the eight: 49,572 before, 25,857 after. The six tan, metal and glass buildings share one new texture sheet (`landmarks`); Hoblitzelle and the Theatre use the batch 1 sheet. Twelve mapped roofs that the generic canopy code used to draw over these buildings are now part of the models (`MODELLED_ROOFS` in `src/world/campusData.ts`).
+
+The Plinth is unchanged: its height and steps were set by the owner in earlier scene notes.
+
+Unverified sides: Administration north, east and west; Hoblitzelle north and south, and whether its west side matches the photographed one; Theatre north, south and west; ATEC north, east and the studio block; NSERL north and west; Student Union south block and west side; the whole outside of the food court; Activity Center south and west.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

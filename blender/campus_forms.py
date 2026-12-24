@@ -90,6 +90,57 @@ class Forms:
         self.flat([(a, z0), (b, z0), (d, z0), (c, z0)], floor or tile)
         return c, d
 
+    def facade(self, a, b, top, levels, tiles, base=BASE, trim=None):
+        """Wall with rows of openings: levels = (z0, z1, [(from, to)], glazing, bay, depth)."""
+        length, u, n = side(a, b)
+        at = lambda t: along(a, u, n, t)
+        z = base
+        for z0, z1, spans, glazing, bay, depth in levels:
+            self.wall(a, b, z, z0, tiles)
+            t = 0
+            for s, e in spans:
+                self.wall(at(t), at(s), z0, z1, tiles)
+                c, d = self.niche(at(s), at(e), z0, z1, depth, tile=trim or "soffit", floor=trim or "soffit")
+                self.glass(c, d, z0, z1, glazing, bay)
+                t = e
+            self.wall(at(t), b, z0, z1, tiles)
+            z = z1
+        self.wall(a, b, z, top, tiles)
+
+    def coping(self, ring, z, height, tile, thick=.35, back=None):
+        """Flashing along the top of a wall, with the inner face of the parapet when `back` is its foot."""
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            _, u, n = side(a, b)
+            c, d = along(a, u, n, 0, -thick), along(b, u, n, 0, -thick)
+            self.flat([(a, z), (b, z), (b, z + height), (a, z + height)], tile)
+            self.flat([(a, z + height), (b, z + height), (d, z + height), (c, z + height)], tile)
+            if back is not None:
+                self.flat([(d, back), (c, back), (c, z + height), (d, z + height)], "soffit")
+
+    def mass(self, ring, top, tiles, levels=None, base=BASE, parapet=.4, cope="soffit", band=.14, solid=True,
+             trim=None):
+        """A block with parapet and roof. levels(a, b, length) gives the openings of each side."""
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            rows = levels(a, b, math.dist(a, b)) if levels else []
+            self.facade(a, b, top - band, rows or [], tiles, base, trim)
+        self.coping(ring, top - band, band, cope, back=top - parapet)
+        self.slab(ring, top - parapet, "roof")
+        if solid:
+            self.solid(ring, base + .4 if base < 0 else base, top)
+
+    def pave(self, x0, y0, x1, y1, tile, step=2.0, lift=.09):
+        """Paving laid on the terrain under a roof, where the lawn would otherwise show."""
+        nx, ny = max(1, round((x1 - x0) / step)), max(1, round((y1 - y0) / step))
+        at = lambda i, j: (x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny)
+        for i in range(nx):
+            for j in range(ny):
+                self.flat([(p, self.m.ground(p) + lift) for p in (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1))],
+                          tile)
+
+    def tri(self, a, b, c, tile):
+        mid = (tuple((b[0][k] + c[0][k]) / 2 for k in range(2)), (b[1] + c[1]) / 2)
+        self.m.quad(tile, [a, b, mid, c], ((.5, 1), (0, 0), (.5, 0), (1, 0)))
+
     def splayed(self, a, b, z0, z1, count, depth=.85, fin=.17):
         """A row of deep windows with sloped sills, separated by thin concrete fins."""
         length, u, n = side(a, b)
@@ -129,6 +180,19 @@ class Forms:
     def ramps(self):
         for cfg in self.m.recipe.get("access", []):
             self.m.access(cfg)
+
+
+def bays(length, width, gap, margin=1.2):
+    """Openings of one width spread evenly along a side."""
+    count = int((length - 2 * margin + gap) // (width + gap))
+    if count < 1:
+        return []
+    space = (length - count * width) / count
+    return [(space / 2 + i * (width + space), space / 2 + i * (width + space) + width) for i in range(count)]
+
+
+def lerp(p, q, t):
+    return tuple(p[k] + (q[k] - p[k]) * t for k in range(2))
 
 
 def rect(x0, y0, x1, y1):
