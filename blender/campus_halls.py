@@ -116,7 +116,23 @@ HALL_ROWS = [(BASE, 0, None, "stone"), (0, 3.65, "stone_win", "stone"), (3.65, 7
              (7.15, 10.65, "stucco_win", "stucco"), (10.65, EAVE, "stucco_win", "stucco")]
 
 
-def wing(f, t, run, end, low):
+# Open roof decks cut into the courtyard slopes, two on each wing, measured on the 2018 laser scan; photo
+# rh1-2009 shows their look. Each is (start, finish, metres below the ridge where the deck begins,
+# (rooftop unit: start, finish, near, far, top)). The first list lies on the arm beside the drum.
+DECK, RAIL = 14.65, 16.5
+DECKS = {
+    "SIRIUS HALL": (([(33.7, 48.8, 2.2, (38.3, 45.0, 2.6, 5.0, 17.3))], [(14.5, 29.5, 2.9, (17.5, 24.8, 3.6, 6.2, 17.3))]),
+                    ([(34.5, 49.0, 2.9, (38.7, 46.3, 3.3, 5.9, 17.3))], [(12.0, 27.5, 2.9, (16.2, 23.3, 3.3, 5.9, 17.3))])),
+    "HELIX HALL": (([(43.0, 54.0, 1.9, (47.6, 50.6, 2.9, 4.6, 16.2))], [(15.0, 26.3, 1.9, (18.5, 21.2, 2.9, 5.0, 16.2))]),
+                   ([(41.0, 51.7, 2.8, (45.0, 50.0, 3.7, 5.4, 16.1))], [(19.0, 29.7, 2.8, (20.0, 25.3, 3.7, 5.4, 16.1))])),
+    "VEGA HALL": (([(43.0, 54.3, 2.1, (48.0, 52.2, 3.0, 5.0, 16.1))], [(15.8, 26.3, 2.1, (17.0, 22.3, 3.0, 5.0, 16.1))]),
+                  ([(41.0, 52.2, 2.8, (46.0, 49.7, 3.8, 5.5, 16.1))], [(19.0, 30.4, 2.8, (20.0, 25.5, 3.7, 5.4, 16.1))])),
+    "CAPELLA HALL": (([(38.0, 53.8, 2.8, (46.7, 49.7, 3.4, 5.1, 16.1))], [(14.0, 29.3, 3.6, (16.0, 20.3, 5.1, 6.7, 16.1))]),
+                     ([(39.0, 55.3, 2.0, (48.0, 51.7, 3.0, 4.7, 16.1))], [(14.0, 30.2, 2.8, (15.4, 21.3, 3.6, 5.3, 16.1))])),
+}
+
+
+def wing(f, t, run, end, low, decks, rail):
     """An L-shaped residential wing: walls on the mapped outline, pitched roof with its real ridge."""
     ring = clean(clip(run, 1, end))
     vo, uo = min(p[1] for p in ring), max(p[0] for p in ring)
@@ -150,11 +166,38 @@ def wing(f, t, run, end, low):
                     found.append((s, e, depth + .3))
         return sorted(found)
 
-    def slope(place, half, out, eave, ridge, cuts):
+    def deck(place, half, out, s, e, d0, unit):
+        """Sunken flat roof behind a low wall, with its rooftop unit."""
+        turn = lambda q, front=True: q if (out > 0) == front else [q[i] for i in (1, 0, 3, 2)]
+        z, wall = RIDGE - (RIDGE - EAVE) * d0 / half, half - over
+        t.face(f, turn([(place(s, d0), DECK), (place(e, d0), DECK), (place(e, d0), z), (place(s, d0), z)]), "stucco")
+        t.face(f, turn([(place(s, wall), DECK), (place(e, wall), DECK), (place(e, d0), DECK), (place(s, d0), DECK)]), "roof")
+        thick = .25
+        n = max(1, round((e - s) / 8))
+        for i in range(n):
+            a, b = (s + (e - s) * k / n for k in (i, i + 1))
+            t.face(f, turn([(place(a, wall), EAVE), (place(b, wall), EAVE), (place(b, wall), rail), (place(a, wall), rail)]), "stucco")
+        t.face(f, turn([(place(s, wall), rail), (place(e, wall), rail), (place(e, wall - thick), rail), (place(s, wall - thick), rail)]), "white")
+        t.face(f, turn([(place(s, wall - thick), DECK), (place(e, wall - thick), DECK), (place(e, wall - thick), rail),
+                        (place(s, wall - thick), rail)], False), "stucco")
+        # Side walls stop where the roof slope rises above them.
+        near = max(d0, half * (RIDGE - rail) / (RIDGE - EAVE))
+        for x, inward in ((s, thick), (e, -thick)):
+            first = inward > 0
+            t.face(f, turn([(place(x, near), EAVE), (place(x, wall), EAVE), (place(x, wall), rail), (place(x, near), rail)], first), "stucco")
+            y = x + inward
+            t.face(f, turn([(place(y, d0), DECK), (place(y, wall), DECK), (place(y, wall), rail), (place(y, d0), rail)], not first), "stucco")
+            t.face(f, turn([(place(x, wall), rail), (place(y, wall), rail), (place(y, near), rail), (place(x, near), rail)], first), "white")
+        u0, u1, v0, v1, top = unit
+        f.prism(ccw([t(*place(*p)) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]), DECK, top, "silver", roof="white", collide=False)
+
+    def slope(place, half, out, eave, ridge, cuts, decks=()):
         """place(s, d) gives a design point at station s, d metres from the ridge towards the eave."""
         (e0, e1), (r0, r1) = eave, ridge
         marks = {e0, e1}
         for s, e, _ in cuts:
+            marks |= {s, e}
+        for s, e, *_ in decks:
             marks |= {s, e}
         marks = sorted(marks)
         pieces = []
@@ -164,13 +207,16 @@ def wing(f, t, run, end, low):
         at_ridge = lambda s: r0 if s == e0 else r1 if s == e1 else min(max(s, min(r0, r1)), max(r0, r1))
         for s, e in pieces:
             cut = next((d for x, y, d in cuts if x <= s and e <= y), 0)
-            d = half - cut
+            d = next((d0 for x, y, d0, _ in decks if x <= s and e <= y), half - cut)
             z = RIDGE - (RIDGE - EAVE) * d / half
             corners = [(place(s, d), z), (place(e, d), z), (place(at_ridge(e), 0), RIDGE), (place(at_ridge(s), 0), RIDGE)]
             if out < 0:
                 corners = [corners[i] for i in (1, 0, 3, 2)]
             if (e - s) > .05:
-                t.face(f, corners, "shingle", ((0, 0), (min(1, (e - s) / 9), 0), (min(1, (e - s) / 9), 1), (0, 1)))
+                t.face(f, corners, "shingle",
+                       ((0, 0), (min(1, (e - s) / 9), 0), (min(1, (e - s) / 9), 1), (0, 1)))
+            if d < half - cut:
+                continue
             if cut:  # the wall at the back of the recess rises to meet the slope
                 fill = [(place(s, d), EAVE - .05), (place(e, d), EAVE - .05), (place(e, d), z), (place(s, d), z)]
                 t.face(f, fill if out > 0 else [fill[i] for i in (1, 0, 3, 2)], "stucco")
@@ -186,11 +232,15 @@ def wing(f, t, run, end, low):
                     fascia, soffit = ([x[i] for i in (1, 0, 3, 2)] for x in (fascia, soffit))
                 t.face(f, fascia, "white")
                 t.face(f, soffit, "soffit")
+        for one in decks:
+            deck(place, half, out, *one)
 
     slope(lambda s, d: (s, vc - d), half_a, 1, (start, uo + over), (start, uc), recesses(1, vo, start, uo))
-    slope(lambda s, d: (s, vc + d), half_a, -1, (start, ui - over), (start, uc), recesses(1, vi, start, ui))
+    slope(lambda s, d: (s, vc + d), half_a, -1, (start, ui - over), (start, uc), recesses(1, vi, start, ui),
+          decks[0])
     slope(lambda s, d: (uc + d, s), half_b, 1, (vo - over, end), (vc, end), recesses(0, uo, vo, end))
-    slope(lambda s, d: (uc - d, s), half_b, -1, (vi + over, end), (vc, end), recesses(0, ui, vi, end))
+    slope(lambda s, d: (uc - d, s), half_b, -1, (vi + over, end), (vc, end), recesses(0, ui, vi, end),
+          decks[1])
     # Gable over the end wall, the stair tower beside it and the low entrance block.
     t.face(f, [((uo, end), EAVE), ((ui, end), EAVE), ((uc + .01, end), RIDGE - .1), ((uc + .01, end), RIDGE - .1)],
            "stucco")
@@ -347,10 +397,11 @@ def commons(name, su, sv):
         hub = [p for p in local if p[0] < 25.4 and p[1] < 25.4]
         other = Turned(centre, su, sv, True)
         runs = []
-        for s, run, table, corner in ((t, first, WINGS[name][0], hub),
-                                      (other, second, WINGS[name][1], [(v, u) for u, v in hub])):
+        rail = 15.85 if name == "SIRIUS HALL" else RAIL
+        for s, run, table, corner, decks in ((t, first, WINGS[name][0], hub, DECKS[name][0]),
+                                             (other, second, WINGS[name][1], [(v, u) for u, v in hub], DECKS[name][1])):
             closed = [(24.0, run[0][1])] + run + [(24.0, run[-1][1])]
-            wing(f, s, closed, *table)
+            wing(f, s, closed, *table, decks, rail)
             runs.append((s, corner + run))
         drum(f, t, name, radius, runs)
         f.ramps()
