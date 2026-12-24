@@ -239,12 +239,12 @@ export function facadeStyles(): Record<string, FacadeStyle> {
       // Open between the fins (alpha-tested): the decks behind show through.
       g.clearRect(0, 0, w, h);
     }, [], 0.5, (g, w, h) => {
-      for (let x = 0; x < w; x += 20) {
-        const gr = g.createLinearGradient(x, 0, x + 8, 0);
+      for (let x = 0; x < w; x += 32) {
+        const gr = g.createLinearGradient(x, 0, x + 15, 0);
         gr.addColorStop(0, '#e6e9ec'); gr.addColorStop(1, '#9ea4aa');
-        g.fillStyle = gr; g.fillRect(x, 0, 8, h);
+        g.fillStyle = gr; g.fillRect(x, 0, 15, h);
       }
-    }, (g, w, h) => { for (let x = 0; x < w; x += 20) { g.fillStyle = 'rgb(0,90,220)'; g.fillRect(x, 0, 8, h); } })),
+    }, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgb(0,90,220)'; g.fillRect(x, 0, 15, h); } })),
     // Red brick with punched windows (Waterview Science and Technology Center).
     brickRed: mk(4, 3.8, [0.55, 0.55, 0.54], 0.06, facade(1024, 4, 3.8, (g, w, h) => {
       if (drawBrick(g, w, h, 'brick_red', 4, 3.8)) return;

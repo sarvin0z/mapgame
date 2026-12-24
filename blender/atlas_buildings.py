@@ -123,7 +123,7 @@ class Model:
             points = [(lerp(a, b, start), y0), (lerp(a, b, end), y0),
                       (lerp(c, d, end), y1), (lerp(c, d, start), y1)]
             key = tiles[i % len(tiles)]
-            info = self.tiles[key]
+            info = self.tiles.get(key, {})  # plain palette finishes have no tile of their own
             if frame and info.get("pattern") == "punched" and u0 == 0 and u1 == 1:
                 if math.dist(points[0][0], points[1][0]) > 1.25 and y1 - y0 > .65:
                     self.punched_window(key, points, info.get("gap", .35), frame["tile"], frame["size"][1])
@@ -732,9 +732,10 @@ class Model:
     def build(self):
         if form := self.recipe.get("form"):
             import campus_forms
+            import campus_halls
             import campus_landmarks
 
-            {**campus_forms.FORMS, **campus_landmarks.FORMS}[form](self)
+            {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS}[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
             return root, self.solids

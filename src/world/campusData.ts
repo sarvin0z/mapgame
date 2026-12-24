@@ -158,6 +158,16 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   'Student Union': { h: 9.9 },
   'Student Union Food Court': { h: 5.4 },
   'Activity Center': { h: 11 },
+  'Sirius Hall': { h: 17.2 },
+  'Helix Hall': { h: 17.2 },
+  'Vega Hall': { h: 17.2 },
+  'Capella Hall': { h: 17.2 },
+  'Andromeda Hall': { h: 20.8 },
+  'Dining Hall West': { h: 5.9 },
+  'Canyon Creek Heights North (CH7)': { h: 13.7 },
+  'Canyon Creek Heights South (CH6)': { h: 14.6 },
+  'Police Building': { h: 4.3 },
+  'Parking Structure 4': { h: 13.9 },
 };
 
 /**
@@ -169,6 +179,7 @@ const MODELLED_ROOFS = new Set([
   'w1211157846', 'w1211157847', 'w1211157848', // University Theatre
   'w1213168132', 'w1315284713', 'w1315284714', // Edith O'Donnell Arts & Technology
   'w1210807902', 'w1245155728', // Student Union
+  'w1426802513', // Andromeda Hall entrance canopy
 ]);
 
 /**

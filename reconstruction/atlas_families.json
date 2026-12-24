@@ -1,141 +1,413 @@
 {
   "university_commons": {
-    "stone": {
-      "color": "c0aa8e",
-      "pattern": "stone",
-      "material": "facade",
-      "courses": [
-        4,
-        8
-      ]
+    "stone_win": {
+      "color": "cdbd9e",
+      "pattern": "ashlar",
+      "rows": 18,
+      "trim": [
+        220,
+        210,
+        190
+      ],
+      "unit": [
+        3.6,
+        3.5
+      ],
+      "windows": [
+        [
+          0.17,
+          0.39,
+          0.26,
+          0.74,
+          1,
+          2
+        ],
+        [
+          0.63,
+          0.85,
+          0.26,
+          0.74,
+          1,
+          2
+        ]
+      ],
+      "frame": [
+        226,
+        224,
+        214
+      ],
+      "glass": [
+        36,
+        52,
+        50
+      ],
+      "sky": [
+        96,
+        122,
+        116
+      ],
+      "surround": 0.07
     },
-    "pale": {
-      "color": "d1c0a2",
-      "pattern": "stone",
-      "material": "facade",
-      "courses": [
-        3,
-        7
-      ]
+    "brick_win": {
+      "color": "6f574c",
+      "pattern": "masonry",
+      "trim": [
+        214,
+        202,
+        180
+      ],
+      "unit": [
+        3.6,
+        3.5
+      ],
+      "windows": [
+        [
+          0.17,
+          0.39,
+          0.26,
+          0.74,
+          1,
+          2
+        ],
+        [
+          0.63,
+          0.85,
+          0.26,
+          0.74,
+          1,
+          2
+        ]
+      ],
+      "frame": [
+        226,
+        224,
+        214
+      ],
+      "glass": [
+        36,
+        52,
+        50
+      ],
+      "sky": [
+        96,
+        122,
+        116
+      ],
+      "surround": 0.07
+    },
+    "stucco_win": {
+      "color": "d3bd98",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 3,
+      "trim": [
+        224,
+        213,
+        192
+      ],
+      "unit": [
+        3.6,
+        3.5
+      ],
+      "windows": [
+        [
+          0.17,
+          0.39,
+          0.26,
+          0.74,
+          1,
+          2
+        ],
+        [
+          0.63,
+          0.85,
+          0.26,
+          0.74,
+          1,
+          2
+        ]
+      ],
+      "frame": [
+        226,
+        224,
+        214
+      ],
+      "glass": [
+        36,
+        52,
+        50
+      ],
+      "sky": [
+        96,
+        122,
+        116
+      ],
+      "surround": 0.07
+    },
+    "stone": {
+      "color": "cdbd9e",
+      "pattern": "ashlar",
+      "rows": 18
     },
     "stucco": {
-      "color": "d8c6a8",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 2,
-      "rows": 1
-    },
-    "brick": {
-      "color": "a88b70",
-      "pattern": "brick",
-      "material": "facade",
-      "courses": [
-        4,
-        16
-      ]
-    },
-    "glass": {
-      "color": "406470",
-      "pattern": "glass",
-      "material": "glass",
-      "divisions": 2,
-      "frame": [
-        187,
-        186,
-        171
-      ]
-    },
-    "teal": {
-      "color": "377988",
-      "pattern": "glass",
-      "material": "glass",
-      "divisions": 3,
-      "frame": [
-        197,
-        197,
-        184
-      ]
-    },
-    "door": {
-      "color": "396170",
-      "pattern": "doors",
-      "material": "glass",
-      "divisions": 2
+      "color": "d3bd98",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 4
     },
     "silver": {
-      "color": "a4b1ba",
-      "pattern": "panels",
-      "material": "metal",
-      "divisions": 4,
-      "rows": 2
-    },
-    "trim": {
-      "color": "e2dbcb",
-      "pattern": "plain",
-      "material": "facade"
-    },
-    "roof": {
-      "color": "575b61",
-      "pattern": "panels",
-      "material": "roof",
-      "divisions": 5,
-      "rows": 10
-    },
-    "concrete": {
-      "color": "a9a89e",
-      "pattern": "plain",
-      "material": "facade"
-    },
-    "ink": {
-      "color": "282a2b",
-      "pattern": "plain",
-      "material": "metal",
-      "labels": [
-        "ANDROMEDA HALL",
-        "CAPELLA HALL",
-        "HELIX HALL",
-        "SIRIUS HALL",
-        "VEGA HALL"
-      ],
-      "labelBackground": "bfc1bc",
-      "boldLabels": true
-    },
-    "room": {
-      "color": "c5b397",
-      "pattern": "punched",
-      "gap": 0.44,
-      "glass": [
-        47,
-        77,
-        91
+      "color": "b3bac0",
+      "pattern": "sheet",
+      "courses": [
+        2,
+        2
       ]
+    },
+    "curtain": {
+      "pattern": "teal",
+      "material": "glass",
+      "color": "1f4746",
+      "courses": [
+        4,
+        3
+      ],
+      "unit": [
+        4.4,
+        2.6
+      ],
+      "frame": [
+        196,
+        200,
+        196
+      ],
+      "sky": [
+        86,
+        146,
+        142
+      ],
+      "bar": 0.06
+    },
+    "clerestory": {
+      "pattern": "teal",
+      "material": "glass",
+      "color": "1f4a48",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        2.2,
+        1.8
+      ],
+      "frame": [
+        186,
+        192,
+        196
+      ],
+      "sky": [
+        84,
+        150,
+        146
+      ],
+      "bar": 0.17
+    },
+    "shingle": {
+      "color": "7f776a",
+      "pattern": "shingle"
     },
     "blue": {
-      "color": "38617e",
-      "pattern": "glass",
+      "pattern": "teal",
       "material": "glass",
-      "divisions": 3,
-      "frame": [
-        164,
-        174,
-        177
-      ]
-    },
-    "orange": {
-      "color": "a9704f",
-      "pattern": "brick",
-      "material": "facade",
+      "color": "1c3f66",
       "courses": [
-        5,
-        19
+        4,
+        2
+      ],
+      "unit": [
+        4.2,
+        2.9
+      ],
+      "frame": [
+        192,
+        197,
+        203
+      ],
+      "sky": [
+        86,
+        138,
+        184
+      ],
+      "bar": 0.055,
+      "pier": 0.7
+    },
+    "tan_win": {
+      "color": "cbb18a",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 3,
+      "trim": [
+        203,
+        177,
+        138
+      ],
+      "unit": [
+        4.4,
+        3.85
+      ],
+      "windows": [
+        [
+          0.1,
+          0.52,
+          0.3,
+          0.72,
+          3,
+          1
+        ],
+        [
+          0.72,
+          0.9,
+          0.3,
+          0.72,
+          1,
+          1
+        ]
+      ],
+      "frame": [
+        206,
+        212,
+        212
+      ],
+      "glass": [
+        34,
+        66,
+        92
+      ],
+      "sky": [
+        92,
+        146,
+        178
+      ],
+      "surround": 0.06,
+      "strips": [
+        [
+          0,
+          1,
+          0.8,
+          1,
+          "b0997c"
+        ]
       ]
     },
-    "darkmetal": {
-      "color": "5d6161",
-      "pattern": "panels",
-      "material": "metal",
-      "divisions": 4,
-      "rows": 4
+    "umber_win": {
+      "color": "6d4a3d",
+      "pattern": "masonry",
+      "trim": [
+        150,
+        112,
+        92
+      ],
+      "unit": [
+        4.4,
+        3.85
+      ],
+      "windows": [
+        [
+          0.1,
+          0.52,
+          0.3,
+          0.72,
+          3,
+          1
+        ],
+        [
+          0.72,
+          0.9,
+          0.3,
+          0.72,
+          1,
+          1
+        ]
+      ],
+      "frame": [
+        206,
+        212,
+        212
+      ],
+      "glass": [
+        34,
+        66,
+        92
+      ],
+      "sky": [
+        92,
+        146,
+        178
+      ],
+      "surround": 0.06
+    },
+    "umber": {
+      "color": "6d4a3d",
+      "pattern": "masonry"
+    },
+    "doors": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "2a3a3a",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        1.9,
+        2.3
+      ],
+      "frame": [
+        204,
+        206,
+        204
+      ],
+      "bar": 0.13,
+      "doors": true
+    },
+    "palette": {
+      "pattern": "palette",
+      "finishes": {
+        "white": "dcdcd6",
+        "roof": "c9c8c3",
+        "soffit": "b7ac98",
+        "concrete": "b1aca1",
+        "ink": "2b2d2e",
+        "rail": "6b6a66",
+        "taupe": "a48e74",
+        "steel": "8d969d",
+        "paving": "bcb3a3"
+      }
+    },
+    "storefront": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "1d2a2d",
+      "courses": [
+        4,
+        3
+      ],
+      "unit": [
+        4.2,
+        3.6
+      ],
+      "frame": [
+        176,
+        181,
+        182
+      ],
+      "sky": [
+        78,
+        106,
+        116
+      ],
+      "bar": 0.055
     }
   },
   "university_village": {
@@ -336,92 +608,297 @@
     }
   },
   "canyon_creek": {
-    "stone": {
-      "color": "c6c0af",
-      "pattern": "stone",
-      "material": "facade",
-      "courses": [
-        3,
-        8
-      ]
+    "brick_win": {
+      "color": "5b4e4a",
+      "pattern": "masonry",
+      "mortar": "776c66",
+      "trim": [
+        92,
+        80,
+        75
+      ],
+      "windows": [
+        [
+          0.27,
+          0.73,
+          0.2,
+          0.74,
+          2,
+          1
+        ]
+      ],
+      "unit": [
+        3.5,
+        3.3
+      ],
+      "frame": [
+        232,
+        232,
+        226
+      ],
+      "glass": [
+        46,
+        56,
+        68
+      ],
+      "sky": [
+        104,
+        122,
+        142
+      ],
+      "surround": 0.05
     },
-    "panel": {
-      "color": "c6c0af",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 3
+    "tan_win": {
+      "color": "a3906c",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 3,
+      "trim": [
+        150,
+        132,
+        100
+      ],
+      "windows": [
+        [
+          0.27,
+          0.73,
+          0.2,
+          0.74,
+          2,
+          1
+        ]
+      ],
+      "unit": [
+        3.5,
+        3.3
+      ],
+      "frame": [
+        232,
+        232,
+        226
+      ],
+      "glass": [
+        46,
+        56,
+        68
+      ],
+      "sky": [
+        104,
+        122,
+        142
+      ],
+      "surround": 0.05
     },
-    "masonry": {
-      "color": "a2846c",
-      "pattern": "brick",
-      "material": "facade",
-      "courses": [
-        4,
-        15
-      ]
+    "white_win": {
+      "color": "d2d2cd",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 3,
+      "trim": [
+        200,
+        200,
+        195
+      ],
+      "windows": [
+        [
+          0.32,
+          0.74,
+          0.2,
+          0.74,
+          2,
+          1
+        ]
+      ],
+      "unit": [
+        3.5,
+        3.3
+      ],
+      "frame": [
+        232,
+        232,
+        226
+      ],
+      "glass": [
+        46,
+        56,
+        68
+      ],
+      "sky": [
+        104,
+        122,
+        142
+      ],
+      "surround": 0.05,
+      "strips": [
+        [
+          0.78,
+          1,
+          0,
+          1,
+          "94643f"
+        ]
+      ],
+      "joints": false
     },
-    "concrete": {
-      "color": "b5afa1",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 2
+    "copper_win": {
+      "color": "d2d2cd",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 3,
+      "trim": [
+        200,
+        200,
+        195
+      ],
+      "windows": [
+        [
+          0.26,
+          0.68,
+          0.2,
+          0.74,
+          2,
+          1
+        ]
+      ],
+      "unit": [
+        3.5,
+        3.3
+      ],
+      "frame": [
+        232,
+        232,
+        226
+      ],
+      "glass": [
+        46,
+        56,
+        68
+      ],
+      "sky": [
+        104,
+        122,
+        142
+      ],
+      "surround": 0.05,
+      "strips": [
+        [
+          0,
+          0.22,
+          0,
+          1,
+          "94643f"
+        ]
+      ],
+      "joints": false
+    },
+    "brick": {
+      "color": "5b4e4a",
+      "pattern": "masonry",
+      "mortar": "776c66"
+    },
+    "tan": {
+      "color": "a3906c",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 4
     },
     "white": {
-      "color": "e7e5dc",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 2
+      "color": "d6d6d1",
+      "pattern": "cast",
+      "ties": false,
+      "streaks": 3
+    },
+    "ribs": {
+      "color": "dcd3bb",
+      "pattern": "seam",
+      "divisions": 13
     },
     "glass": {
-      "color": "536b69",
-      "pattern": "glass",
+      "pattern": "darkGlass",
       "material": "glass",
-      "divisions": 2
+      "color": "20272c",
+      "courses": [
+        2,
+        2
+      ],
+      "unit": [
+        2.0,
+        2.6
+      ],
+      "frame": [
+        222,
+        223,
+        219
+      ],
+      "sky": [
+        88,
+        102,
+        118
+      ],
+      "bar": 0.07
     },
-    "entry": {
-      "color": "536b69",
-      "pattern": "doors",
+    "tall": {
+      "pattern": "darkGlass",
       "material": "glass",
-      "divisions": 2
+      "color": "232a2f",
+      "courses": [
+        4,
+        3
+      ],
+      "unit": [
+        4.4,
+        5.0
+      ],
+      "frame": [
+        196,
+        199,
+        198
+      ],
+      "sky": [
+        92,
+        108,
+        124
+      ],
+      "bar": 0.07
     },
-    "metal": {
-      "color": "555c60",
-      "pattern": "panels",
-      "material": "metal",
-      "divisions": 5,
-      "rows": 2
-    },
-    "shade": {
-      "color": "464e55",
-      "pattern": "ribs",
-      "material": "metal",
-      "divisions": 12
+    "doors": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "242b2d",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        1.9,
+        2.3
+      ],
+      "frame": [
+        214,
+        214,
+        208
+      ],
+      "bar": 0.13,
+      "doors": true
     },
     "roof": {
-      "color": "7b7c7a",
-      "pattern": "panels",
-      "material": "roof",
-      "divisions": 5,
-      "rows": 5
+      "color": "b9b6ad",
+      "pattern": "gravel"
     },
-    "frame": {
-      "color": "33393c",
-      "pattern": "plain",
-      "material": "facade"
-    },
-    "room": {
-      "color": "bfb9a8",
-      "pattern": "punched",
-      "material": "facade",
-      "gap": 0.42,
-      "glass": [
-        63,
-        76,
-        77
-      ]
+    "palette": {
+      "pattern": "palette",
+      "finishes": {
+        "soffit": "b1a78f",
+        "cornice": "3b3a3b",
+        "trim": "cdcac0",
+        "pilaster": "5a5f5d",
+        "rail": "8a8f90",
+        "concrete": "aaa69b",
+        "steel": "6d7678",
+        "paving": "b3aea3",
+        "cap": "8b8172"
+      }
     }
   },
   "research_service": {

@@ -71,6 +71,10 @@ The Plinth is unchanged: its height and steps were set by the owner in earlier s
 
 Unverified sides: Administration north, east and west; Hoblitzelle north and south, and whether its west side matches the photographed one; Theatre north, south and west; ATEC north, east and the studio block; NSERL north and west; Student Union south block and west side; the whole outside of the food court; Activity Center south and west.
 
+**Batch 3, done 2026-12-24.** Sirius, Helix, Vega, Capella, Andromeda, Dining Hall West, Canyon Creek CH6 and CH7, Police Building and Parking Structure 4. Triangles for the nine modelled buildings: 139,636 before, about 28,000 after. The four University Commons halls are one design turned to face four ways, fitted to each mapped outline and to the laser scan. Windows on the long residential wings are painted into the wall texture at real size. Parking Structure 4 is still drawn in code: the wave of fins is now one strip instead of about 740 boxes, and the three glass stair towers stand where the scan shows them.
+
+Unverified sides: courtyard and wing-end sides of all four Commons halls (only the Sirius and Helix fronts are photographed; Vega and Capella are assumed to match); Andromeda south and west; Dining Hall West north and west; CH7 except its south-east side; CH6 south and west; Police Building north, south and west, and which side its photographed entrance is on; Parking Structure 4 west and north, and the colours of its south-west tower.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

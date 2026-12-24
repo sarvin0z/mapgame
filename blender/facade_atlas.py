@@ -202,6 +202,8 @@ def paint_surface(tile, rng, x, y):
             color[np.abs(y - level) * height < bar / 2] = frame
         if floor := tile.get("floor"):
             color[y * height < floor] = tile.get("floorColor", [214, 218, 218])
+        if pier := tile.get("pier"):  # solid cladding between window groups
+            color[np.minimum(x, 1 - x) * width < pier / 2] = frame - 14
         if tile.get("doors"):
             color[(np.abs(x - .5) < .11) & (np.abs(y - .56) < .012)] = [168, 166, 158]
         return np.clip(color + grain[..., None] * .8, 0, 255).astype(np.uint8)
@@ -238,11 +240,60 @@ def paint_surface(tile, rng, x, y):
             tone[lines] -= 30 * (gap < .012)
         tone += 9 * cloud(rng, size, size // 6) + 3 * grain
         tone -= (34 * (edge < .012) - 9 * ((edge >= .012) & (edge < .03)))[:, None]
+    elif kind == "masonry":
+        # Running-bond brick at real size, with a little mortar relief.
+        across, down = tile.get("courses", [18, 52])
+        row = (y * down).astype(int)
+        u = (x * across + .5 * (row % 2)) % across
+        tone += rng.uniform(-15, 13, (down, across))[row, u.astype(int)]
+        joint = (u % 1 < .06) | (y * down % 1 < .16)
+        rgb = np.where(joint[..., None], np.array(list(bytes.fromhex(tile.get("mortar", "a59a8c"))), dtype=float), rgb)
+        tone = np.where(joint, .4 * tone, tone)
+    elif kind == "shingle":
+        across, down = tile.get("courses", [34, 40])
+        row = (y * down).astype(int)
+        u = (x * across + rng.uniform(0, 1, down)[row]) % across
+        tone += rng.uniform(-11, 11, (down, across))[row, u.astype(int)] - 17 * (y * down % 1 > .86) - 9 * (u % 1 < .06)
     elif kind == "boards":
         n = tile.get("divisions", 26)
         u = x * n % 1
         tone += rng.uniform(-13, 13, n)[(x * n).astype(int)] + 4 * cloud(rng, size, 60) - 36 * (u < .09)
     out = rgb + tone[..., None] + warm[..., None] * np.array([1, .3, -1])
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def paint_windows(tile, image, rng, x, y):
+    """Punched windows in a storey-high wall bay: cast surround, frame, glazing and a head shadow.
+
+    Each entry is (x0, x1, y0, y1, columns, rows) as fractions of the bay, y from the top.
+    """
+    out = image.astype(float)
+    mean = out.mean(axis=(0, 1))
+    for x0, x1, y0, y1, color in tile.get("strips", []):  # panels of another colour in the same bay
+        area = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        out[area] = (out - mean + np.array(list(bytes.fromhex(color)), dtype=float))[area]
+    if not tile.get("windows"):
+        return np.clip(out, 0, 255).astype(np.uint8)
+    width, height = tile.get("unit", [3.6, 3.5])
+    frame = np.array(tile.get("frame", [222, 220, 210]), dtype=float)
+    trim = np.array(tile.get("trim", [214, 204, 184]), dtype=float)
+    glass = np.array(tile.get("glass", [44, 62, 66]), dtype=float)
+    sky = np.array(tile.get("sky", [104, 130, 138]), dtype=float)
+    for x0, x1, y0, y1, columns, rows in tile["windows"]:
+        inside = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        dx = np.maximum(np.maximum(x0 - x, x - x1), 0) * width
+        dy = np.maximum(np.maximum(y0 - y, y - y1), 0) * height
+        sill = tile.get("surround", .1)
+        out[(~inside) & (dx < sill) & (dy < sill)] = trim
+        out[(~inside) & (dx < sill + .05) & (y > y1) & (dy >= sill) & (dy < sill + .05)] *= .72
+        u, v = (x - x0) / (x1 - x0), (y - y0) / (y1 - y0)
+        lift = rng.uniform(.25, .75) * np.clip(1 - v, 0, 1) + .1 * cloud(rng, x.shape[0], 5)
+        pane = glass + (sky - glass) * np.clip(lift, 0, 1)[..., None]
+        pane *= np.where(v * (y1 - y0) * height < .12, .55, 1)[..., None]  # shadow under the head
+        ex = np.minimum(u * columns % 1, 1 - u * columns % 1) * (x1 - x0) * width / columns
+        ey = np.minimum(v * rows % 1, 1 - v * rows % 1) * (y1 - y0) * height / rows
+        pane[(ex < .035) | (ey < .035)] = frame
+        out[inside] = pane[inside]
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
@@ -259,7 +310,8 @@ def paint_palette(tile, rng, size):
     return np.clip(pixels, 0, 255).astype(np.uint8)
 
 
-SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal", "scales", "ashlar", "boards"}
+SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal", "scales", "ashlar", "boards",
+            "masonry", "shingle"}
 
 
 def paint(tile, seed, size):
@@ -269,7 +321,7 @@ def paint(tile, seed, size):
     if kind == "palette":
         return paint_palette(tile, rng, size)
     if kind in SURFACES:
-        return paint_surface(tile, rng, x, y)
+        return paint_windows(tile, paint_surface(tile, rng, x, y), rng, x, y)
     rgb = np.array(list(bytes.fromhex(tile["color"])), dtype=float)
     detail = rng.normal(0, 1.3, x.shape)
     if tile.get("labels"):
