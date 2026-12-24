@@ -560,10 +560,11 @@ def andromeda(m):
 
 # ---------------------------------------------------------------------- Dining Hall West
 def dining_hall(m):
-    """Glass pavilion with a thick curved metal roof and a deck standing over the pond (photo 08)."""
+    """Glass pavilion with a curved metal roof and a deck standing over the pond (photo 08 and the pond photo).
+    Roof heights, the lower strip and the rooftop screens are from the 2018 laser scan."""
     f = Forms(m)
     outline = ccw(m.outline[:-1] if m.outline[0] == m.outline[-1] else m.outline)
-    SOFFIT, TOP = 4.35, 5.85
+    SOFFIT, TOP, LOW_TOP = 5.05, 6.3, 4.6
     # The roof sails out over the deck from the south-west corner round to the east.
     k0 = min(range(len(outline)), key=lambda i: math.dist(outline[i], (-428.05, 447.63)))
     k1 = min(range(len(outline)), key=lambda i: math.dist(outline[i], (-369.92, 449.88)))
@@ -573,8 +574,13 @@ def dining_hall(m):
     inset = lambda p, d: tuple(p[k] + (middle[k] - p[k]) * d / math.dist(p, middle) for k in range(2))
     set_back = [inset(p, 0 if i == 0 else 4.2) for i, p in enumerate(curve)]
     straight = [outline[(k1 + i) % n] for i in range((k0 - k1) % n + 1)]
-    # The strip by the north-east entrances has its own lower roof.
-    walls = clean(set_back + [p for p in straight[1:-1]])
+    # The strip by the north-east entrances has its own lower roof, from the roof's end to the jog.
+    jog = min(range(len(straight)), key=lambda i: math.dist(straight[i], (-383.76, 470.51)))
+    # Its shallow curve is drawn in three straight lengths, wide enough apart for `clean` to keep.
+    bends = [min(straight, key=lambda p: math.dist(p, q)) for q in ((-371.03, 461.26), (-376.54, 468.68))]
+    strip = [straight[0], straight[1], *bends, straight[jog - 1], straight[jog]]
+    step = [strip[0]] + [inset(p, 3.6) for p in strip[2:-2]] + [strip[-1]]
+    walls = clean(set_back + strip + straight[jog + 1:-1])
     for a, b in edges(walls):
         length, u, nn = side(a, b)
         west = max(a[0], b[0]) < -438
@@ -582,17 +588,21 @@ def dining_hall(m):
             f.wall(a, b, BASE, TOP, "umber")
             continue
         f.wall(a, b, BASE, .08, "concrete")
+        low = any(math.dist(a, p) < .01 and math.dist(b, q) < .01 for p, q in zip(strip, strip[1:]))
         f.glass(a, b, .08, 3.55, "storefront", 4.2)
-        f.wall(a, b, 3.55, SOFFIT, "silver")
+        f.wall(a, b, 3.55, LOW_TOP if low else SOFFIT, "silver")
     f.solid(walls, BASE + .4, TOP)
-    roof = clean(outline)
+    roof = clean(ccw(curve + step[1:] + straight[jog + 1:-1]))
+    stepped = lambda p: any(math.dist(p, q) < .01 for q in step)
     for a, b in edges(roof):
-        f.wall(a, b, SOFFIT, TOP, "silver")
+        f.wall(a, b, LOW_TOP if stepped(a) and stepped(b) else SOFFIT, TOP, "silver")
+    lower = ccw(strip + step[-2:0:-1])
+    f.slab(lower, LOW_TOP, "roof")
     f.coping(roof, TOP, .12, "white")
     f.slab(roof, TOP + .02, "roof")
     f.slab(roof, SOFFIT, "soffit", down=True)
-    for box in ((-396.5, 437, -391.5, 447), (-434, 459, -430, 471)):
-        f.box(*box, TOP, 8.2, "silver", soffit="soffit", collide=False)
+    for box in ((-405, 433, -401.2, 447), (-434.6, 457, -429.6, 468.6)):
+        f.box(*box, TOP, 8.8, "silver", soffit="soffit", collide=False)
 
     # Deck with a railing, on piers that go down into the water.
     edge = curve[1:]
@@ -601,9 +611,9 @@ def dining_hall(m):
         f.flat([(a, .02), (b, .02), (d, .02), (c, .02)], "paving")
         f.flat([(a, -.45), (b, -.45), (b, .02), (a, .02)], "concrete")
         f.flat([(c, -.45), (d, -.45), (b, -.45), (a, -.45)], "concrete")
-        for z in (.5, 1.02):
-            f.flat([(a, z), (b, z), (b, z + .06), (a, z + .06)], "rail")
-            f.flat([(b, z), (a, z), (a, z + .06), (b, z + .06)], "rail")
+        for z in (.28, .54, .8, 1.04):
+            f.flat([(a, z), (b, z), (b, z + .04), (a, z + .04)], "rail")
+            f.flat([(b, z), (a, z), (a, z + .04), (b, z + .04)], "rail")
     f.solid(ccw(edge + [inset(p, 4.6) for p in reversed(edge)]), BASE, 1.05)
     travel, last = 0, None
     for i, p in enumerate(edge):
@@ -611,9 +621,10 @@ def dining_hall(m):
             travel += math.dist(p, last)
         last = p
         q = inset(p, .5)
-        ring = [(q[0] + .28 * math.cos(math.tau * k / 6), q[1] + .28 * math.sin(math.tau * k / 6)) for k in range(6)]
-        for a, b in edges(ring):
-            f.flat([(a, -3.6), (b, -3.6), (b, -.45), (a, -.45)], "concrete")
+        if i % 2 == 0:
+            ring = [(q[0] + .28 * math.cos(math.tau * k / 6), q[1] + .28 * math.sin(math.tau * k / 6)) for k in range(6)]
+            for a, b in edges(ring):
+                f.flat([(a, -3.6), (b, -3.6), (b, -.45), (a, -.45)], "concrete")
         if travel > 8.5 or i in (0, len(edge) - 1):
             travel = 0
             ring = [(q[0] + .36 * math.cos(math.tau * k / 8), q[1] + .36 * math.sin(math.tau * k / 8)) for k in range(8)]
