@@ -519,19 +519,17 @@ export function signTexture(kind: 'stop' | 'yield') {
 }
 
 /**
- * Rutford Avenue's promenade paving: a 3 m repeat of light and warm-gray bands,
- * each 0.75 m deep, running straight across the walk (the same two tones as before).
+ * Rutford Avenue's promenade paving (reference photo of Sirius Hall): 2.4 m bands of warm
+ * concrete and grey concrete straight across the walk. One repeat is 4.8 m along it.
  */
 export function promenadeTexture() {
   seed = 53;
   return canvas(256, 256, (g, w, h) => {
-    speckle(g, w, h, [204, 198, 186], 12, 9000, 1);
-    // Bands across the walk: v runs along the walk, so alternate rows are the stripes.
-    const n = 4, c = h / n;
-    for (let j = 0; j < n; j++) if (j % 2) { g.fillStyle = 'rgba(150,138,120,0.42)'; g.fillRect(0, j * c, w, c); }
-    // Joints only between bands.
-    g.fillStyle = 'rgba(70,62,52,0.28)';
-    for (let k = 0; k < n; k++) g.fillRect(0, k * c, w, 1);
+    speckle(g, w, h, [212, 198, 174], 9, 9000, 1);
+    g.fillStyle = 'rgba(128,124,116,0.72)'; g.fillRect(0, h / 2, w, h / 2);
+    g.fillStyle = 'rgba(70,62,52,0.3)';
+    for (const y of [0, h / 2]) g.fillRect(0, y, w, 1);
+    for (const x of [0, w / 2]) g.fillRect(x, 0, 1, h);
   });
 }
 

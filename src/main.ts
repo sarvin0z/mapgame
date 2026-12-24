@@ -8,6 +8,7 @@ import { loadCartModel } from './vehicle/cartModel.ts';
 import { loadCars } from './world/cars.ts';
 import { loadBuildingModels, loadBuildingSolids, slugOf } from './world/buildingModels.ts';
 import { loadPhotos } from './world/photos.ts';
+import { loadGrounds } from './world/grounds.ts';
 import { parkedCars, plinthSteel } from './world/extras.ts';
 import { buildLandmarks, prepareNameSigns } from './world/landmarks.ts';
 import { buildWorldContext, cleanChunks, findSpawn } from './world/context.ts';
@@ -48,7 +49,7 @@ async function main() {
   /** True while the dev comment tool (3D-Agentation-Editor) is in marking mode. */
   let marking = false;
   const params = new URLSearchParams(location.search);
-  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel(DEFAULT_CART)), track(loadCars().catch(() => [])), track((() => { const photos = loadPhotos(); return loadBuildingModels(undefined, photos); })())]);
+  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel(DEFAULT_CART)), track(loadCars().catch(() => [])), track((() => { const photos = Promise.all([loadPhotos(), loadGrounds().catch(e => console.warn('grounds models missing', e))]); return loadBuildingModels(undefined, photos); })())]);
   const solids = await track(loadBuildingSolids());
   T_LOAD.fetched = performance.now();
   loader.set(52, 66, 'Building campus…');
@@ -86,7 +87,7 @@ async function main() {
   // Sky reflections on glass, glossy facades, paint and water (see reflections.ts).
   boostReflections(mats.carBody, 3);
   boostReflections(mats.carBodyFar, 3);
-  boostReflections(mats.layers.water, 2.5);
+  boostReflections(mats.layers.water, 0.7); // dark ponds and pools, not a mirror of the bright horizon
   boostAll(mats);
   // Not the cart: its clear polycarbonate windshield, boosted, flashed white across the open cabin as the cart moved.
   for (const m of models.values()) boostTree(m);

@@ -75,6 +75,19 @@ Unverified sides: Administration north, east and west; Hoblitzelle north and sou
 
 Unverified sides: courtyard and wing-end sides of all four Commons halls (only the Sirius and Helix fronts are photographed; Vega and Capella are assumed to match); Andromeda south and west; Dining Hall West north and west; CH7 except its south-east side; CH6 south and west; Police Building north, south and west, and which side its photographed entrance is on; Parking Structure 4 west and north, and the colours of its south-west tower.
 
+**Batch 4, done 2026-12-24.** Ground and planting. Every measured view is at or below its baseline for triangles, draw calls and shader programs.
+
+- The library mall's five reflecting pools were mapped but lay under the grass. They now have water, pale coping and bubbler jets (`src/world/grounds.ts`), between four rows of conical magnolias.
+- Four tree shapes, two lamps, the bench and the bike rack are modelled in `blender/build_grounds.py`. Walk lamps have the saucer top from the photos; street lamps reach over their road. Benches and racks face the walk beside them.
+- Leaves are about half their former size, and crowns are no longer lit from the wrong side.
+- Rutford Avenue has 2.4 m bands. Walks near Berkner, Founders, Green Hall and Hoblitzelle are tan pebble paving.
+
+Not done: pond edges, pond fountains and creek banks (they wait for the ground fix below), new seat walls and building steps, stones on the pool floors, planting beds. Unverified: which walks outside the photographed ones are pebble paving, and which way each bench faces.
+
+## Known fault: the ground is stretched north to south
+
+The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.
