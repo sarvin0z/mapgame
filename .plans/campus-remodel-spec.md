@@ -86,6 +86,8 @@ Not done: pond edges, pond fountains and creek banks (they wait for the ground f
 
 **Hall roofs, done 2026-12-24.** Sirius, Helix, Vega and Capella have their open roof decks, two on each wing, with low walls and rooftop units. Positions and heights come from the laser scan (`DECKS` in `blender/campus_halls.py`); a 2009 aerial photo the owner approved shows how they look. Unverified: the shape of the units, and small roof equipment the scan does not resolve.
 
+**Library mall planting, done 2026-12-24.** From a 2023 aerial photo the owner confirmed: the magnolias are fuller and meet along each row, and the south end has eight young trees in an arc and four half-moon raised beds with stone kerbs (`MALL_ARC` and `MALL_BEDS` in `src/world/campusData.ts`, placed from the laser scan). Draw calls match the version before at phone size on Low and Performance, and triangles are the same or lower. Not done: the tan paving, seat walls and pool fixtures at the south end. The young trees share the magnolias' model to save draw calls, so their crowns hang lower than in the photo.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

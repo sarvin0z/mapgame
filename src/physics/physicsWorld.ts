@@ -6,12 +6,12 @@ import { ShapeUtils, Vector2 } from 'three';
 import type { ModelSolids } from '../world/buildingModels.ts';
 import { baseLevel } from '../world/buildings.ts';
 import type { ChunkContent } from '../world/chunks.ts';
-import { CHUNK_SIZE } from '../world/chunks.ts';
+import { CHUNK_SIZE, chunkOf } from '../world/chunks.ts';
 import { ensureCCW, ensureCW, resample, ribbonEdges } from '../world/geometry.ts';
 import { canopyColumns, overheadLevels, plinthLayout } from '../world/overheadStructures.ts';
 import { bumpSolid, insetRing, stairBlocks } from '../world/features.ts';
 import type { Terrain } from '../world/terrain.ts';
-import type { Pt } from '../world/campusData.ts';
+import { MALL_BEDS, type Pt } from '../world/campusData.ts';
 import { pointInRing } from '../world/spatial.ts';
 
 export type Rapier = typeof RAPIER;
@@ -252,6 +252,7 @@ export class PhysicsWorld {
       if (sm) W.createCollider(R.ColliderDesc.trimesh(sm.vertices, sm.indices).setFriction(0.9), body);
     }
     for (const p of c.flagpoles) post(p, 6, 0.1);
+    for (const [x, r, y0, y1] of MALL_BEDS) if (chunkOf([x, y1]).join() === `${c.cx},${c.cy}`) { post([x, y1], 0.9, r); segmentBox([x, y0], [x, y1], 0.9, r); }
     yield;
     for (const bx of this.extraBoxes(c))
       W.createCollider(R.ColliderDesc.cuboid(bx.hx, bx.hy, bx.hz).setTranslation(bx.x, bx.y, bx.z).setRotation(yawQ(bx.yaw)).setFriction(0.5), body);

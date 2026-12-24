@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ChunkContent } from './chunks.ts';
-import { CHUNK_SIZE } from './chunks.ts';
-import { DRIVABLE, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
+import { CHUNK_SIZE, chunkOf } from './chunks.ts';
+import { DRIVABLE, MALL_BEDS, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
 import { MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addDrapedDisc, resample, ribbonEdges, ensureCCW } from './geometry.ts';
 import { bumpSolid, stairBlocks, maxInset, insetRing } from './features.ts';
 import { simplify } from './curbs.ts';
@@ -21,7 +21,7 @@ import { buildBuilding, railing, beam, baseLevel, type BuildingKit } from './bui
 import { hasModel, slugOf } from './buildingModels.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { pointInRing, distToRing } from './spatial.ts';
-import { basinLevel, buildBasin, toward, facing, groundsPart, stamp, onMall } from './grounds.ts';
+import { basinLevel, buildBasin, toward, facing, groundsPart, stamp, onMall, mallBed } from './grounds.ts';
 import { occlusionMaterial, lampPoolMaterial, nightUniform, wallSkirt, blob as aoBlob } from './occlusion.ts';
 
 /** Draw order of the depth-less ground layers (later = on top). */
@@ -235,7 +235,7 @@ export class CampusMaterials {
   stairs = matte({ map: tex.concreteTexture(), color: 0xd0ccc4 });
   fence: THREE.MeshStandardMaterial;
   wall = matte({ map: tex.pavingTexture(), color: 0xd8cbb6, vertexColors: true });
-  hedge = matte({ map: tex.leafTexture(), color: 0x6f8f4a, vertexColors: true });
+  hedge = matte({ map: tex.hedgeTexture(), color: 0xb0b89a, vertexColors: true });
   hvac = new THREE.MeshStandardMaterial({ color: 0xb4b8bb, roughness: 0.5, metalness: 0.5 });
   // Retroreflective sheeting: a touch of self-light so the red face stays vivid in shade and dusk.
   stopSign = ((t: THREE.Texture) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22 }))(tex.signTexture('stop'));
@@ -612,6 +612,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     yield;
   }
   addMesh(detail, islands, mats.curb);
+  for (const b of MALL_BEDS) if (chunkOf([b[0], b[3]]).join() === `${c.cx},${c.cy}`) mallBed(rims, b, T);
   addMesh(detail, rims, mats.curb);
 
   yield;
@@ -938,6 +939,10 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     };
     const placeTree = (list: Tree[]) => (i: number, m: THREE.Matrix4) => {
       const [x, y, h, r] = list[i];
+      if (onMall(x, y)) { // crowns meet along the row but leave the walks between rows open
+        m.compose(tp.set(x, T.heightAt(x, y) - 0.05, -y), tq.setFromAxisAngle(UP, hash(`${x},${y}`) < 0.5 ? 0 : Math.PI), ts.set(r, h, 3.9));
+        return;
+      }
       m.compose(tp.set(x, T.heightAt(x, y) - 0.05, -y), tq.setFromAxisAngle(UP, hash(`${x},${y}`) * 6.28), ts.set(r, h, r));
     };
     for (const kind of Object.keys(byKind) as TreeKind[]) {
@@ -1117,7 +1122,8 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
 }
 
 function treeKind(t: Tree): TreeKind {
-  if (onMall(t[0], t[1])) return 'cone';
+  // The young trees at the mall's south end share the magnolias' model: another kind there costs draw calls.
+  if (onMall(t[0], t[1]) || (t[1] < -110 && t[1] > -128 && t[0] > 160 && t[0] < 220)) return 'cone';
   const ratio = t[3] / Math.max(1, t[2]);
   return ratio < 0.2 ? 'columnar' : ratio > 0.55 ? 'spreading' : 'round';
 }

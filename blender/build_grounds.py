@@ -196,16 +196,16 @@ def tree(name, H, clusters, cards, size, trunk_h, trunk_r, limb_count, seed, x, 
 
 # Live oak: a broad, lumpy dome on low forking limbs.
 tree("spreading", 1.42, lambda g: ring(6, 0.6, 0.72, 0.36, g) + ring(4, 0.34, 1.02, 0.36, g, 0.6) + [(0, 1.1, 0, 0.34)],
-     300, 0.385, 0.42, 0.055, 5, 3, 0)
+     285, 0.395, 0.42, 0.055, 5, 3, 0)
 # Red oak and elm: an upright oval.
 tree("round", 2.3, lambda g: ring(5, 0.5, 0.98, 0.42, g) + ring(4, 0.42, 1.45, 0.42, g, 0.5) + [(0.03, 1.88, 0, 0.4), (0, 1.25, 0, 0.45)],
-     240, 0.465, 0.72, 0.06, 4, 5, 3)
+     225, 0.48, 0.72, 0.06, 4, 5, 3)
 # Bald cypress and young trees: narrow and tall.
 tree("columnar", 6.4, lambda g: [(math.cos(k * 2.4) * 0.22, 0.95 + k * 0.78, math.sin(k * 2.4) * 0.22, 0.86 - k * 0.075) for k in range(7)],
      170, 0.72, 0.7, 0.1, 0, 9, 6)
-# Southern magnolia on the mall: a dense cone, clothed nearly to the ground, narrower than its plot.
-tree("cone", 2.75, lambda g: [(math.cos(k * 2.4) * 0.17 * (1 - k / 8), 0.62 + k * 0.255, math.sin(k * 2.4) * 0.17 * (1 - k / 8), 0.5 * (1 - k / 7) ** 0.75 + 0.1) for k in range(8)],
-     230, 0.36, 0.4, 0.035, 0, 13, 9)
+# Southern magnolia on the mall: dense, clothed nearly to the ground, full width most of the way up, round top.
+tree("cone", 2.75, lambda g: [(math.cos(k * 2.4) * 0.3 * (1 - k / 9), 0.68 + k * 0.262, math.sin(k * 2.4) * 0.3 * (1 - k / 9), 0.64 - 0.2 * (k / 6) ** 3) for k in range(7)],
+     188, 0.465, 0.4, 0.035, 0, 13, 9)
 
 # ---------------------------------------------------------------- street furniture
 

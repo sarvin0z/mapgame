@@ -94,6 +94,15 @@ export interface CampusData {
   signals: { p: Pt; approaches: { dir: Pt; w: number }[] }[];
 }
 
+/**
+ * South end of the library mall, not in the map data: an arc of eight small trees and four half-moon
+ * raised beds. Positions are measured on the 2018 laser scan (public domain) and the owner
+ * confirmed them against a 2023 photo. Trees: x, y, height, crown radius, count. Beds: x, radius, y of the straight back edge, y of the round front's centre.
+ */
+const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.8, -116.7], [193.3, -116.8], [200.2, -117.3], [207.9, -120.3], [214.3, -124]]
+  .map(([x, y], i) => [x, y, 7 + (i % 3) * 0.4, 2.6, 1] as Tree);
+export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
+
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
   const get = async (f: string) => {
     const res = await fetch(base + f);
@@ -101,7 +110,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = trees.trees;
+  campus.treeList = [...trees.trees, ...MALL_ARC];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);

@@ -428,6 +428,22 @@ export function shingleTexture() {
   });
 }
 
+/** Solid, repeating mass of small leaves, for hedges and planting beds. */
+export function hedgeTexture() {
+  seed = 43;
+  return canvas(256, 256, (g, w, h) => {
+    g.fillStyle = 'hsl(95,30%,20%)'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const x = rand() * w, y = rand() * h, r = rand() * Math.PI, len = 5 + rand() * 6;
+      g.fillStyle = `hsl(${78 + rand() * 30},${30 + rand() * 24}%,${22 + (i / 2600) * 26 + rand() * 12}%)`;
+      // Leaves over an edge are drawn again on the far side, so the texture repeats without a seam.
+      for (const ox of [0, x < 12 ? w : x > w - 12 ? -w : 0]) for (const oy of [0, y < 12 ? h : y > h - 12 ? -h : 0]) {
+        g.beginPath(); g.ellipse(x + ox, y + oy, len, len * 0.4, r, 0, Math.PI * 2); g.fill();
+      }
+    }
+  });
+}
+
 /** Leaf cluster card with alpha, for tree canopies. */
 export function leafTexture() {
   seed = 37;

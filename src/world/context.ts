@@ -96,7 +96,7 @@ export function cleanChunks(chunks: Map<string, ChunkContent>, data: CampusData,
     c.lamps = c.lamps.filter(p => !ctx.onRoad(p, -0.4) && !ctx.junctionNear(p, 7) && !ctx.inBuilding(p));
     c.bikeRacks = c.bikeRacks.filter(p => (ctx.onPath(p, 2.5) || ctx.inPlaza(p)) && !ctx.onRoad(p, 0.5));
     c.trees = c.trees.map(t => [t[0], t[1], Math.max(6, t[2]), Math.max(2.4, t[3], t[2] * 0.3), t[4]] as typeof t);
-    // The mall's magnolias were planted as matched rows; canopy scans of single trees there merge neighbours.
-    c.trees = c.trees.map(t => (onMall(t[0], t[1]) ? [t[0], t[1], 7.4 + Math.abs(Math.sin(t[0] * 7 + t[1] * 3)) * 1.4, 2.45, t[4]] as typeof t : t));
+    // The mall's magnolias are matched rows grown together (photo, 2023; 8.9 m tall in the 2018 scan).
+    c.trees = c.trees.map(t => (onMall(t[0], t[1]) ? [t[0], t[1], 9.5 + Math.abs(Math.sin(t[0] * 7 + t[1] * 3)) * 1.1, 2.75, t[4]] as typeof t : t));
   }
 }

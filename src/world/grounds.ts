@@ -67,6 +67,24 @@ export function buildBasin(mb: MeshBuilder, a: Area, water: number, T: Terrain, 
   }
 }
 
+const BED_KERB = 0.45, BED_STONE = [1.05, 0.86, 0.6];
+
+/** Half-moon planting bed on the mall's south walk: straight back edge at y0, round front of radius r centred at y1. */
+export function mallBed(mb: MeshBuilder, [x, r, y0, y1]: [number, number, number, number], T: Terrain) {
+  const outer: Pt[] = [[x + r, y0], [x - r, y0]];
+  for (let k = 0; k <= 10; k++) { const t = Math.PI + (k / 10) * Math.PI; outer.push([x + Math.cos(t) * r, y1 + Math.sin(t) * r]); }
+  const inner = outset(outer, -0.35), hs = outer.map(p => T.heightAt(p[0], p[1])), top = Math.max(...hs) + BED_KERB, n = outer.length;
+  const at = (p: Pt, h: number) => [p[0], h, -p[1]], mid: Pt = [x, (y0 + y1) / 2 - r * 0.3];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, l = Math.hypot(outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]);
+    mb.quad(at(outer[i], hs[i] - 0.15), at(outer[j], hs[j] - 0.15), at(outer[j], top), at(outer[i], top), [(outer[j][1] - outer[i][1]) / l, 0, (outer[j][0] - outer[i][0]) / l], UV, BED_STONE.map(v => v * 0.8));
+    mb.quad(at(inner[i], top), at(outer[i], top), at(outer[j], top), at(inner[j], top), [0, 1, 0], UV, BED_STONE);
+    // Planting shares the stone's mesh, so a bed adds no draw call.
+    const m = [mid[0], top + 0.55, -mid[1]], a = at(inner[i], top - 0.05), b = at(inner[j], top - 0.05), uv = (p: number[]) => [p[0] / 3, p[2] / 3];
+    mb.quad(a, b, m, m, [0, 1, 0], [uv(a), uv(b), uv(m), uv(m)], [0.13, 0.2, 0.05]);
+  }
+}
+
 /** Open cone or cylinder wall round a map point, from radius r0 at height y0 to r1 at y1. */
 function cone(mb: MeshBuilder, c: Pt, y0: number, r0: number, y1: number, r1: number, seg: number, col: number[]) {
   const P = (r: number, k: number, y: number) => { const t = (k / seg) * Math.PI * 2; return [c[0] + Math.cos(t) * r, y, -(c[1] + Math.sin(t) * r)]; };
