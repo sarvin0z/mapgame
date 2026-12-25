@@ -192,6 +192,7 @@ const MODELLED_ROOFS = new Set([
   'w1210807902', 'w1245155728', // Student Union
   'w1426802513', // Andromeda Hall entrance canopy
   'w1315284709', // Bioengineering and Sciences Building entrance canopy
+  'w1210951670', 'w1247577288', // Callier Center Richardson Addition
 ]);
 
 /**

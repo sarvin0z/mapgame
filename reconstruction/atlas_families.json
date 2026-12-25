@@ -1307,8 +1307,15 @@
         "canopy": "c9b193",
         "dot": "cdbb62",
         "green": "2d7d5a",
-        "banner": "22315a"
-      }
+        "banner": "22315a",
+        "red": "dc552b",
+        "maroon": "8f2c17",
+        "panel": "85888b",
+        "joint": "5b5e61",
+        "zinc": "c4c8ca",
+        "charcoal": "3f4245"
+      },
+      "grid": 4
     },
     "violet": {
       "pattern": "scales",

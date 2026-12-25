@@ -300,15 +300,16 @@ def paint_windows(tile, image, rng, x, y):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-PALETTE_GRID = 3  # a palette tile holds up to nine plain finishes
+PALETTE_GRID = 3  # a palette tile holds up to nine plain finishes, or grid x grid
 
 
 def paint_palette(tile, rng, size):
     """Small plain finishes (sills, soffits, lettering) that do not need a tile each."""
-    cells = np.zeros((PALETTE_GRID, PALETTE_GRID, 3))
+    grid = tile.get("grid", PALETTE_GRID)
+    cells = np.zeros((grid, grid, 3))
     for i, color in enumerate(tile["finishes"].values()):
-        cells[i // PALETTE_GRID, i % PALETTE_GRID] = list(bytes.fromhex(color))
-    index = np.minimum(np.arange(size) * PALETTE_GRID // size, PALETTE_GRID - 1)
+        cells[i // grid, i % grid] = list(bytes.fromhex(color))
+    index = np.minimum(np.arange(size) * grid // size, grid - 1)
     pixels = cells[index][:, index] + (2.5 * cloud(rng, size, 60) + rng.normal(0, 1.2, (size, size)))[..., None]
     return np.clip(pixels, 0, 255).astype(np.uint8)
 
@@ -479,7 +480,7 @@ class FacadeAtlas:
                 normal_groups.add(group)
             self.tiles[key] = (column, row, group)
             for cell, finish in enumerate(tile.get("finishes", {})):
-                self.finishes[finish] = (key, cell)
+                self.finishes[finish] = (key, cell, tile.get("grid", PALETTE_GRID))
             materials[group] = None
         write_png(path, data)
         img = bpy.data.images.load(str(path), check_existing=False)
@@ -536,10 +537,10 @@ class FacadeAtlas:
 
     def uv(self, key, u, v):
         if key in self.finishes:
-            key, cell = self.finishes[key]
+            key, cell, grid = self.finishes[key]
             # Stay in the middle of the cell so mipmaps do not mix neighbours.
-            u = (cell % PALETTE_GRID + .3 + .4 * u) / PALETTE_GRID
-            v = 1 - (cell // PALETTE_GRID + .3 + .4 * (1 - v)) / PALETTE_GRID
+            u = (cell % grid + .3 + .4 * u) / grid
+            v = 1 - (cell // grid + .3 + .4 * (1 - v)) / grid
         column, row, _ = self.tiles[key]
         usable = self.tile_size - 2 * PADDING - 1
         size = GRID * self.tile_size

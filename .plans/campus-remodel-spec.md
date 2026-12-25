@@ -161,6 +161,14 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - Unverified: both kinds of stair, the end walls and the outer corners, which the photo does not show.
 - Buildings 26 and 28 beside them are a plain two-storey type in the scan and still need a photo.
 
+## Callier Center Richardson Addition, modelled 2026-12-25
+
+`blender/campus_callier.py`. The scan shows a 10.5 m block, a low north wing whose roof falls to the east, and a drive-through canopy as tall as the block. The north side and canopy follow web photo 17 (confirmed by the owner); the south entrance follows references 01 and 45.
+
+- 2,721 triangles, from about 11,600 in ten materials plus a separate stair model, which is gone. It shares the `landmarks` sheet, whose palette tile now holds up to 16 finishes. The campus uses 143 textures, from 150.
+- The two mapped roofs over the entrances are part of the model. The cart can drive under the canopy.
+- Unverified: the east side south of the canopy, the courtyard sides, the north end, and the material of the walled yard on the south-east (its walls are in the scan).
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

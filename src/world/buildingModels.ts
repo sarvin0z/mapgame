@@ -37,11 +37,6 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
         m.castShadow = m.receiveShadow = true;
         m.userData.shared = true;
         const mat = m.material as THREE.MeshStandardMaterial;
-        if (slug === 'callier_center_richardson_addition' && mat.name === 'Stair_Red' &&
-            index.includes('callier_center_richardson_addition_access')) {
-          m.visible = false;
-          return;
-        }
         const atlas = mat.name.startsWith('CampusAtlas_');
         const glazing = mat.name.startsWith('CampusAtlas_glass');
         if (atlas) {
