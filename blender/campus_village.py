@@ -13,6 +13,10 @@ Phase 8 (`pavilions`): the scan of buildings 53 to 67 and the owner's confirmed 
 building 53, which shows one long side. Three gabled pavilions are joined by roofed stair passages,
 where the mapped footpaths go through. The end walls and the far side repeat the photographed side.
 
+Phases 4 to 6 (`gabled`): the average of eight buildings in the scan (33, 34, 39, 43, 44, 45, 49, 50).
+No photo of this type is known. The owner says the whole village shares one look, so its finishes and
+openings follow the confirmed photos of buildings 19 and 53. The stairs follow the mapped footpaths.
+
 One quarter is drawn in building coordinates (x along the ridge, y towards the front, metres from
 the centre) and mirrored. Heights are above the ground floor.
 """
@@ -534,6 +538,58 @@ def winged(m):
                 sign(q, (v["outer"] - 1.0, 0), (v["outer"], 0))
 
 
+def balconies(q, x0, x1, front, back, door, window=None, storey=3.0, top=9.15, open_end=False):
+    """Set-back balconies on three floors between x0 and x1, with slab edges and railings."""
+    q.wall((x1, back), (x0, back), BASE, top, "stucco", 5.4)
+    beam = top - .53
+    for floor in range(3):
+        z = floor * storey
+        q.face("slider" if window is None else "door",
+               [(door + .5, back + .03, z + .06), (door - .5, back + .03, z + .06),
+                (door - .5, back + .03, z + 2.15), (door + .5, back + .03, z + 2.15)])
+        if window is not None:
+            q.plain_window((x1, back), (x0, back), x1 - window, 1.0, z + .75, height=1.4)
+        if floor:
+            q.deck(x0, x1, back, front, z + .03, thick=.42, ends=(1,) if open_end else ())
+        q.rail((x1, front - .06), (x0, front - .06), z + .04)
+        if open_end:
+            q.rail((x1 - .04, back), (x1 - .04, front - .3), z + .04)
+    q.deck(x0, x1, back, front, 0, thick=1.4, under=False)
+    q.face("trim", [(x1, front, beam), (x0, front, beam), (x0, front, top), (x1, front, top)])
+    q.face("shade", [(x0, front, beam), (x1, front, beam), (x1, back, beam), (x0, back, beam)])
+    if open_end:                                            # beam and corner post
+        q.face("trim", [(x1, back, beam), (x1, front, beam), (x1, front, top), (x1, back, top)])
+        q.wall((x1, front - .35), (x1, front + .02), BASE, beam, "stucco", 12)
+        q.wall((x1, front + .02), (x1 - .35, front + .02), BASE, beam, "stucco", 12)
+        q.wall((x1 - .35, front + .02), (x1 - .35, front - .35), BASE, beam, "stucco", 12)
+
+
+def gable(q, x, half, z, slope, y0, y1, tile, vent=0, base=None, size=4.0, both=True, top=9.15):
+    """Roof with its ridge along y at x, a gable face 30 cm behind y1, and rake boards."""
+    low, face = z - slope * half, y1 - .3
+    q.roof((x + half, y1, low), (x + half, y0, low), (x, y0, z), (x, y1, z), 1, 2)
+    if both:
+        q.roof((x - half, y0, low), (x - half, y1, low), (x, y1, z), (x, y0, z), 1, 2)
+    inner = half - .35 if base is None else (z - base) / slope
+    foot = z - slope * inner
+    rise = min(1, (z - foot) / size)
+    if base is None:                                     # wall between the eaves and the gable
+        q.wall((x + inner, face), (x - inner if both else x, face), top, foot, tile, size)
+    for s in (1, -1) if both else (1,):                  # each half of the face at real brick scale
+        tri = [(x + inner, face, foot), (x, face, foot), (x, face, z)]
+        uv = [(0, 0), (min(1, inner / size), 0), (min(1, inner / size), rise)]
+        if s < 0:
+            tri = [(x, face, foot), (x - inner, face, foot), (x, face, z)]
+            uv = [(0, 0), (min(1, inner / size), 0), (0, rise)]
+        q.face(tile, tri, uv)
+        rake = [(x + s * half, y1, low - .22), (x, y1, z - .22), (x, y1, z), (x + s * half, y1, low)]
+        back = [(x + s * half, face, low - .22), (x, face, z - .22), rake[1], rake[0]]
+        q.face("trim", rake if s > 0 else rake[::-1])
+        q.face("soffit", back if s > 0 else back[::-1])
+    if vent and (both or q.sx > 0):
+        q.vent(x, face, z - 1.15, vent)
+
+
 def pavilion_quarter(q, stairs, inner, middle_only=False):
     """Quarter of the Phase 8 type: half the middle pavilion, a passage, and an end pavilion.
 
@@ -546,53 +602,11 @@ def pavilion_quarter(q, stairs, inner, middle_only=False):
     stucco = lambda a, b, z0=BASE, z1=top, **k: q.wall(a, b, z0, z1, "stucco", 5.4, **k)
     sunk = dict(sill=.75, head=2.4, storey=storey)
 
-    def bay(x0, x1, front, back, door, window=None):
-        """Set-back balconies on three floors between x0 and x1, with slab edges and railings."""
-        stucco((x1, back), (x0, back))
-        for floor in range(3):
-            z = floor * storey
-            q.face("slider" if window is None else "door",
-                   [(door + .5, back + .03, z + .06), (door - .5, back + .03, z + .06),
-                    (door - .5, back + .03, z + 2.15), (door + .5, back + .03, z + 2.15)])
-            if window is not None:
-                q.plain_window((x1, back), (x0, back), x1 - window, 1.0, z + .75, height=1.4)
-            if floor:
-                q.deck(x0, x1, back, front, z + .03, thick=.42)
-            q.rail((x1, front - .06), (x0, front - .06), z + .04)
-        q.deck(x0, x1, back, front, 0, thick=1.4, under=False)
-        q.face("trim", [(x1, front, 8.62), (x0, front, 8.62), (x0, front, top), (x1, front, top)])
-        q.face("shade", [(x0, front, 8.62), (x1, front, 8.62), (x1, back, 8.62), (x0, back, 8.62)])
-
-    def gable(x, half, z, slope, y0, y1, tile, vent=0, base=None, size=4.0, both=True):
-        """Roof with its ridge along y at x, a gable face 30 cm behind y1, and rake boards."""
-        low, face = z - slope * half, y1 - .3
-        q.roof((x + half, y1, low), (x + half, y0, low), (x, y0, z), (x, y1, z), 1, 2)
-        if both:
-            q.roof((x - half, y0, low), (x - half, y1, low), (x, y1, z), (x, y0, z), 1, 2)
-        inner = half - .35 if base is None else (z - base) / slope
-        foot = z - slope * inner
-        rise = min(1, (z - foot) / size)
-        if base is None:                                     # wall between the eaves and the gable
-            q.wall((x + inner, face), (x - inner if both else x, face), top, foot, tile, size)
-        for s in (1, -1) if both else (1,):                  # each half of the face at real brick scale
-            tri = [(x + inner, face, foot), (x, face, foot), (x, face, z)]
-            uv = [(0, 0), (min(1, inner / size), 0), (min(1, inner / size), rise)]
-            if s < 0:
-                tri = [(x, face, foot), (x - inner, face, foot), (x, face, z)]
-                uv = [(0, 0), (min(1, inner / size), 0), (0, rise)]
-            q.face(tile, tri, uv)
-            rake = [(x + s * half, y1, low - .22), (x, y1, z - .22), (x, y1, z), (x + s * half, y1, low)]
-            back = [(x + s * half, face, low - .22), (x, face, z - .22), rake[1], rake[0]]
-            q.face("trim", rake if s > 0 else rake[::-1])
-            q.face("soffit", back if s > 0 else back[::-1])
-        if vent and (both or q.sx > 0):
-            q.vent(x, face, z - 1.15, vent)
-
     # Middle pavilion: a stucco gable over wide balconies, between narrow brick walls
     stucco((4.1, 11.85), (2.75, 11.85))
     stucco((4.1, 10.2), (4.1, 11.85))
     stucco((2.75, 11.85), (2.75, 9.9))
-    bay(0, 2.75, 11.85, 9.9, 2.05, .85)
+    balconies(q, 0, 2.75, 11.85, 9.9, 2.05, .85)
     q.wall((.13, 11.87), (0, 11.87), BASE, 8.62, "trim", 12)
     q.wall((.13, 11.6), (.13, 11.87), BASE, 8.62, "trim", 12)
     brick((6.25, 10.2), (4.1, 10.2))
@@ -603,7 +617,7 @@ def pavilion_quarter(q, stairs, inner, middle_only=False):
     q.face("shingle", [(6.65, 10.6, eave - .06), (0, 10.6, eave - .06), (0, 5.5, 12.7)], [(0, 0), (1, 0), (1, 1)])
     q.eave((6.65, 10.6, eave - .06), (4.1, 10.6, eave - .06), (0, -.4))
     q.eave((6.65, 6.1, eave - .06), (6.65, 10.6, eave - .06), (-.4, 0))
-    gable(0, 4.5, 11.55, .513, 6.8, 12.15, "stucco", .34, both=False)
+    gable(q, 0, 4.5, 11.55, .513, 6.8, 12.15, "stucco", .34, both=False)
     q.eave((4.5, 10.6, eave - .06), (4.5, 12.15, eave - .06), (-.4, 0))
 
     if middle_only:
@@ -618,7 +632,7 @@ def pavilion_quarter(q, stairs, inner, middle_only=False):
     stucco((8.95, 10.3), (8.95, 6.1))
     stucco((9.95, 10.3), (8.95, 10.3))
     stucco((9.95, 8.5), (9.95, 10.3))
-    bay(9.95, 13.2, 10.3, 8.5, 11.2)
+    balconies(q, 9.95, 13.2, 10.3, 8.5, 11.2)
     brick((13.2, 11.35), (13.2, 8.5))
     q.windows((18.5, 11.35), (13.2, 11.35), BASE, top, "brick", [(2.1, 3.2)], size=2.9, **sunk)
     brick((18.5, 10.2), (18.5, 11.35))
@@ -637,10 +651,10 @@ def pavilion_quarter(q, stairs, inner, middle_only=False):
     skirt = at(8.55) + pitch * 2.35
     q.face("shingle", [(8.55, 10.7, at(8.55)), (8.55, 8.35, at(8.55)), (10.9, 8.35, skirt)], [(0, 0), (.6, 0), (.6, .6)])
     q.roof((19.6, 10.7, at(8.55)), (8.55, 10.7, at(8.55)), (10.9, 8.35, skirt), (19.6, 8.35, skirt), 2)
-    gable(ridge, 4.05, 12.7, pitch, 7.6, 8.65, "stucco", .3, base=skirt - .1)
+    gable(q, ridge, 4.05, 12.7, pitch, 7.6, 8.65, "stucco", .3, base=skirt - .1)
     q.eave((13.2, 10.7, at(8.55)), (8.55, 10.7, at(8.55)), (0, -.4))
     q.eave((8.55, 10.7, at(8.55)), (8.55, 6.1, at(8.55)), (.4, 0))
-    gable(15.85, 3.0, 11.2, .625, 7.8, 11.65, "brick", size=2.9)
+    gable(q, 15.85, 3.0, 11.2, .625, 7.8, 11.65, "brick", size=2.9)
     # small gable over each half of the end wall, its ridge running back into the main roof
     crown, slope = 10.95, .39
     low = crown - slope * 4.2
@@ -727,4 +741,129 @@ def pavilions(m):
         block_solid(q, x0, x1, y0, y1, BASE + .4, 3)
 
 
-FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions}
+def gabled_quarter(q, stairs):
+    """Quarter of the Phase 4 to 6 type: half the long body, a stair passage, and a wing with a crossing gable."""
+    storey, top = 2.65, 7.72
+    q.pickets = .42
+    brick = lambda a, b, z1=top, **k: q.wall(a, b, BASE, z1, "brick", 2.9, **k)
+    stucco = lambda a, b, z1=top, **k: q.wall(a, b, BASE, z1, "stucco", 5.4, **k)
+    main = lambda y: 10.35 - .37 * y
+    shed = lambda y: 7.62 - .34 * (y - 7)                    # roof over the stair
+
+    def plain(a, b, *spots, width=1.0):
+        for t in spots:
+            for floor in range(3):
+                q.plain_window(a, b, t, width, floor * storey + .75, height=1.5)
+
+    # Long body: stucco with windows, and balconies next to the stair under a small hipped roof
+    stucco((4.2, 6.85), (0, 6.85))
+    plain((4.2, 6.85), (0, 6.85), 1.1, 3.0)
+    stucco((4.2, 5.2), (4.2, 6.85))
+    balconies(q, 4.2, 7.1, 6.85, 5.2, 5.5, storey=storey, top=top)
+    stucco((7.1, 6.85), (7.1, 5.2))
+    q.roof((18.65, 7.25, main(7.25)), (0, 7.25, main(7.25)), (0, 0, main(0)), (18.65, 0, main(0)), 4, 2)
+    q.eave((7.1, 7.25, main(7.25)), (0, 7.25, main(7.25)), (0, -.4))
+    crest, front = (5.75, 4.5, 9.3), 7.32
+    a, b, c = (2.55, front, 7.7), (8.95, front, 7.7), (5.75, 2.84, 9.3)
+    q.face("shingle", [b, a, crest], [(0, 0), (1, 0), (.5, .7)])
+    q.face("shingle", [a, c, crest], [(0, 0), (.9, .7), (.6, .7)])
+    q.face("shingle", [c, b, crest], [(.1, .7), (1, 0), (.4, .7)])
+
+    # Wing: brick under an offset gable, balconies under a sloping roof, the crossing gable behind
+    q.windows((15.2, 9.9), (10.3, 9.9), BASE, top, "brick", [(1.9, 3.0)], size=2.9, sill=.7, head=2.25, storey=storey)
+    brick((15.2, 8.2), (15.2, 9.9))
+    balconies(q, 15.2, 18.4, 9.88, 8.2, 16.4, storey=storey, top=top, open_end=True)
+    stucco((18.4, 6.85), (18.4, 8.2))
+    brick((10.3, 9.9), (10.3, 6.85))
+    ridge, pitch = 14.25, .68
+    at = lambda x: 10.75 - pitch * abs(x - ridge)
+    near, far, eave = 9.95, 18.75, at(18.75)
+    q.roof((near, 7.5, at(near)), (near, 0, at(near)), (ridge, 0, 10.75), (ridge, 7.5, 10.75), 2)
+    q.roof((far, 0, eave), (far, 7.5, eave), (ridge, 7.5, 10.75), (ridge, 0, 10.75), 2)
+    skirt, turn = 9.25, ridge + (10.75 - 9.25) / pitch
+    q.roof((far, 10.25, eave), (12.75, 10.25, eave), (12.75, 7.5, skirt), (turn, 7.5, skirt), 2)
+    q.face("shingle", [(far, 7.5, eave), (far, 10.25, eave), (turn, 7.5, skirt)], [(0, 0), (.6, 0), (0, .6)])
+    gable(q, ridge, 2.6, 10.75, pitch, 7.3, 7.95, "stucco", .3, base=skirt - .1, top=top)
+    gable(q, 12.75, 2.85, 9.7, pitch, 7.3, 10.25, "stucco", .3, top=top)
+    q.eave((far, 10.25, eave), (15.25, 10.25, eave), (0, -.4))
+    q.eave((far, 7.25, eave), (far, 10.25, eave), (-.35, 0))
+
+    # End bay under the hipped end of the long roof, with a small gable in the middle
+    side, low = 22.75, main(7.25)
+    brick((22.35, 6.85), (18.4, 6.85))
+    plain((22.35, 6.85), (18.4, 6.85), 1.95, width=1.1)
+    brick((22.35, 2.6), (22.35, 6.85))
+    stucco((22.35, 0), (22.35, 2.6))
+    plain((22.35, 0), (22.35, 6.85), 1.35, 4.7)
+    q.face("shingle", [(side, 7.25, low), (18.65, 7.25, low), (18.65, 0, main(0))], [(0, 0), (.9, 0), (.9, 1)])
+    q.face("shingle", [(side, 0, low), (side, 7.25, low), (18.65, 0, main(0))], [(0, 0), (1, 0), (0, .9)])
+    q.roof((22.85, 1.85, 8.0), (20.4, 1.85, 8.0), (20.4, 0, 9.1), (22.85, 0, 9.1))
+    q.face("stucco", [(22.36, 0, 7.6), (22.36, 1.7, 7.6), (22.36, 1.7, 8.05), (22.36, 0, 9.05)], [(0, 0), (.4, 0), (.4, .1), (0, .35)])
+    q.face("trim", [(22.85, 0, 8.88), (22.85, 1.85, 7.78), (22.85, 1.85, 8.0), (22.85, 0, 9.1)])
+    q.eave((side, 7.25, low), (18.4, 7.25, low), (0, -.4))
+    q.eave((side, 1.6, low), (side, 7.25, low), (-.4, 0))
+
+    # Stair passage, open from side to side, with a brick pier and its own roof in front
+    l, r, pier, tip = 7.1, 10.7, 7.45, 9.9
+    stucco((l, 0), (l, 6.85))
+    stucco((r, 6.85), (r, 0))
+    stucco((10.3, 6.85), (r, 6.85))
+    brick((l, tip), (l, 6.85), shed(tip) - .1, top=shed(6.85) - .1)
+    brick((pier, 6.85), (pier, tip), shed(6.85) - .1, top=shed(tip) - .1)
+    brick((pier, tip), (l, tip), shed(tip) - .1)
+    q.roof((10.3, 10.2, shed(10.2)), (6.85, 10.2, shed(10.2)), (6.85, 6.9, shed(6.9)), (10.3, 6.9, shed(6.9)))
+    q.eave((10.3, 10.2, shed(10.2)), (6.85, 10.2, shed(10.2)), (0, -.35), drop=.3)
+    q.face("trim", [(6.85, 10.2, shed(10.2) - .3), (6.85, 7.2, shed(7.2) - .3), (6.85, 7.2, shed(7.2)), (6.85, 10.2, shed(10.2))])
+    q.face("shade", [(l, tip, shed(tip) - .2), (10.3, tip, shed(tip) - .2), (10.3, 6.85, shed(6.85) - .2), (l, 6.85, shed(6.85) - .2)])
+    q.face("shade", [(l, 6.85, top - .3), (r, 6.85, top - .3), (r, 0, top - .3), (l, 0, top - .3)])
+    q.deck(l, r, 0, 6.85, 0, thick=1.4, under=False)
+    q.deck(pier, 10.3, 6.85, tip, 0, thick=1.4, under=False)
+    for x, s in ((l + .03, 1), (r - .03, -1)):
+        for floor in range(3):
+            z = floor * storey + .03
+            door = [(x, .5, z), (x, 1.45, z), (x, 1.45, z + 2.1), (x, .5, z + 2.1)]
+            q.face("door", door if s > 0 else door[::-1])
+    lane, back, lip = 8.8, 5.2, 9.3                          # stair by the body, walkway by the wing
+    for floor in (1, 2):
+        z = floor * storey
+        if stairs:
+            q.deck(l, r, 0, back, z)
+            q.deck(lane, 10.3, back, lip, z)
+            q.pickets = .84
+            q.rail((lane, back), (lane, lip), z)
+            q.pickets = .42
+            if floor == 1:                                  # landing out in front, where the stair turns back
+                q.deck(pier, 10.3, lip, 11.1, z)
+                q.rail((10.3, 11.06), (pier, 11.06), z)
+            else:
+                q.rail((10.3, lip - .04), (lane, lip - .04), z)
+            q.flight(pier + .05, lane - .05, lip - .05, back, z - storey, z, rise=.25)
+        else:
+            q.deck(l, r, 0, 6.85, z)
+            q.rail((r, 6.8), (l, 6.8), z)
+
+    solid = lambda *box: block_solid(q, *box)
+    foot = BASE + .4
+    solid(0, l, 0, 6.85, foot, top)
+    solid(l, pier, 6.85, tip, foot, shed(tip))
+    solid(r, 18.4, 0, tip, foot, top)
+    solid(10.3, r, 6.85, tip, foot, top)
+    solid(18.4, 22.35, 0, 6.85, foot, top)
+    solid(l, r, 0, 6.85, storey - .3, storey)
+    if stairs:
+        solid(pier, lane, back, lip - .5, foot, 1.4)
+
+
+def gabled(m):
+    signs = m.solids["numberSigns"] = []
+    for sx in (1, -1):
+        for sy in (1, -1):
+            q = Quarter(m, m.recipe["place"], sx, sy)
+            gabled_quarter(q, sy > 0)
+            for p, out in [((14.4, 9.9), (14.4, 10.9))] + ([((22.35, 3.4), (23.35, 3.4))] if sy > 0 else []):
+                p, out = q.at(*p), q.at(*out)
+                signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(4.1), 1.0)])
+
+
+FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions,
+         "village_gabled": gabled}
