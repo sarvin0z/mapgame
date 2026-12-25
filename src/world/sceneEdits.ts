@@ -87,6 +87,14 @@ export function applySceneEdits(campus: CampusData) {
     { kind: 'apron', outer: [[-74.4, 650.2], [-71, 650.2], [-71, 653.4], [-74.4, 653.4]] },
     { kind: 'apron', outer: [[-72.6, 661.3], [-71, 661.3], [-71, 664], [-72.6, 664]] },
     { kind: 'apron', outer: [[-71, 670.6], [-66.9, 670.6], [-66.9, 675.2], [-71, 675.2]] });
+  // ECS West courtyard (owner-confirmed photo): pavers running in under the glass link, and concrete
+  // walks round two planting beds. The strips left along the walls stay planted.
+  const block = (kind: string, x0: number, y0: number, x1: number, y1: number) =>
+    campus.areas.push({ kind, outer: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+  block('plaza', -147, 19.5, -113.1, 31.5);
+  for (const y of [31.5, 41]) block('apron', -147, y, -113.1, y + 4);
+  for (const [x0, x1] of [[-147, -144.5], [-131.5, -128.5], [-115.6, -113.1]]) block('apron', x0, 35.5, x1, 41);
+  campus.lamps.push([-137, 32.4], [-122, 32.4]);
   const shelter = campus.buildings.find(b => b.id === 'w980790393');
   if (shelter) shelter.open = [1, 0]; // toward Rutford Avenue
   void near;

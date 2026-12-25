@@ -203,6 +203,17 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - The top of the ramp is open to the west so a cart can turn. Unverified: that opening, the south end of the terrace wall, the number of steps and tables. The tables have no collision.
 - The photo's green and black signs carry the hall's old name (Residence Hall North), so they are not modelled.
 
+## Engineering and Computer Science West, modelled 2026-12-25
+
+`blender/campus_engineering.py`, from web photos 22, 24 and 27 (confirmed by the owner) and the laser scan: floors at 7.6, 12.9 and 17.8 m, roof 23 m, glass stair towers 24.9 m, plant rooms to 28.6 m. Upper walls follow the scan; ground-floor walls follow the map.
+
+- 4,341 triangles, from 27,330. Seven phone-size views draw about 24,000 fewer triangles each, with the same draw calls.
+- New shared texture sheet `engineering` (2048), meant for ECS South and North as well. It replaces this building's own 1024 colour, normal and surface maps, so it takes about a third more video memory until those two move onto it.
+- The passage under the glass link is open for its full 26 m; it was a 6 m gap. A simulated phone drove from Rutford Avenue to the far side of the courtyard.
+- The courtyard is paved, with two planting beds and two lamps (`sceneEdits.ts`). Its benches and shrubs are left out.
+- Unverified: the whole west side and the shed there, the west courtyard wall, the north and south entrances, the exact window widths in the courtyard, and the layout of the paving and beds.
+- Simplified: the perforated screens are solid, and the framed box's north side is an open grid. A row of low objects west of the building in the scan (x -188) is not modelled because it is unclear what it is.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.
