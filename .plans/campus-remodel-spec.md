@@ -214,6 +214,17 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - Unverified: the whole west side and the shed there, the west courtyard wall, the north and south entrances, the exact window widths in the courtyard, and the layout of the paving and beds.
 - Simplified: the perforated screens are solid, and the framed box's north side is an open grid. A row of low objects west of the building in the scan (x -188) is not modelled because it is unclear what it is.
 
+## Engineering and Computer Science South, modelled 2026-12-25
+
+`ecs_south` in `blender/campus_engineering.py`, from photo 69, web photo 29 (confirmed by the owner), the map and the laser scan: main block about 15.7 m, low pavilion and curved hall about 7 to 8 m.
+
+- 3,568 triangles, from 9,078; the model file is 41 KB, from 130 KB. The old model was three storeys over the whole outline, including the low part.
+- Uses the shared `engineering` sheet, so its own three textures are gone. Fourteen phone-size views around ECS South and West draw 2,000 to 7,000 fewer triangles each, with the same or fewer draw calls.
+- ECS West's glass is lighter, at the owner's request: pale blue-grey. It now uses the same cheaper window shading as every other building (the exception in `buildingModels.ts` is gone).
+- `test:perf`: triangles and draw calls are within budget. The driving check went over its limit in one of eight runs (loading and physics worst frames); the previous version did in two of seven. The spikes fall on a different step each time, in both versions.
+- Unverified: the whole north side, the west end, the ground-floor windows, the metal hoods over the side and east doors, and the exact place and size of the sign wall.
+- Left out: the brick planter wall, the shrubs and the bus shelter in photo 69.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

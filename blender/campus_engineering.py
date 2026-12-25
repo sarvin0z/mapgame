@@ -1,4 +1,6 @@
-"""Engineering and Computer Science West: four storeys round an open courtyard, bridged by a glass link.
+"""Engineering and Computer Science West and South.
+
+West: four storeys round an open courtyard, bridged by a glass link.
 
 Heights and upper walls: the 2018 USGS scan (floors 7.6, 12.9 and 17.8 m, roof 23.0 m). Ground-floor
 lines: the map, which the scan shows the upper walls overhang on the south and east. Openings and
@@ -23,8 +25,15 @@ def edges(ring):
     return zip(ring, ring[1:] + ring[:1])
 
 
+class Levelled(Forms):
+    """Slabs follow the recipe's `raise` like every other part."""
+
+    def slab(self, ring, z, tile, down=False, holes=()):
+        super().slab(ring, self.m.level(z), tile, down, holes)
+
+
 def ecs_west(m):
-    f = Forms(m)
+    f = Levelled(m)                             # `raise`: scan heights start 0.5 m below the building's seat
 
     def box(ring, z0, z1, tile, top=None, bottom=None, solid=False):
         for a, b in edges(ring):
@@ -369,4 +378,208 @@ def ecs_west(m):
     f.ramps()
 
 
-FORMS = {"ecs_west": ecs_west}
+# ---------------------------------------------------------------------- Engineering and Computer Science South
+def ecs_south(m):
+    """Three storeys of limestone with blue ribbon windows, behind a fan-shaped pavilion and a curved hall.
+
+    Heights: the 2018 scan, less the seat (0.68 m). South-west side: photo 69. South-east side: web
+    photo 29, confirmed as current by the owner. The north side is in no photo and repeats the ribbons.
+    """
+    f = Forms(m)
+    TOP, LOWROOF, HALL = 15.0, 6.2, 7.25
+    R1, R2, R3 = (1.7, 3.1), (6.1, 7.5), (10.5, 11.9)      # window bands
+    LIME = "lime"
+
+    def box(ring, z0, z1, tile, top=None):
+        for a, b in edges(ring):
+            f.wall(a, b, z0, z1, tile)
+        if top:
+            f.slab(ring, z1, top)
+
+    def ribbon(a, b, rows, base=BASE):
+        f.facade(a, b, TOP - .12, [(z0, z1, [span], "ribbon", 5.6, .12) for (z0, z1), span in rows], LIME, base=base,
+                 trim="silver")
+
+    def barrel(a, b, z, r, back=0.0):
+        """Half-round metal eave between two piers; `back` sets it behind the line a-b."""
+        length, u, n = side(a, b)
+        steps = 6
+        arc = [(r * math.cos(t), z + r * math.sin(t)) for t in (math.pi * (i / steps - .5) for i in range(steps + 1))]
+        ends = [[(along(p, u, n, 0, d - back), h) for d, h in arc] for p in (a, b)]
+        for i in range(steps):
+            f.flat([ends[0][i], ends[1][i], ends[1][i + 1], ends[0][i + 1]], "silver")
+        for points, flip in ((ends[0], True), (ends[1], False)):
+            for i in (0, 2, 4):
+                quad = [points[0], points[i + 1], points[i + 2], points[min(i + 3, steps)]] if i else points[:4]
+                if i == 4:
+                    quad = [points[0], points[5], points[6], points[6]]
+                f.flat(quad[::-1] if flip else quad, "zinc")
+
+    def doors(p, n, width=1.9, z=.03):
+        f.doors(p, (-n[1], n[0]), n, z=z, width=width, out=.06)
+
+    # ------------------------------------------------------------------ main block
+    WX, EX, SY = -54.3, 42.8, 39.1
+    TW = ((-41.4, -36.6), (1.7, 5.6))                        # glass stair towers on the south side
+    ribbon((WX, SY), (TW[0][0], SY), [(R2, (.8, 12.2)), (R3, (.8, 12.2))])
+    ribbon((TW[0][1], SY), (TW[1][0], SY), [(R3, (.3, 34.8))], LOWROOF - .1)
+    ribbon((TW[1][1], SY), (21.4, SY), [(R3, (5.0, 15.8))], LOWROOF - .1)
+    ribbon((21.4, SY), (EX, SY), [(R2, (.9, 20.8)), (R3, (0, 20.8))])
+    ribbon((EX, SY), (EX, 70.8), [(R2, (.8, 30.9)), (R3, (.8, 30.9))])
+    ribbon((EX, 70.8), (11.8, 70.8), [(R1, (.8, 28)), (R2, (.8, 28)), (R3, (.8, 28))])
+    f.wall((11.8, 70.8), (11.8, 80.2), BASE, TOP - .12, LIME)
+    ribbon((11.8, 80.2), (-36.6, 80.4), [(R1, (11, 47.6)), (R2, (11, 47.6)), (R3, (11, 47.6))])
+    f.wall((-36.6, 80.4), (-41.6, 80.4), BASE, .05, LIME)
+    f.glass((-36.6, 80.4), (-41.6, 80.4), .05, 7.5, "tower", 5)
+    f.glass((-36.6, 80.4), (-41.6, 80.4), 7.5, TOP - .12, "tower", 5)
+    doors((-39.36, 80.4), (0, 1))
+    f.wall((-41.6, 80.4), (-41.6, 71.2), BASE, TOP - .12, LIME)
+    ribbon((-41.6, 71.2), (WX, 71.2), [(R2, (.8, 11.9)), (R3, (.8, 11.9))])
+    ribbon((WX, 71.2), (WX, SY), [(R1, (.8, 31.3)), (R2, (.8, 31.3)), (R3, (.8, 31.3))])
+    doors((-52.62, SY), (0, -1), .95)
+    doors((-53.4, 71.2), (0, 1), .95)
+    for x0, x1 in TW:
+        y = SY - .7
+        f.wall((x0, SY), (x1, SY), LOWROOF - .1, TOP - .12, LIME)
+        f.glass((x0, y), (x1, y), LOWROOF, 10.4, "tower", 5)
+        f.glass((x0, y), (x1, y), 10.4, 14.6, "tower", 5)
+        for x, a, b in ((x0, SY, y), (x1, y, SY)):
+            f.glass((x, a), (x, b), LOWROOF, 10.4, "tower", 1)
+            f.glass((x, a), (x, b), 10.4, 14.6, "tower", 1)
+        f.slab(rect(x0, y, x1, SY), 14.6, "zinc")
+    outer = [(WX, SY), (EX, SY), (EX, 70.8), (11.8, 70.8), (11.8, 80.2), (-41.6, 80.4), (-41.6, 71.2), (WX, 71.2)]
+    f.coping(outer, TOP - .12, .12, "zinc", back=TOP - .4)
+    f.slab(outer, TOP - .4, "roof")
+    f.solid(outer, -1.2, TOP)
+    box(rect(6.0, 45.0, 10.5, 51.2), TOP - .4, 17.3, "cladding", "roof")
+
+    # ------------------------------------------------------------------ curved hall: two walls with a door between
+    first = [(-18.95, -1.2), (-14.5, -1.15), (-10.15, -.58), (-4.8, .95), (.21, 3.26)]
+    second = [(1.58, 4.11), (5.72, 6.68), (10.52, 10.82), (14.53, 15.7), (16.54, 18.71), (19.26, 25.04), (20.4, 28.67),
+              (21.2, 33.0), (21.41, 36.49), (21.4, SY)]
+    west = [(-18.3, 16.2), (-18.95, -1.2)]
+    for run in (west, first, second):
+        for a, b in zip(run, run[1:]):
+            _, u, n = side(a, b)
+            f.wall(a, b, BASE, HALL - .1, LIME)
+            c, d = along(a, u, n, 0, -.5), along(b, u, n, 0, -.5)
+            f.flat([(a, HALL - .1), (b, HALL - .1), (b, HALL), (a, HALL)], "zinc")
+            f.flat([(a, HALL), (b, HALL), (d, HALL), (c, HALL)], "zinc")
+            f.flat([(d, LOWROOF), (c, LOWROOF), (c, HALL), (d, HALL)], "lime_plain")
+    a, b = first[-1], second[0]                               # recessed side door under a metal hood
+    _, u, n = side(a, b)
+    c, d = f.niche(a, b, 0, LOWROOF, 1.6, tile="lime_plain", floor="concrete")
+    f.wall(a, b, BASE, 0, "lime_plain")
+    f.glass(c, d, .02, LOWROOF, "grid", 2)
+    f.flat([(c, LOWROOF), (d, LOWROOF), (d, HALL), (c, HALL)], "lime_plain")
+    for p, q in (((a, c)), ((d, b))):
+        f.flat([(p, LOWROOF), (q, LOWROOF), (q, HALL), (p, HALL)][::-1], "lime_plain")
+    doors(along(c, u, n, math.dist(a, b) / 2, 0), n, 1.3)
+    barrel(along(a, u, n, .05), along(b, u, n, -.05), 4.6, .7, back=-.1)
+
+    # ------------------------------------------------------------------ pavilion: stone piers in a fan, glass between, metal eaves
+    centre = (-20.6, 35.8)
+    line = [(-43.7, 36.58), (-43.06, 32.02), (-41.56, 27.86), (-39.05, 23.41), None,
+            (-34.66, 18.31), (-31.16, 15.68), (-26.65, 13.64), (-21.4, 12.3)]
+
+    def rock(a, u, n, w, z0, z1):
+        p, q = along(a, u, n, -w - .03, .04), along(a, u, n, w + .03, .04)
+        f.flat([(p, z0), (q, z0), (q, z1), (p, z1)], "rock")
+
+    def pier(p, u, n, top, half=.65, inward=3.2, ahead=.45, bands=(2.3, 4.7)):
+        ring = [along(p, u, n, -half, ahead), along(p, u, n, half, ahead), along(p, u, n, half, -inward),
+                along(p, u, n, -half, -inward)]
+        for i, (a, b) in enumerate(edges(ring)):
+            if i != 2:
+                f.wall(a, b, BASE, top, LIME)
+            else:
+                f.wall(a, b, LOWROOF, top, "lime_plain")
+            _, eu, en = side(a, b)
+            a1, b1 = along(a, eu, en, -.06, .06), along(b, eu, en, .06, .06)
+            f.flat([(a1, top), (b1, top), (b1, top + .14), (a1, top + .14)], "white")
+        cap = [along(p, u, n, -half - .06, ahead + .06), along(p, u, n, half + .06, ahead + .06),
+               along(p, u, n, half + .06, -inward - .06), along(p, u, n, -half - .06, -inward - .06)]
+        f.slab(cap, top + .14, "white")
+        front = along(p, u, n, 0, ahead)
+        for z in bands:
+            rock(front, u, n, half, z, z + .3)
+        rock(front, u, n, half, top - .8, top)
+        f.solid(ring, -1.2, top)
+
+    for p in filter(None, line):
+        d = math.dist(p, centre)
+        n = tuple((p[k] - centre[k]) / d for k in range(2))
+        pier(p, (-n[1], n[0]), n, 7.1)
+    for a, b in zip(line, line[1:]):
+        if a and b:
+            _, u, n = side(a, b)
+            c, d = along(a, u, n, 0, -.7), along(b, u, n, 0, -.7)
+            f.wall(c, d, BASE, .05, "lime_plain")
+            f.glass(c, d, .05, 5.5, "grid", 3)
+            barrel(along(a, u, n, .55), along(b, u, n, -.55), 5.75, .7, back=.45)
+    # last bay runs into the hall's west wall
+    a, b = (-21.4, 13.0), (-18.5, 13.0)
+    f.wall(a, b, BASE, .05, "lime_plain")
+    f.glass(a, b, .05, LOWROOF, "grid", 3)
+
+    # entrance: two pairs of doors behind a porch of four piers and two eaves
+    p, q = (-42.27, 20.31), (-37.38, 15.02)
+    length, u, n = side(p, q)
+    at = lambda t, d=0: along(p, u, n, t, d)
+    for t in (.65, length - .65):
+        pier(at(t), u, n, 5.85, inward=1.5, ahead=0)
+        front = at(t, .05)
+        for size, tile, lift in ((.44, "frame", 0), (.29, "white", .02)):
+            f.flat([(along(front, u, n, 0, lift), 3.55 - size), (along(front, u, n, size, lift), 3.55),
+                    (along(front, u, n, 0, lift), 3.55 + size), (along(front, u, n, -size, lift), 3.55)], tile)
+    barrel(at(1.2), at(length - 1.2), 4.45, .62, back=.35)
+    barrel(at(1.4), at(length - 1.4), 5.75, .66, back=1.7)
+    back = 4.1
+    f.flat([(at(1.2, -.4), 3.83), (at(length - 1.2, -.4), 3.83), (at(length - 1.2, -back), 3.83), (at(1.2, -back), 3.83)][::-1],
+           "soffit")
+    f.flat([(at(1.2, -.4), 5.07), (at(length - 1.2, -.4), 5.07), (at(length - 1.2, -1.8), 5.1), (at(1.2, -1.8), 5.1)], "zinc")
+    f.flat([(at(.4, -1.8), 5.0), (at(length - .4, -1.8), 5.0), (at(length - .4, -1.8), LOWROOF), (at(.4, -1.8), LOWROOF)],
+           "lime_plain")
+    f.glass(at(.6, -back), at(length - .6, -back), .02, 3.83, "grid", 3)
+    f.pave(-41.6, 17.6, -37.4, 21.6, "concrete", lift=.06)
+    for t in (length / 2 - 1.35, length / 2 + 1.35):
+        doors(at(t, -back), n, z=.05)
+    for t, sign in ((.55, 1), (length - .55, -1)):            # side walls of the porch
+        a, b = (at(t, -back), at(t, -1.5)) if sign > 0 else (at(t, -1.5), at(t, -back))
+        f.wall(a, b, BASE, 5.0, "lime_plain")
+        f.wall(b, a, BASE, LOWROOF, "lime_plain")
+
+    # low roof over the pavilion and the hall
+    inner = [along(s, *side(s, e)[1:], 0, -.45) for s, e in zip(line[:3], line[1:4])]
+    roof = [(-43.2, SY), *inner, (-38.7, 23.3), at(0, -1.8), at(length, -1.8), (-34.3, 18.6), (-31.0, 16.1), (-26.6, 14.1),
+            (-21.4, 12.8), (-18.6, 13.0), (-18.9, -.8), (-10.2, -.2), (0, 3.6), (1.5, 4.5), (5.4, 7.1), (10.2, 11.2),
+            (14.1, 16.0), (18.8, 25.2), (20.9, 36.5), (20.9, SY)]
+    f.slab(roof, LOWROOF, "roof")
+    f.wall((-43.2, SY), (-43.6, 36.6), BASE, LOWROOF, "lime_plain")
+    g = -1.2
+    f.solid([(-43.2, SY), (-43.0, 36.6), (-42.4, 32.2), (-40.9, 28.2), at(.5, -back), at(length - .5, -back), (-31.0, 16.3),
+             (-26.5, 14.3), (-21.4, 13.0), (-18.6, 13.0), (-18.95, -1.2), *first[1:], *second], g, LOWROOF)
+
+    # ------------------------------------------------------------------ east door and the sign wall by the road
+    doors((EX, 54.75), (1, 0))
+    barrel((EX, 53.0), (EX, 56.5), 3.6, .75, back=-.35)
+    a, b = (-52.0, 13.7), (-47.0, 7.7)
+    length, u, n = side(a, b)
+    ring = [a, b, along(b, u, n, 0, -.5), along(a, u, n, 0, -.5)]
+    foot = min(m.ground(a), m.ground(b))
+    top = foot + 1.95
+    box(ring, foot - .5, top, LIME)
+    cap = [along(a, u, n, -.08, .08), along(b, u, n, .08, .08), along(b, u, n, .08, -.58), along(a, u, n, -.08, -.58)]
+    for p, q in edges(cap):
+        f.flat([(p, top), (q, top), (q, top + .12), (p, top + .12)], "rock")
+    f.slab(cap, top + .12, "rock")
+    f.solid(ring, foot - .5, top)
+    s, e = along(a, u, n, .8, .02), along(b, u, n, -.4, .02)
+    f.flat([(s, foot + .45), (e, foot + .45), (e, foot + 1.7), (s, foot + 1.7)], "rock")
+    middle = along(a, u, n, length / 2 + .2, .04)
+    f.letters("ENGINEERING", middle, n, foot + 1.2, .32, 2.6, "letters")
+    f.letters("& COMPUTER SCIENCE COMPLEX", middle, n, foot + .65, .32, 5.4, "letters")
+    f.ramps()
+
+
+FORMS = {"ecs_west": ecs_west, "ecs_south": ecs_south}

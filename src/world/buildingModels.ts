@@ -62,7 +62,7 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
           else familyMaps.set(sharedUrl, mat.map);
         }
         if (atlas) {
-          m.material = campusMaterial(mat, slug);
+          m.material = campusMaterial(mat);
           m.receiveShadow = !(m.material instanceof THREE.MeshBasicMaterial);
         } else if (!mat.map) {
           applyPbr(mat);
@@ -76,10 +76,9 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
   return out;
 }
 
-function campusMaterial(material: THREE.MeshStandardMaterial, slug: string): THREE.Material {
+function campusMaterial(material: THREE.MeshStandardMaterial): THREE.Material {
   if (material.name.startsWith('CampusAtlas_glass')) {
-    if (!material.transparent && !material.name.includes('glassWarm') &&
-        slug !== 'engineering_and_computer_science_west') {
+    if (!material.transparent && !material.name.includes('glassWarm')) {
       return reflectiveWindows(material);
     }
     material.envMapIntensity = /glassWarm|glassLobby/.test(material.name) ? 1.35 : 2.6;
