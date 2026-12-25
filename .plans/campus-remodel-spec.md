@@ -153,6 +153,14 @@ One design (`blender/campus_village.py`) on buildings 15, 16, 19, 20, 21 and 23.
 - Unverified: the end walls, and that the far long side matches the photographed one (the scan shows the same roof there).
 - Buildings 14, 17, 18, 22 and the Phase 2 clubhouse have different roofs in the scan and no photo yet. Phases 1, 3, 4 and 8 also still need photos.
 
+## University Village buildings 24, 25, 27, 29, 30 and 31, modelled 2026-12-25
+
+A three-storey middle with paired gables between two-storey wings (`village_wings` in `blender/campus_village.py`). Web photo 16 was confirmed by the owner, who was not sure of the phase; the scan has this two/three-storey shape only on these six buildings. They come in two sizes: 25, 27, 30 ("stepped") and 24, 29, 31 ("straight").
+
+- About 2,050 triangles each on the shared `university_village` sheet; every measured nearby view draws fewer triangles than with the old models.
+- Unverified: both kinds of stair, the end walls and the outer corners, which the photo does not show.
+- Buildings 26 and 28 beside them are a plain two-storey type in the scan and still need a photo.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.
