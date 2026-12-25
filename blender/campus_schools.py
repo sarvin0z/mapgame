@@ -57,11 +57,11 @@ def massing(f, blocks, walls, skip=(), parapet=.8, cope="white"):
     return shown
 
 
-def entrances(f, shown, frame, reach=1.6):
-    """A framed pair of doors where the map has an entrance on one of the walls."""
+def entrances(f, shown, frame, reach=1.6, own=()):
+    """A framed pair of doors where the map has an entrance on one of the walls, except `own` points."""
     used = []
     for x, y, kind, _ in CAMPUS_ENTRANCES:
-        if kind == "emergency" or not shown:
+        if kind == "emergency" or not shown or any(math.dist((x, y), q) < 1 for q in own):
             continue
         a, b = min(shown, key=lambda e: f.m.segment_distance((x, y), *e))
         length, u, n = side(a, b)
@@ -77,7 +77,7 @@ def entrances(f, shown, frame, reach=1.6):
         f.doors(along(a, u, n, s, .3), u, n, z=.03, width=2.0, out=.04, height=2.45)
 
 
-def dark_glass(f, a, b, z0, z1, columns, rows=1, out=0.0, gap=.07):
+def dark_glass(f, a, b, z0, z1, columns, rows=1, out=0.0, gap=.07, tile="curtain"):
     """Bronze-framed glazing: one dark backing with plain panes just in front of it."""
     length, u, n = side(a, b)
     at = lambda t, d: along(a, u, n, t, out + d)
@@ -87,7 +87,7 @@ def dark_glass(f, a, b, z0, z1, columns, rows=1, out=0.0, gap=.07):
         for j in range(rows):
             lo, hi = z0 + (z1 - z0) * j / rows + gap, z0 + (z1 - z0) * (j + 1) / rows - gap
             # The middle of one painted pane, clear of its frame.
-            f.m.quad("storefront", [(l, lo), (r, lo), (r, hi), (l, hi)], ((.29, .4), (.46, .4), (.46, .6), (.29, .6)))
+            f.m.quad(tile, [(l, lo), (r, lo), (r, hi), (l, hi)], ((.29, .4), (.46, .4), (.46, .6), (.29, .6)))
 
 
 def clipped(spans, start, end):
@@ -101,7 +101,7 @@ def jindal(m):
 
     The 2013 photo shows the south-west corner. Every block and roof height is from the 2018 scan.
     Sides without a photograph repeat the wing's windows.
-    The 2014 addition on the east is from a photo of its north-east corner.
+    The 2014 addition on the east is from a photos of its two east corners.
     """
     f = Forms(m)
     CX, CY, R, DRUM = 229.6, -114.6, 9.5, 10.3
@@ -146,7 +146,7 @@ def jindal(m):
             return addition(a, b, foot, top)
         if name == "lobby":
             f.wall(a, b, foot, .1, "concrete")
-            return dark_glass(f, a, b, .1, 4.9, max(1, round(length / 1.9)), 2)
+            return dark_glass(f, a, b, .1, 4.9, max(1, round(length / 1.9)), 2, tile="storefront")
         rows = []
         if length > 5:
             rows = [(z0, z1, bays(length, 3.5, 1.35, 1.0), "curtain", 3.5, .35) for z0, z1 in floors[top]]
@@ -177,26 +177,35 @@ def jindal(m):
 
     # Smooth stone bands, rough stone between them and tall narrow windows.
     STOREYS = ((.7, 4.6), (5.5, 8.7), (9.8, 13.1), (13.9, 17.1))
-    LEVELS = [z for pair in STOREYS for z in pair]
-    PROJECTING = [(15.6, 23.2), (27.3, 35.4), (39.4, 47.4), (52.0, 59.5), (63.0, 70.4)]  # metres from the north end
+# East side, in metres from its south end (photo 9; the last 15 m repeat the first).
+    PROJECTING = [(3.0, 11.5), (14.9, 23.0), (27.2, 35.5), (39.0, 47.3), (51.0, 58.9)]
+    THIRD_ROW = [(2.2, 3.3), (4.9, 6.0), (7.1, 9.4), (10.8, 12.0), (14.5, 15.6), (17.1, 18.2), (26.4, 27.5),
+                   (29.0, 30.1), (31.2, 33.4), (34.8, 35.8), (38.3, 39.3), (40.8, 41.8), (42.9, 45.0),
+                   (46.5, 47.5), (49.9, 50.9), (61.8, 62.9), (64.5, 65.6), (66.7, 69.0), (70.4, 71.6)]
+    FOURTH_ROW = [(1.0, 3.3), (4.9, 6.0), (7.1, 8.2), (10.8, 11.9), (13.2, 14.4), (15.9, 16.9), (25.2, 27.4),
+                   (28.9, 30.0), (31.1, 32.2), (34.7, 35.8), (37.1, 39.2), (40.8, 41.8), (42.9, 44.0),
+                   (46.5, 47.5), (48.8, 50.9), (60.6, 62.9), (64.5, 65.6), (66.7, 67.8), (70.4, 71.5)]
 
     def addition(a, b, foot, top):
         length, u, n = side(a, b)
         flat = lambda t0, t1, z0, z1, tile: f.flat(
             [(along(a, u, n, t), z) for t, z in ((t0, z0), (t1, z0), (t1, z1), (t0, z1))], tile)
-        north, east = n[1] > .9, n[0] > .9
-        start, slot, corner = 0, None, None
+        north, east, south = n[1] > .9, n[0] > .9, n[1] < -.9
+        start, slot, corner, low = 0, None, None, 9  # low: first storey of the tall window
         slits = [(s, s + 1.15) for k in range(int(length // 5.2) + 1) for s in (k * 5.2 + 1.3, k * 5.2 + 3.4)]
         if north:
             start = 394.08 - a[0]
-            slot, corner = (12.9, 16.3), (.4, 5.2)
+            slot, corner, low = (12.9, 16.3), (.4, 5.2), 1
             rows = [[], [], [(6.0, 7.3), (17.5, 18.7), (21.0, 22.2)], [(6.0, 7.3), (17.5, 18.7), (21.0, 22.2)]]
         elif east:
-            slot = (length - 52.0, length - 48.4)
-            hidden = [(length - e - .4, length - s + .4) for s, e in PROJECTING]
-            clear = [w for w in slits if not any(w[1] > s and w[0] < e for s, e in hidden)]
-            corner = (length - 6.0, length - .4)
-            rows = [[w for w in clear if w[1] < corner[0] - .5], clear, slits, slits]
+            slot, corner, low = (19.4, 24.0), (length - 6.0, length - .4), 2
+            rows = [[], [(23.4, 24.4), (length - 12.6, length - 11.5), (length - 6.6, length - 5.5)], THIRD_ROW,
+                    FOURTH_ROW]
+        elif south:
+            slot, low = (length - 16.0, length - 12.6), 0
+            rows = [[(length - e, length - s) for s, e in spans] for spans in (
+                (), ((6.0, 7.1), (10.5, 11.7), (17.6, 18.8)), ((6.0, 7.1), (9.3, 10.4), (18.9, 20.1)),
+                ((6.0, 7.1), (10.5, 11.7), (18.9, 20.1)))]
         else:
             rows = [slits] * 4
         flat(0, length, foot, max(foot, .7), "taupe") if foot < .7 else None
@@ -204,14 +213,15 @@ def jindal(m):
         if whole and whole[0][1] - whole[0][0] < .3:
             whole = None
         pieces = [(0, whole[0][0]), (whole[0][1], length)] if whole else [(0, length)]
+        low = low if whole else 3
         for z0, z1 in zip([4.6, 8.7, 13.1, 17.1], [5.5, 9.8, 13.9, top]):
-            for t0, t1 in pieces if 5 < z0 < 17 and not (east and z0 < 9) else [(0, length)]:
+            for t0, t1 in pieces if STOREYS[low][1] <= z0 < 17 else [(0, length)]:
                 if z1 > foot:
                     flat(t0, t1, max(z0, foot), z1, "paving")
         for k, (z0, z1) in enumerate(STOREYS):
             if z0 < foot:
                 continue
-            tall = whole and k >= (2 if east else 1)
+            tall = whole and k >= low
             spans = clipped(rows[k], start, start + length)
             if tall:
                 spans = [w for w in spans if w[1] < whole[0][0] - .3 or w[0] > whole[0][1] + .3] + whole
@@ -228,11 +238,11 @@ def jindal(m):
             f.wall(along(a, u, n, t), b, z0, z1, "stone")
         if whole:
             s, e = whole[0]
-            z0 = LEVELS[4] if east else LEVELS[2]
-            dark_glass(f, along(a, u, n, s), along(a, u, n, e), z0, 17.1, max(1, round((e - s) / 1.1)), 4 if east else 6)
+            z0 = STOREYS[low][0]
+            dark_glass(f, along(a, u, n, s), along(a, u, n, e), z0, 17.1, max(1, round((e - s) / 1.1)), 7 - 2 * low if low else 8)
 
     shown = massing(f, blocks, walls)
-    entrances(f, shown, "white")
+    entrances(f, shown, "white", own=((393.36, -105.55), (378.38, -129.76)))
     # The mapped entrance on the curve is a pair of doors in the glazing of the nearest bay.
     a, b = min(curved_glass, key=lambda e: math.dist((221.93, -119.23), [(e[0][k] + e[1][k]) / 2 for k in range(2)]))
     length, u, n = side(a, b)
@@ -251,9 +261,9 @@ def jindal(m):
     f.box(376, -130.0 + 1.2, 381, -121, 18.3, 22.0, "silver", collide=False)
 
     # Two-storey bays standing out from the addition's long east side.
-    face = lambda t: along((394.08, -55.63), (-.0144, -.9999), (.9999, -.0144), t)
+    face = lambda t, d=0: along((393.01, -129.95), (.0144, .9999), (.9999, -.0144), t, d)
     for s, e in PROJECTING:
-        a, b = face(e), face(s)
+        a, b = face(s), face(e)
         _, u, n = side(a, b)
         c, d = along(a, u, n, 0, 1.1), along(b, u, n, 0, 1.1)
         for p, q in ((a, c), (c, d), (d, b)):
@@ -262,8 +272,19 @@ def jindal(m):
         f.flat([(c, 9.5), (d, 9.5), (b, 9.5), (a, 9.5)], "paving")
         f.solid(ccw([a, c, d, b]), BASE + .4, 9.5)
         for z0, z1 in ((.9, 4.4), (5.5, 8.6)):
-            for t in (.9, e - s - 2.0):
-                dark_glass(f, along(c, u, n, t), along(c, u, n, t + 1.1), z0, z1, 1, 1, out=.02)
+            dark_glass(f, along(c, u, n, 5.3), along(c, u, n, 6.4), z0, z1, 1, 1, out=.02)
+            for p, q in ((a, c), (d, b)):
+                _, v, w = side(p, q)
+                dark_glass(f, along(p, v, w, .3), along(p, v, w, .8), z0, z1, 1, 1, out=.02)
+    for t in (13.2, 37.2, 61.0):  # rainwater pipes
+        ring = [face(t, .02), face(t, .22), face(t + .2, .22), face(t + .2, .02)]
+        for a, b in list(zip(ring, ring[1:])):
+            f.flat([(a, .1), (b, .1), (b, 17.4), (a, 17.4)][::-1], "white")
+    # Side door under a thin canopy, and the doors at the foot of the south stair window.
+    ring = ccw([face(23.2), face(23.2, 1.7), face(27.1, 1.7), face(27.1)])
+    f.prism(ring, 3.55, 3.75, "white", roof="white", collide=False, bottom=True, soffit="white")
+    f.doors(face(24.5 + .5), (.0144, .9999), (.9999, -.0144), z=.03, width=1.9, out=.05, height=2.45)
+    f.doors((378.72, -129.77), (.9999, -.0131), (-.0131, -.9999), z=.03, width=1.9, out=.08, height=2.45)
 
     # Glass upper floor on round columns, open below as the way into the courtyard.
     raised = ccw([(338.91, -39.24), (338.78, -46.85), (341.52, -47.35), (357.21, -50.2), (357.6, -55.02), (379.82, -55.2),
@@ -282,7 +303,7 @@ def jindal(m):
         t = 0
         for s, e in spans:
             f.wall(along(a, u, n, t), along(a, u, n, s), SILL, HEAD, "stucco")
-            dark_glass(f, along(a, u, n, s), along(a, u, n, e), SILL, HEAD, round((e - s) / 1.25), 1, out=-.12)
+            dark_glass(f, along(a, u, n, s), along(a, u, n, e), SILL, HEAD, round((e - s) / 1.25), 1, out=-.12, tile="storefront")
             t = e
         f.wall(along(a, u, n, t), b, SILL, HEAD, "stucco")
         f.wall(a, b, HEAD, TOP, "paving", scale=20)
