@@ -325,6 +325,183 @@ def jindal(m):
     f.ramps()
 
 
+# ---------------------------------------------------------------------- Charles and Nancy Davidson Building
+def davidson(m):
+    """Metal-and-glass upper floor overhanging a smooth stone base, round a closed courtyard.
+
+    Newer than the laser scan. Sizes are measured from the August 2026 photo of the south-west corner,
+    scaled so the stone base stands on the mapped outline. The other sides repeat the ones it shows.
+    """
+    f = Forms(m)
+    # Metres east and north of the base's south-west corner, along the building's own axes.
+    at = lambda e, n: (404.14 + .99991 * e + .01355 * n, -128.42 - .01355 * e + .99991 * n)
+    F = m.ground(at(0, 0)) + .05  # ground floor, level with the ground beside the base
+    SILL, HEAD, UNDER, TOP, BLOCK = F + 4.12, F + 6.84, F + 7.57, F + 14.07, F + 9.3
+    E, N, INNER, SOUTH, NORTH = 70.8, 71.1, 48.68, -15.17, 84.9
+    ring = lambda e0, n0, e1, n1: [at(e0, n0), at(e1, n0), at(e1, n1), at(e0, n1)]
+    court = ring(14.45, 22.4, 49.55, 50.1)
+    PAIR = ((.257, .035), (.737, .035), (.737, .965), (.257, .965))    # two panes of the blue glazing
+    TRIPLE = ((.737, .035), (.095, .035), (.095, .5), (.737, .5))      # two wide panes and a narrow one
+
+    def face(a, b):
+        length, u, n = side(a, b)
+
+        def flat(t0, t1, z0, z1, tile, out=0.0, uv=None):
+            p, q = along(a, u, n, t0, out), along(a, u, n, t1, out)
+            pts = [(p, z0), (q, z0), (q, z1), (p, z1)]
+            m.quad(tile, pts, uv) if uv else f.flat(pts, tile)
+        return length, u, n, flat
+
+    def upper(a, b, first=.35, fins=True):
+        length, u, n, flat = face(a, b)
+        f.wall(a, b, UNDER, TOP, "silver", scale=6.5)
+        pitch = 2.73
+        for k in range(int((length - first - 1.8) // pitch) + 1):
+            t = first + k * pitch
+            flat(t, t + 1.76, UNDER + .12, TOP - 1.05, "blue", .03, PAIR)
+            for s in (t + .88, t + 1.8) if fins else ():
+                l, r = s - .05, s + .05
+                flat(l, r, UNDER + .1, TOP - .1, "steel", .24)
+                for v, w in (((l, 0), (l, .24)), ((r, .24), (r, 0))):
+                    f.flat([(along(a, u, n, *v), UNDER + .1), (along(a, u, n, *w), UNDER + .1),
+                            (along(a, u, n, *w), TOP - .1), (along(a, u, n, *v), TOP - .1)], "steel")
+
+    def joints(flat, t0, t1, z0, z1, step=1.4):
+        z = z0
+        while z < z1 - .3:
+            flat(t0, t1, z, z + .035, "soffit", .012)
+            z += step
+
+    def base(a, b, top, first=1.0, last=None, deep=False):
+        """Smooth stone with a wide window in every bay and a narrow slit below its left edge."""
+        length, u, n, flat = face(a, b)
+        stop = length if last is None else last
+        starts = [first + 2.81 * k for k in range(int((stop - first - 2.3) // 2.81) + 1)]
+        plain = lambda t0, t1, z0, z1: flat(t0, t1, z0, z1, "roof")
+        plain(0, stop, BASE, SILL)
+        joints(flat, 0, stop, F + 1.35, SILL)
+        for t in starts:
+            flat(t, t + .37, F + .14, SILL, "blue", .03, ((.3, .1), (.45, .1), (.45, .45), (.3, .45)))
+        if not deep:
+            plain(0, stop, SILL, top)
+            for t in starts:
+                flat(t, t + 2.24, SILL, HEAD, "blue", .03, TRIPLE)
+            return
+        plain(0, stop, HEAD, top)
+        t = 0
+        for s in starts:
+            plain(t, s, SILL, HEAD)
+            c, d = f.niche(along(a, u, n, s), along(a, u, n, s + 2.24), SILL, HEAD, .25, tile="soffit", floor="roof")
+            m.quad("blue", [(c, SILL), (d, SILL), (d, HEAD), (c, HEAD)], TRIPLE)
+            t = s + 2.24
+        plain(t, stop, SILL, HEAD)
+
+    # ---- stone base
+    GLASS = 35.46
+    base(at(0, 0), at(INNER, 0), UNDER, 1.14, GLASS, deep=True)
+    dark_glass(f, at(GLASS, 0), at(INNER, 0), BASE, UNDER, 8, 2, tile="storefront")
+    _, u, n = side(at(0, 0), at(1, 0))
+    f.doors(at(41.9, 0), u, n, z=F + .03, width=2.0, out=.08, height=2.45)
+    # West side: dark corner glazing over brown slats, then stone behind the glass link.
+    a, b = at(0, N), at(0, 0)
+    length, u, n, flat = face(a, b)
+    SLATS = 11.5
+    base(a, b, UNDER, 1.0, length - SLATS)
+    flat(length - SLATS, length, BASE, SILL, "taupe")
+    for k in range(7):
+        flat(length - SLATS, length - .25, F + .35 + k * .54, F + .5 + k * .54, "ink", .012)
+    flat(length - .25, length, BASE, SILL, "roof", .015)
+    dark_glass(f, along(a, u, n, length - SLATS), b, SILL, HEAD, 6, tile="storefront")
+    flat(length - SLATS, length, HEAD, UNDER, "roof")
+    base(at(E, 0), at(E, N), UNDER)
+    base(at(INNER, N), at(0, N), UNDER)
+    f.solid(ring(0, 0, E, N), BASE + .4, UNDER)
+
+    # ---- metal upper floor
+    box = ring(-2.45, -5.5, E, N)
+    for i, (a, b) in enumerate(edges(box)):
+        upper(a, b)
+    for a, b in edges(court[::-1]):
+        base(a, b, UNDER)
+        upper(a, b, fins=False)
+    f.coping(box, TOP - .14, .14, "steel", back=TOP - .5)
+    f.slab(box, TOP - .5, "roof", holes=[court])
+    lip = [at(-2.45, -5.5), at(E, -5.5), at(E, 0), at(0, 0), at(0, N), at(-2.45, N)]
+    f.slab(lip, UNDER, "rail", down=True)
+    f.solid(box, UNDER, TOP)
+    for k in range(9):  # recessed lights in the overhang
+        for e, w in ((1.5 + 4.2 * k, -1.5), (1.5 + 4.2 * k, -4.1)):
+            c = [at(e, w), at(e, w + .22), at(e + .22, w + .22), at(e + .22, w)]
+            f.flat([(p, UNDER - .015) for p in c], "white")
+
+    # ---- plain stone blocks at the two east corners; the south one carries the roof terrace
+    a, b, c, d = at(INNER, 0), at(INNER, SOUTH), at(E, SOUTH), at(E, 0)
+    for p, q in ((a, b), (b, c), (c, d)):
+        length, u, n, flat = face(p, q)
+        flat(0, length, BASE, BLOCK, "roof")
+        joints(flat, 0, length, F + 1.35, BLOCK)
+        if (p, q) == (b, c):
+            for k in range(5):
+                t = 6.6 + 3.03 * k
+                flat(t, t + .36, F + 5.6, BLOCK - .3, "ink", .03)
+                l, r = along(p, u, n, t + .05), along(p, u, n, t + .31)
+                L, R = along(l, u, n, 0, 1.2), along(r, u, n, 0, 1.2)
+                for z, pts in ((BLOCK - .02, (l, r, R, L)), (BLOCK + .1, (L, R, r, l))):
+                    f.flat([(v, z) for v in pts], "rail")
+                for v, w in ((l, L), (L, R), (R, r)):
+                    f.flat([(v, BLOCK - .02), (w, BLOCK - .02), (w, BLOCK + .1), (v, BLOCK + .1)], "rail")
+            flat(length - 1.6, length, F + 5.6, BLOCK - .1, "blue", .03, PAIR)
+        elif (p, q) == (c, d):
+            flat(0, 3.2, F + 5.6, BLOCK - .1, "blue", .03, PAIR)
+    south = [a, b, c, d]
+    f.coping([b, c, d, a], BLOCK - .1, .1, "roof", back=BLOCK - .6)
+    f.slab(south, BLOCK - .6, "concrete")
+    f.solid(south, BASE + .4, BLOCK)
+    # Rail round the terrace.
+    line = [at(INNER + .5, -5.5), at(INNER + .5, SOUTH + .8), at(E - .5, SOUTH + .8), at(E - .5, -5.5)]
+    for p, q in zip(line, line[1:]):
+        length, u, n, flat = face(p, q)
+        back = lambda t0, t1, z0, z1: f.flat([(along(p, u, n, t, -.03), z) for t, z in
+                                              ((t1, z0), (t0, z0), (t0, z1), (t1, z1))], "steel")
+        for draw in (lambda *v: flat(*v, "steel"), back):
+            draw(0, length, BLOCK + .95, BLOCK + 1.03)
+            for k in range(int(length // 2) + 1):
+                draw(k * 2, k * 2 + .07, BLOCK - .6, BLOCK + .95)
+    # Slatted steel pergola against the upper floor.
+    e0, e1, n0, n1, z = INNER + .6, INNER + 8.4, -11.6, -5.5, F + 12.6
+    for k in range(13):
+        s = n0 + (n1 - n0) * k / 12.5
+        p, q, r, t = at(e0, s), at(e1, s), at(e1, s + .16), at(e0, s + .16)
+        f.flat([(p, z), (q, z), (q, z + .22), (p, z + .22)], "rail")
+        f.flat([(r, z), (t, z), (t, z + .22), (r, z + .22)], "rail")
+        f.flat([(t, z), (r, z), (q, z), (p, z)], "rail")
+        f.flat([(p, z + .22), (q, z + .22), (r, z + .22), (t, z + .22)], "steel")
+    for e in (e0 + .8, e1 - .8):
+        x, y = at(e, n0 + .8)
+        f.box(x - .08, y - .08, x + .08, y + .08, BLOCK - .6, z, "steel", roof=None, collide=False)
+
+    north = ring(INNER, N, E, NORTH)
+    for p, q in edges(north)[1:]:
+        base(p, q, BLOCK)
+    f.coping(north, BLOCK - .1, .1, "roof", back=BLOCK - .5)
+    f.slab(north, BLOCK - .5, "roof")
+    f.solid(north, BASE + .4, BLOCK)
+
+    # ---- entrance canopy, carrying the overhang's soffit forward
+    f.prism(ring(34.7, -12.8, 43.9, -5.5), UNDER, UNDER + .65, "roof", roof="roof", bottom=True, soffit="rail")
+
+    # ---- glass link to the Jindal School, clear of the ground
+    z0, z1 = F + 2.6, F + 7.1
+    link = ring(-9.75, 13.4, 0, 18.4)
+    for p, q in (link[:2], link[2:]):
+        dark_glass(f, p, q, z0, z1, 7, 2, tile="curtain")
+    f.slab(link, z1, "roof")
+    f.slab(link, z0, "rail", down=True)
+    f.solid(link, z0, z1)
+    f.ramps()
+
+
 FORMS = {
+    "charles_and_nancy_davidson_building": davidson,
     "naveen_jindal_school_of_management": jindal,
 }

@@ -96,6 +96,15 @@ Not done: pond edges, pond fountains and creek banks (they wait for the ground f
 
 **Jindal School addition, 2026-12-24.** From a photo of the north-east corner the owner confirmed as current: smooth stone bands with rough stone between, narrow windows, tall stair window, corner glass, two-storey bays along the east side, and a glass upper floor on round columns that is open below as the way into the courtyard. The south end and east side were then corrected from a second confirmed photo: window spacing, bay sizes, south stair window with doors at its foot, side-door canopy and rainwater pipes. Whole building now about 9,800 triangles (27,190 before the remodel). The cart drives under the glass floor and through the courtyard. Unverified: the addition's west side and the last 15 m of its east side's upper windows.
 
+**Charles and Nancy Davidson Building (web photo 10).** It had no model before, only a plain box. The
+August 2026 photo of the south-west corner was solved for camera position, with the stone base placed on
+the mapped outline; that gives an upper floor 5.5 m proud on the south and 2.5 m on the west, a base 7.6 m
+high and a roof at 14.1 m. Built: metal upper floor with paired windows and fins, stone base with wide
+windows and slits, slatted west corner, dark glass entrance, canopy, roof terrace with pergola, glass link
+to the Jindal School (a cart fits under it). About 3,100 triangles, no added draw calls or textures. The
+owner said "I think so" when asked if it was this building. Unverified: north and east sides, courtyard,
+north-east block, the link's width and depth, and how the finished building differs from the photo.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

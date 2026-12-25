@@ -152,6 +152,8 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   // Finished (2026): the Athenaeum's Performance Hall and Music Building beside the museum.
   'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 21, levels: 4 },
   'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
+  // Opened 2026, so not in the laser scan: height measured from a photo.
+  'Charles and Nancy Davidson Building': { h: 15.9 },
   // Three storeys, taller than the Union it adjoins, all glass in a grey frame.
   'Comets LANding': { style: 'cometsGlass', levels: 3, h: 15.5 },
   // Main roof heights measured in the 2018 USGS laser scan.

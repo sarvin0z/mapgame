@@ -39843,6 +39843,76 @@
       }
     },
     {
+      "id": "r21294104",
+      "name": "Charles and Nancy Davidson Building",
+      "slug": "charles_and_nancy_davidson_building",
+      "outer": [
+        [
+          404.14,
+          -128.42
+        ],
+        [
+          405.12,
+          -57.3
+        ],
+        [
+          453.81,
+          -57.97
+        ],
+        [
+          453.99,
+          -44.17
+        ],
+        [
+          476.09,
+          -44.48
+        ],
+        [
+          474.71,
+          -144.55
+        ],
+        [
+          452.61,
+          -144.25
+        ],
+        [
+          452.83,
+          -129.08
+        ]
+      ],
+      "holes": [
+        [
+          [
+            419.26,
+            -78.51
+          ],
+          [
+            454.37,
+            -78.92
+          ],
+          [
+            454.03,
+            -106.65
+          ],
+          [
+            418.93,
+            -106.24
+          ]
+        ]
+      ],
+      "priority": 74,
+      "h": 11.8,
+      "levels": 3,
+      "recipe": {
+        "atlasModel": {
+          "form": "charles_and_nancy_davidson_building",
+          "atlasFamily": "university_commons",
+          "atlasSize": 2048,
+          "access": []
+        }
+      }
+    },
+    {
       "id": "w280324649",
       "name": "Physics Building",
       "slug": "physics_building",
