@@ -113,6 +113,13 @@ into empty slots of the `canyon_creek` sheet, still 1024 px. About 3,800 triangl
 draw calls in views of it. The canopy OSM maps separately is no longer drawn twice. Unverified: courtyard,
 north ends, west side; the west balconies are drawn as shelves in front of glass, not as real recesses.
 
+**Bioengineering and Sciences Building, north side (web photo 13).** Camera solved from the scan to about
+0.4 m. Added the tall stone end wall, the glass north wall with three upright blades, the open stone frame
+and the steel stair beside it (landings every 2.5 m up to the roof, as the scan shows), upright blades on
+the courtyard glass, and one low window in the north-west block. The stair is solid to the cart up to 5 m.
+4,137 triangles in all; draw calls unchanged. Unverified: west side, courtyard ends, the grey steel frame
+at the far right of the photo (not modelled).
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

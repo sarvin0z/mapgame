@@ -506,11 +506,70 @@ def davidson(m):
 
 
 # ---------------------------------------------------------------------- Bioengineering and Sciences Building
+def outside_stair(f, F, low, top, stone):
+    """The laboratory wing's open steel stair, beside a tall stone frame with sky through it."""
+    f.box(58.6, 664.3, 60.4, 665.9, BASE, F + 18.3, stone, roof=None)
+    f.box(58.6, 657.6, 60.4, 665.9, F + 18.3, top, stone, roof="trim", bottom=True, soffit=stone)
+    f.box(58.6, 655.5, 60.4, 657.6, low, top, stone, roof="trim", collide=False)
+
+    def both(points, tile):
+        f.flat(points, tile)
+        f.flat(points[::-1], tile)
+
+    def rail(p, q, closed=False):
+        """A guard from p to q, each (x, y, floor height): a solid panel, or two bars and end posts."""
+        def band(z0, z1):
+            both([((p[0], p[1]), p[2] + z0), ((q[0], q[1]), q[2] + z0), ((q[0], q[1]), q[2] + z1),
+                  ((p[0], p[1]), p[2] + z1)], "trim")
+        if closed:
+            return band(0, 1.05)
+        for z in (.35, .68, 1.0):
+            band(z, z + .07)
+        length = math.dist(p[:2], q[:2])
+        count = max(1, round(length / 1.3))
+        for k in range(count + 1):
+            t = (length - .06) * k / count / length
+            a, b = (tuple(i + (j - i) * v for i, j in zip(p, q)) for v in (t, t + .06 / length))
+            both([(a[:2], a[2]), (b[:2], b[2]), (b[:2], b[2] + 1.0), (a[:2], a[2] + 1.0)], "trim")
+
+    def slab(x0, x1, y0, z0, y1, z1, thick=.38):
+        """A flight or landing between y0 and y1, sloping from z0 to z1."""
+        if y1 < y0:
+            y0, z0, y1, z1 = y1, z1, y0, z0
+        f.flat([((x0, y0), z0), ((x1, y0), z0), ((x1, y1), z1), ((x0, y1), z1)], "rail")
+        f.flat([((x0, y1), z1 - thick), ((x1, y1), z1 - thick), ((x1, y0), z0 - thick), ((x0, y0), z0 - thick)], "rail")
+        f.flat([((x1, y0), z0 - thick), ((x1, y1), z1 - thick), ((x1, y1), z1), ((x1, y0), z0)], "trim")
+        f.flat([((x0, y1), z1 - thick), ((x0, y0), z0 - thick), ((x0, y0), z0), ((x0, y1), z1)], "trim")
+
+    west, middle, east = 60.45, 61.7, 62.95
+    wall, inner, outer, end = 658.2, 660.4, 664.3, 666.0
+    levels = [f.m.ground((62.3, inner)) + .03, F + 2.55, F + 5, F + 7.5, F + 10, F + 12.45, F + 15]
+    for k, (z0, z1) in enumerate(zip(levels, levels[1:])):
+        if k % 2 == 0:  # out along the east side to a half landing
+            slab(middle, east, inner, z0, outer, z1)
+            rail((east, inner, z0), (east, outer, z1))
+            slab(west, east, outer, z1, end, z1)
+            f.flat([((east, end), z1 - .38), ((west, end), z1 - .38), ((west, end), z1), ((east, end), z1)], "trim")
+            rail((east, outer, z1), (east, end, z1))
+            rail((east, end, z1), (west, end, z1), closed=True)
+        else:  # and back to a door
+            slab(west, middle, outer, z0, inner, z1)
+            rail((middle, outer, z0), (middle, inner, z1))
+            slab(west, east, wall, z1, inner, z1)
+            f.flat([((east, inner), z1 - .38), ((west, inner), z1 - .38), ((west, inner), z1), ((east, inner), z1)], "trim")
+            rail((east, wall, z1), (east, inner, z1))
+            if z1 < low - 2.5:
+                f.doors((61.6, 658.19), (-.992, -.125), (-.125, .992), z=z1 + .02, width=1.1, out=.05, height=2.2)
+    rail((east, inner, levels[-1]), (middle, inner, levels[-1]), closed=True)
+    f.solid([(west, inner), (east, inner), (east, end), (west, end)], BASE, F + 5)
+
+
 def bioengineering(m):
     """White ruled stone frames round blue laboratory glazing, under a thin projecting roof.
 
     Blocks and roof heights are from the 2018 scan. Openings are measured from photos of both front
-    corners, with the cameras solved from the scan. The north sides and courtyard repeat them.
+    corners and the north-east corner, with the cameras solved from the scan. The west side and
+    most of the courtyard repeat them.
     """
     f = Forms(m)
     F = .7 - m.site.base  # the scan's 212.0 m, the ground along the front
@@ -527,8 +586,8 @@ def bioengineering(m):
         "podium": ([(67.1, 602.8), (91.9, 602.8), (89.3, 626.3), (84.4, 626.3), (86.4, 608.6), (67.1, 608.6)], F + 6.1),
         "ne": ([(84.4, 626.3), (88.4, 626.3), (84.93, 657.47), (79.94, 657.05), (79.48, 660.26), (63.01, 658.37),
                 (58.5, 657.8), (53.88, 657.38), (55.9, 634.5), (83.4, 634.5)], LOW),
-        "stair": ([(58.57, 657.0), (63.1, 657.6), (62.42, 665.87), (57.74, 665.27)], TOP),
-        "ne plant": ([(61, 640), (80.5, 640), (80.5, 655.5), (61, 655.5)], TOP),
+        "ne plant": ([(58.6, 640), (80.5, 640), (80.5, 655.5), (58.6, 655.5)], TOP),
+        "blade": ([(79.5, 655.5), (80.5, 655.5), (80.4, 660.45), (79.4, 660.35)], TOP),
         "nw": ([(-41.1, 634), (-36.7, 634), (-9.6, 634), (-9.6, 664.85), (-40.4, 665.08)], LOW),
         "nw plant": ([(-35.3, 640), (-12.6, 640), (-12.6, 663.6), (-35.3, 663.6)], TOP),
     }
@@ -622,6 +681,21 @@ def bioengineering(m):
             return louvres(a, b, foot, top)
         if name == "ne" and south and length < 6:
             return panes(a, b, [foot, F + 9.5, F + 13, top], 2.1)
+        if name == "ne" and n[1] > .9:
+            if a[0] > 80:  # stone edge, then glass back to the blade wall
+                f.wall(a, at(.65), foot, top, STONE)
+                a = at(.65)
+            elif b[0] < 54:
+                f.wall(at(length - 1.4), b, foot, top, STONE)
+                b = at(length - 1.4)
+            panes(a, b, [foot] + [F + z for z in (3.3, 7.9, 12.7)] + [top], 3.3)
+            if length > 10:
+                for t in (1.7, 4.8, 8.0):
+                    fin(a, b, t, BASE, F + 12.4, .55, .24)
+            return
+        if name == "nw" and east and length > 20:  # one tall window low in a plain wall
+            cut(a, b, foot, top, 3.0, length - 2.3, F + 1.6, F + 8.2, [F + 4.9], 3.3)
+            return
         if name in ("nw", "body") and south and length < 6:  # stone edge, then glass into the corner
             f.wall(a, at(.65), foot, top, STONE)
             levels = [F + z for z in (3, 8, 13, 17.5) if F + z < top - 1]
@@ -647,8 +721,9 @@ def bioengineering(m):
             return laboratory(a, b, foot, top, blades=name == "ne" and east or name == "nw" and west)
         if name == "body" and n[1] > .9 and length > 20:  # courtyard
             p, q = cut(a, b, foot, top, 3, length - 3, F + 1.3, F + 18.4, [F + 3.3, F + 8.1, F + 13], 3.3)
-            for z in (17.2, 12.4, 7.4):
-                plate(p, q, F + z, .6)
+            count = round(math.dist(p, q) / 4.3)
+            for k in range(1, count):
+                fin(p, q, math.dist(p, q) * k / count, F + 1.3, F + 16.2, .55, .24)
             return
         f.wall(a, b, foot, top, STONE)
 
@@ -665,6 +740,8 @@ def bioengineering(m):
     f.box(50.3, 609.7, 61, 611.5, F + 18.95, TOP, STONE, roof="trim", bottom=True, soffit="trim")
     f.box(58.1, 609.7, 61, 611.5, BASE, F + 18.95, STONE, roof=None)
     f.box(49.9, 603.9, 60.2, 611.6, F + 8.0, F + 8.6, "rail", roof="rail", bottom=True, soffit="rail")
+
+    outside_stair(f, F, LOW, TOP, STONE)
 
     # Plant screens on the main roof.
     f.box(-22.5, 621.5, -15.8, 632, ROOF, F + 27.2, "rail", collide=False)
