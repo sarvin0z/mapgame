@@ -258,6 +258,14 @@ Modelled in `blender/campus_sciences.py` from the owner's photos 43-45 and 49-51
 - `area-plaza` in `test:compare` shows this building, so its reference picture was retaken.
 - Open: `drive.mjs --check` went over its worst-frame limits for both the old and the new version on the day; the comparison was stopped early. Rerun it on a quiet machine.
 
+## Science Learning Center, modelled 2026-12-25
+
+`science_learning_center` in `blender/campus_sciences.py`, from photo 29, the owner's photos 41 to 44, web photo 30 and the laser scan (roof 16.7 m, stair tower 21.4 m, rooftop screens 20.5 m above zero level).
+
+- 1,124 triangles in 2 batches, from about 15,400 in 12. Shares the `sciences` sheet.
+- The tile wrap is painted by a new `spectra` pattern: panels of blue with bright bars. The bars are random, not copied.
+- Unverified: the west side, the north side of the east block, and the depth of the glass lobby. Left out: the seat wall and shrubs at the tiled corner.
+
 ## Photo list
 
 How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.

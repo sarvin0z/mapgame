@@ -11583,11 +11583,84 @@
       "h": 15.2,
       "levels": 3,
       "recipe": {
-        "facade": "mosaic",
-        "wall": "stoneGray",
-        "glass": "blue",
-        "roof": "parapet",
-        "ground": "storefront"
+        "atlasModel": {
+          "form": "science_learning_center",
+          "atlasFamily": "sciences",
+          "atlasSize": 2048,
+          "lift": 0.4,
+          "access": [
+            {
+              "point": [
+                -39.0,
+                249.55
+              ],
+              "normal": [
+                0,
+                -1
+              ],
+              "width": 1.95,
+              "run": 1.9,
+              "stairs": false,
+              "finish": 0.05
+            },
+            {
+              "point": [
+                14.6,
+                249.9
+              ],
+              "normal": [
+                0,
+                -1
+              ],
+              "width": 4.2,
+              "run": 1.9,
+              "stairs": false,
+              "finish": 0.05
+            },
+            {
+              "point": [
+                8.3,
+                249.35
+              ],
+              "normal": [
+                0,
+                -1
+              ],
+              "width": 1.6,
+              "run": 1.9,
+              "stairs": false,
+              "finish": 0.05
+            },
+            {
+              "point": [
+                -53.42,
+                257.23
+              ],
+              "normal": [
+                -1,
+                0
+              ],
+              "width": 1.95,
+              "run": 1.9,
+              "stairs": false,
+              "finish": 0.05
+            },
+            {
+              "point": [
+                8.8,
+                280.9
+              ],
+              "normal": [
+                0,
+                1
+              ],
+              "width": 1.9,
+              "run": 2.2,
+              "stairs": false,
+              "finish": 0.05
+            }
+          ]
+        }
       },
       "priority": 52,
       "front": [

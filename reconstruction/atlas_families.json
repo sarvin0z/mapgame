@@ -1972,34 +1972,6 @@
         0.28
       ]
     },
-    "entry": {
-      "pattern": "teal",
-      "material": "glass",
-      "color": "284a52",
-      "courses": [
-        2,
-        1
-      ],
-      "unit": [
-        2.5,
-        7.6
-      ],
-      "frame": [
-        92,
-        98,
-        98
-      ],
-      "sky": [
-        112,
-        152,
-        164
-      ],
-      "bar": 0.09,
-      "lines": [
-        0.3,
-        0.58
-      ]
-    },
     "ceiling": {
       "color": "34363f",
       "pattern": "sheet",
@@ -2082,36 +2054,9 @@
         "concrete": "b5b0a5",
         "paving": "b1aa9c",
         "soffit": "8f8a80",
-        "fin": "858b90"
+        "fin": "858b90",
+        "slate": "3b3f44"
       }
-    },
-    "slot": {
-      "pattern": "teal",
-      "material": "glass",
-      "color": "2b4552",
-      "courses": [
-        1,
-        1
-      ],
-      "unit": [
-        1.3,
-        4.3
-      ],
-      "frame": [
-        48,
-        52,
-        54
-      ],
-      "sky": [
-        120,
-        152,
-        168
-      ],
-      "bar": 0.09,
-      "lines": [
-        0.25,
-        0.62
-      ]
     },
     "doors": {
       "pattern": "darkGlass",
@@ -2136,6 +2081,52 @@
     "roof": {
       "pattern": "gravel",
       "color": "c9c8c2"
+    },
+    "mosaic": {
+      "pattern": "spectra",
+      "color": "2f5fae",
+      "columns": 10,
+      "unit": [
+        12.4,
+        11
+      ],
+      "tones": [
+        "4a78bf",
+        "5b8bcf",
+        "3f68b0",
+        "6b99d8",
+        "3a60a5"
+      ],
+      "bars": [
+        "e9eef2",
+        "e9eef2",
+        "9fc6e6",
+        "d9a83a",
+        "c8473c",
+        "3fa08c",
+        "9fc6e6"
+      ],
+      "lines": 6
+    },
+    "corr": {
+      "color": "c4bcad",
+      "pattern": "panels",
+      "divisions": 22,
+      "rows": 1
+    },
+    "conc": {
+      "color": "c9c1b2",
+      "pattern": "cast",
+      "streaks": 4,
+      "ties": false
+    },
+    "louvre": {
+      "color": "545960",
+      "pattern": "sheet",
+      "courses": [
+        2,
+        26
+      ]
     }
   }
 }

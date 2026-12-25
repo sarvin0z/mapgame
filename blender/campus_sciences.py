@@ -14,6 +14,12 @@ from campus_forms import BASE, rect
 DEEP = -3.4                                  # foot of the walls where the ground falls away to the east
 
 
+def panes(m, a, b, z0, z1, columns=1):
+    """A narrow window cut from the curtain-wall tile, which is four panes wide and three high."""
+    u = columns / 4
+    m.quad("curtain", [(a, z0), (b, z0), (b, z1), (a, z1)], ((0, 0), (u, 0), (u, 1), (0, 1)))
+
+
 def sciences_building(m):
     f = Levelled(m)
     TOP, ROOF = 20.9, 20.2                    # parapet and roof
@@ -61,11 +67,15 @@ def sciences_building(m):
         f.flat([(a, z0), (b, z0), (d, z0), (c, z0)], "shade")
         f.flat([(c, z1), (d, z1), (b, z1), (a, z1)], "steel")
 
-    def slits(a, b, places, width, tile="slot", out=.04):
+    def slits(a, b, places, width, tile=None, out=.04):
         """Single tall windows: (distance along the wall, sill, head)."""
         _, u, n = side(a, b)
         for t, z0, z1 in places:
-            sheet(along(a, u, n, t, out), along(a, u, n, t + width, out), z0, z1, tile)
+            p, q = along(a, u, n, t, out), along(a, u, n, t + width, out)
+            if tile:
+                sheet(p, q, z0, z1, tile)
+            else:
+                panes(m, p, q, z0, z1)
 
     # ------------------------------------------------------------------ west wing, street side and south end
     stone((W, P), (W, S), BASE, 4.5, 3.4)
@@ -141,7 +151,7 @@ def sciences_building(m):
     f.wall((X, 347.0), (X, L), BASE, .02, "plain")
     f.wall((X, 341.4), (X, L), .02, 7.6, "plain")
     for y0, y1 in ((347.0, 344.5), (343.9, 341.4)):
-        f.glass((X - .02, y0), (X - .02, y1), .02, 7.6, "entry", 2.5)
+        panes(m, (X - .02, y0), (X - .02, y1), .02, 7.6, 2)
         f.doors((X - .02, (y0 + y1) / 2), (0, -1), (-1, 0), z=.04, width=2.0, out=.05, height=3.0)
     sheet((X, 344.5), (X, 343.9), .02, 7.6, "plain")
     for p in ((-54.9, 362.0), (-49.2, 362.0), (-42.7, 362.0), (-54.9, 351.4), (-54.9, 340.8), (-42.7, 353.2)):
@@ -182,7 +192,7 @@ def sciences_building(m):
     f.slab(rect(E, L, OUT, 353.4), 4.0, "shade", down=True)
     f.wall((E, L), (E, N), DEEP, 4.0, "rib")
     f.wall((E, 353.4), (E, N), 4.0, TOP - .15, "lime")
-    f.glass((E + .02, L + .3), (E + .02, 343.3), -1.75, 1.3, "entry", 3)
+    panes(m, (E + .02, L + .3), (E + .02, 343.3), -1.75, 1.3, 2)
     f.doors((E + .02, 347.27), (0, 1), (1, 0), z=-1.8, width=1.9, out=.05, height=2.4)
     f.wall((E, N), (40, N), DEEP, 2.4, "rib")
     f.wall((E, N), (40, N), 2.4, TOP - .15, "lime")
@@ -262,4 +272,121 @@ def sciences_building(m):
     f.ramps()
 
 
-FORMS = {"sciences_building": sciences_building}
+def science_learning_center(m):
+    """Three concrete storeys with ribbon windows; a wrap of blue tiles on the south-east corner.
+
+    Heights: the 2018 scan, less the floor level of 1.5 m. South-east corner: photo 29. South side and stair
+    tower: the owner's photos 41 and 42. North side: photos 43 and 44, and web photo 30 for the east end.
+    The west side is in no photo.
+    """
+    f = Levelled(m)
+    TOP, ROOF = 15.35, 15.05
+    W, E, S, N, BUMP = -53.4, 34.15, 249.55, 272.9, 280.75
+    BANDS = ((.9, 2.9), (5.9, 7.9), (10.8, 12.8))
+    LOW = -3.2
+
+    def sheet(a, b, z0, z1, tile):
+        f.flat([(a, z0), (b, z0), (b, z1), (a, z1)], tile)
+
+    def ribbons(a, b, s, e, tile="conc", foot=BASE):
+        """Concrete wall with one long sunk window on each storey between s and e."""
+        f.facade(a, b, TOP - .12, [(z0, z1, [(s, e)], "store", 4.0, .22) for z0, z1 in BANDS], tile, base=foot,
+                 trim="slate")
+
+    # south side: ribbed concrete at the ends of the ribbon windows, glass stair tower near the west end
+    f.wall((W, S), (-47, S), BASE, TOP - .12, "corr")
+    ribbons((-39.9, S), (6.7, S), 2.6, 45.4)
+    f.doors((-39.0, S), (1, 0), (0, -1), z=.04, width=1.4, out=.05, height=2.4)
+    tower = rect(-47.0, 248.4, -39.9, 260.0)
+    TT = 20.0
+    a, b = tower[0], tower[1]
+    f.wall(a, (-45.0, 248.4), BASE, TT, "conc")
+    f.wall((-42.2, 248.4), b, BASE, TT, "conc")
+    f.wall((-45.0, 248.4), (-42.2, 248.4), BASE, .9, "conc")
+    c, d = f.niche((-45.0, 248.4), (-42.2, 248.4), .9, TT - .9, .25, tile="slate", floor="slate", ceiling="slate")
+    for i in range(4):
+        z = .9 + i * (TT - 1.8) / 4
+        f.glass(c, d, z, z + (TT - 1.8) / 4, "curtain", 2.8)
+    f.wall((-45.0, 248.4), (-42.2, 248.4), TT - .9, TT, "conc")
+    for p, q, z in ((tower[1], tower[2], BASE), (tower[2], tower[3], ROOF), (tower[3], tower[0], BASE)):
+        f.wall(p, q, z, TT, "conc")
+    f.slab(tower, TT - .05, "roof")
+
+    # recessed glass lobby beside the bridge, then the tiled corner block
+    f.wall((6.7, S - .2), (10.9, S - .2), BASE, TOP + .3, "conc")
+    f.wall((10.9, S - .2), (10.9, 250.6), BASE, TOP - .12, "conc")
+    f.doors((8.3, S - .2), (1, 0), (0, -1), z=.04, width=1.2, out=.05, height=2.3)
+    G, X0 = 250.6, 19.9
+    f.wall((10.9, G), (X0, G), BASE, .05, "plain")
+    for z0, z1 in ((.05, 5.0), (5.0, 10.0), (10.0, TOP - .12)):
+        f.glass((10.9, G), (X0, G), z0, z1, "curtain", 4.5)
+    for x in (13.5, 15.7):
+        f.doors((x, G), (1, 0), (0, -1), z=.06, width=1.9, out=.05, height=2.5)
+    f.wall((X0, G), (X0, 248.9), BASE, TOP - .12, "conc")
+    TILE0, TILE1, SOUTH, NORTH = 1.0, 12.2, 23.6, 273.6
+    for a, b in (((X0, 248.9), (E, 248.9)), ((E, 248.9), (E, BUMP))):
+        f.wall(a, b, LOW, TILE0, "conc")
+        f.wall(a, b, TILE1, TOP - .12, "conc")
+    f.wall((X0, 248.9), (SOUTH, 248.9), TILE0, TILE1, "conc")
+    f.wall((E, NORTH), (E, BUMP), TILE0, TILE1, "conc")
+    off = .18
+    a, b, c = (SOUTH, 248.9 - off), (E + off, 248.9 - off), (E + off, NORTH)
+    f.glass(a, b, TILE0, TILE1, "mosaic", 12.4)
+    f.glass(b, c, TILE0, TILE1, "mosaic", 12.4)
+    for z, down in ((TILE0, True), (TILE1, False)):
+        f.slab([a, b, c, (E, NORTH), (E, 248.9), (SOUTH, 248.9)], z, "slate", down=down)
+    sheet((SOUTH, 248.9), a, TILE0, TILE1, "slate")
+    sheet(c, (E, NORTH), TILE0, TILE1, "slate")
+    p, q = (E + off, 250.7), (E + off, 262.5)        # framed window standing out of the tiles
+    p1, q1 = (p[0] + .4, p[1]), (q[0] + .4, q[1])
+    z0, z1 = 6.6, 9.6
+    for lo, hi in ((z0, z0 + .22), (z1 - .22, z1)):
+        sheet(p1, q1, lo, hi, "plain")
+    for s, e in ((0, .22), (11.58, 11.8)):
+        sheet((p1[0], p1[1] + s), (p1[0], p1[1] + e), z0 + .22, z1 - .22, "plain")
+    f.flat([(p, z0), (q, z0), (q1, z0), (p1, z0)], "slate")
+    f.flat([(p1, z1), (q1, z1), (q, z1), (p, z1)], "plain")
+    sheet(p, p1, z0, z1, "plain")
+    sheet(q1, q, z0, z1, "plain")
+    f.glass((p[0] + .2, p[1] + .1), (q[0] + .2, q[1] - .1), z0 + .1, z1 - .1, "store", 4)
+    f.wall((E + .02, NORTH + .5), (E + .02, NORTH + 1.9), TILE0 - 1.4, TILE1 + 1.4, "louvre")
+
+    # north side: the deeper east block, then ribbon windows and the louvred plant wall at the west end
+    ribbons((E, BUMP), (10.0, BUMP), 4.0, 22.0, foot=LOW)
+    f.wall((10.0, BUMP), (1.4, BUMP), BASE, TOP - .12, "conc")
+    f.doors((8.8, BUMP), (-1, 0), (0, 1), z=.04, width=1.9, out=.05, height=2.4)
+    f.wall((1.4, BUMP), (1.4, 276.6), BASE, TOP - .12, "conc")
+    for z0, z1 in ((.05, 5.0), (5.0, 10.0), (10.0, TOP - .12)):
+        f.glass((1.4, 276.6), (1.4, N), z0, z1, "curtain", 3.7)
+    f.wall((1.4, 276.6), (1.4, N), BASE, .05, "plain")
+    ribbons((1.4, N), (-38.5, N), .6, 38.6)
+    for a, b, cut in (((-38.5, N), (W, N), 0), ((W, N), (W, 262.5), 0)):
+        f.wall(a, b, BASE, 2.7, "conc")
+        _, u, n = side(a, b)
+        c, d = along(a, u, n, 0, .3), along(b, u, n, .3 if a[1] == b[1] else 0, .3)
+        c = along(c, u, n, 0 if a[1] == b[1] else -.3)
+        f.wall(c, d, 2.7, TOP - .9, "louvre")
+        f.flat([(c, 2.7), (a, 2.7), (b, 2.7), (d, 2.7)], "slate")
+        f.flat([(c, TOP - .9), (d, TOP - .9), (b, TOP - .9), (a, TOP - .9)], "slate")
+        f.wall(a, b, TOP - .9, TOP - .12, "conc")
+    sheet((-38.5, N), (-38.5, N + .3), 2.7, TOP - .9, "slate")
+    sheet((W - .3, 262.5), (W, 262.5), 2.7, TOP - .9, "slate")
+    f.wall((W, 262.5), (W, S), BASE, TOP - .12, "corr")
+    f.doors((W, 257.23), (0, -1), (-1, 0), z=.04, width=1.9, out=.05, height=2.4)
+
+    ring = [(W, S), (10.9, S), (10.9, G), (X0, G), (X0, 248.9), (E, 248.9), (E, BUMP), (1.4, BUMP), (1.4, N), (W, N)]
+    f.coping(ring, TOP - .12, .12, "slate", thick=.3, back=ROOF)
+    f.slab(ring, ROOF, "roof")
+    for x0, x1 in ((-36.4, -27.6), (-25.4, -11.6)):        # louvred screens round the rooftop units
+        r = rect(x0, 255.4, x1, 264.6)
+        for a, b in edges(r):
+            f.wall(a, b, ROOF, 19.0, "louvre")
+        f.slab(r, 17.2, "roof")
+        for a, b in edges(r):
+            sheet(b, a, 17.2, 19.0, "slate")
+    f.solid(ring, -2.4, TOP)
+    f.solid(tower, -1.2, TT)
+    f.ramps()
+
+
+FORMS = {"sciences_building": sciences_building, "science_learning_center": science_learning_center}
