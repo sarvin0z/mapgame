@@ -2104,6 +2104,10 @@
               "stairs": false,
               "finish": 0.16
             }
+          ],
+          "raise": [
+            17.5,
+            -0.36
           ]
         }
       },
@@ -2492,6 +2496,10 @@
               "stairs": false,
               "finish": 0.02
             }
+          ],
+          "raise": [
+            12.8,
+            -0.27
           ]
         }
       },
@@ -11229,7 +11237,11 @@
         "atlasModel": {
           "form": "natural_science_and_engineering_research_lab",
           "atlasFamily": "landmarks",
-          "atlasSize": 2048
+          "atlasSize": 2048,
+          "raise": [
+            21,
+            -0.39
+          ]
         }
       },
       "priority": 16,
@@ -11522,6 +11534,10 @@
               "stairs": false,
               "finish": 0.02
             }
+          ],
+          "raise": [
+            12.8,
+            -0.99
           ]
         }
       },
@@ -16770,7 +16786,8 @@
         "atlasModel": {
           "form": "administration_building",
           "atlasFamily": "landmarks",
-          "atlasSize": 2048
+          "atlasSize": 2048,
+          "lift": 0.92
         }
       },
       "priority": 29,
@@ -19254,7 +19271,8 @@
         "atlasModel": {
           "form": "karl_hoblitzelle_hall",
           "atlasFamily": "concrete_core",
-          "atlasSize": 2048
+          "atlasSize": 2048,
+          "lift": 0.43
         }
       },
       "priority": 40,
@@ -19476,6 +19494,11 @@
               "stairs": false,
               "finish": 0.02
             }
+          ],
+          "lift": 0.9,
+          "raise": [
+            6.3,
+            0.56
           ]
         }
       },
@@ -20356,6 +20379,10 @@
               "stairs": false,
               "finish": 0.02
             }
+          ],
+          "raise": [
+            4.6,
+            0.44
           ]
         }
       },

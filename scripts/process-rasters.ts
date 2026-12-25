@@ -6,7 +6,7 @@
 // fall on buildings, roads and water.
 // Run with: node scripts/process-rasters.ts
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { project, unproject, ORIGIN } from '../src/geo/projection.ts';
+import { project, unproject } from '../src/geo/projection.ts';
 import { writePng } from './png.ts';
 
 type Pt = [number, number];
@@ -26,18 +26,25 @@ function bilinear(arr: Float32Array, w: number, h: number, fx: number, fy: numbe
 }
 
 // ---------- Terrain ----------
-const [W, S, E, N] = demMeta.bbox;
+const [W, S, E, N] = demMeta.bbox; // the area asked for: the edge of the game's map
+// The elevation server keeps its pixels square (in degrees): it widens the shorter side of that
+// area about its middle, so the heights it returns cover this area instead.
+const served = (() => {
+  const px = Math.max((E - W) / demMeta.width, (N - S) / demMeta.height);
+  return { west: (W + E - px * demMeta.width) / 2, north: (S + N + px * demMeta.height) / 2, px };
+})();
 const sw = project(S, W), ne = project(N, E), nw = project(N, W), se = project(S, E);
 const x0 = Math.ceil(Math.max(sw[0], nw[0]) / STEP) * STEP, x1 = Math.floor(Math.min(se[0], ne[0]) / STEP) * STEP;
 const y0 = Math.ceil(Math.max(sw[1], se[1]) / STEP) * STEP, y1 = Math.floor(Math.min(nw[1], ne[1]) / STEP) * STEP;
 const nx = (x1 - x0) / STEP + 1, ny = (y1 - y0) / STEP + 1;
 
 function demAt(lat: number, lon: number) {
-  const fx = (lon - W) / (E - W) * demMeta.width - 0.5;
-  const fy = (N - lat) / (N - S) * demMeta.height - 0.5;
+  const fx = (lon - served.west) / served.px - 0.5;
+  const fy = (served.north - lat) / served.px - 0.5;
   return bilinear(dem, demMeta.width, demMeta.height, fx, fy);
 }
-const base = Math.round(demAt(ORIGIN.lat, ORIGIN.lon) * 10) / 10;
+// Metres above sea level of the game's zero. Fixed: models and site edits hold heights measured from it.
+const base = 211.3;
 let grid = new Float32Array(nx * ny);
 for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
   const ll = unproject(x0 + i * STEP, y0 + j * STEP);

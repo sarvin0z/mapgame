@@ -28,8 +28,8 @@ export type TerrainEdit =
 export const TERRAIN_EDITS: TerrainEdit[] = [
   // Note 6: the slope between the two Plinth stair flights, levelled to the plaza for the Ipe steps.
   { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 163.0], [159.5, 163.0]], h: -4.2, edge: 2.5 },
-  // Note 11: the swale across the road east of the Science Learning Center: three quarters shallower.
-  { kind: 'raise', c: [126.6, 537.5], r: 24, amount: 0.75 },
+  // Note 11 (the swale across the road east of the Science Learning Center) needs no edit any more: it was the
+  // creek 35 m to the north, put there by stretched elevation data (fixed in process-rasters.ts, 2026-12-25).
 ];
 
 // ---------------------------------------------------------------- features

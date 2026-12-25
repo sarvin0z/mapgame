@@ -135,9 +135,14 @@ proud stone bands, caps on the east bays and rainwater heads. 14,034 triangles (
 original game; cap 15,000), no added draw calls or textures, collision unchanged. Every measured view stays at or
 below the original game. The west, north and courtyard sides repeat the photographed bays and are unverified.
 
-## Known fault: the ground is stretched north to south
+## Ground stretch, fixed 2026-12-25
 
-The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.
+The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumed the area that was asked for, so heights were up to about 87 m out of place at the north and south edges. The owner asked for the fix. The script now uses the area the server really covered; the map edge, trees and zero level (211.3 m) are unchanged.
+
+- Median height error against the laser scan on roads: 0.247 m before, 0.038 m after. Roads with a dip or hump over 0.8 m in 30 m: 64 before, 10 after.
+- All models were rebuilt on the new ground. `lift` and `raise` in a building's `atlasModel` (see `Model.level`) keep floors and roofs at their scanned heights where the building's seat moved: Dining Hall West, Administration, Hoblitzelle, Canyon Creek, Police, NSERL, Andromeda.
+- The owner's note 11 (dip across the road by the Science Learning Center) was this fault: the creek belongs 35 m further north. Its terrain edit is gone.
+- Unverified: floor levels of the three lifted buildings are judged from the mapped doors and the scan's roofs, not from photos.
 
 ## How the models are made
 
