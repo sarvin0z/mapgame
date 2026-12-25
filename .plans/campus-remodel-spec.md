@@ -120,6 +120,14 @@ the courtyard glass, and one low window in the north-west block. The stair is so
 4,137 triangles in all; draw calls unchanged. Unverified: west side, courtyard ends, the grey steel frame
 at the far right of the photo (not modelled).
 
+**Parking Structure 3 (web photos 14, 14b, 14c).** Upper floors from photo 14, with the camera solved from the
+scan; ground floor from the 2025 Visitor Center and 2020 Taco Bell photos, because the owner says the
+coloured dots are gone. White ribbed frame, stair glass, orange wall, cable-screened decks painted as one tile per
+bay (`cableScreen` in `facade_atlas.py`), curved shop front, corner stair tower. 1,992 triangles (was 4,934).
+The ground floor is an open parking hall, reached from the south and east. Unverified: south and east
+sides, the south stair tower, which doors belong to Taco Bell. Not modelled: the Taco Bell bell logo, the
+roof ramp. The old Visitor Center drum (`data/refs/40_Visitor_Center.jpg`) is the Activity Center, not PS3.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

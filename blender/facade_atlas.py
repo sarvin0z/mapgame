@@ -327,6 +327,22 @@ def paint(tile, seed, size):
     if tile.get("labels"):
         return label_image(np.empty((size, size, 3), dtype=np.uint8), tile)
 
+    if kind == "cableScreen":
+        # Open parking decks behind metal mesh, columns and silver cables. Bands run from the top.
+        width, height = tile["unit"]
+        across, down = x * width, y * height
+        out = np.empty((*x.shape, 3))
+        for y0, y1, color, mesh in tile["bands"]:
+            row = (down >= y0) & (down < y1)
+            weave = mesh * (np.sin(across * 2 * np.pi / .16) - .6)
+            out[row] = (np.array(list(bytes.fromhex(color)), dtype=float) + weave[..., None])[row]
+        gap = (across % (width / 4) > width / 4 - .35) & (((across * 4 / width).astype(int) % 2) == 1)
+        out[gap] *= .6
+        out[across < .55] = rgb
+        out += (6 * cloud(rng, x.shape[0], 5) + detail)[..., None]
+        post = across % (width / 4)
+        out[(post < .07) | (down % tile.get("cables", .95) < .075)] = [150, 156, 158]
+        return np.clip(out, 0, 255).astype(np.uint8)
     if kind == "finScreen":
         height, blade, vertical = fin_screen(tile, x, y)
         glass = np.array(tile.get("glass", [36, 74, 106]))

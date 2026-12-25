@@ -748,7 +748,170 @@ def bioengineering(m):
     f.ramps()
 
 
+def parking_structure_3(m):
+    """White ribbed-metal frames round cable-screened decks, over a curved glass-fronted ground floor.
+
+    Blocks and heights are from the 2018 scan; the west and north fronts from photos of the street
+    corner, with the camera solved from the scan. South and east sides repeat the north screen.
+    """
+    f = Forms(m)
+    F = .7 - m.site.base  # the scan's 212.0 m
+    W, E, N, S = -42.7, -34.5, 529.7, 458.4  # the tall block along the street
+    X, Y0, Y1 = 44.0, 453.3, 525.3  # the decks behind it
+    TOP, DECK, LOW, HALL = F + 18.4, F + 13.6, F + 7.0, F + 3.9
+
+    def cap(ring, top, drop):
+        f.coping(ring, top - .16, .16, "white", back=top - drop)
+        f.slab(ring, top - drop, "roof")
+
+    def screen(a, b, z0, z1, tile="decks", v=(0, 1)):
+        length, u, n = side(a, b)
+        count = max(1, round(length / 8.7))
+        for i in range(count):
+            p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+            m.quad(tile, [(p, z0), (q, z0), (q, z1), (p, z1)], ((0, v[0]), (1, v[0]), (1, v[1]), (0, v[1])))
+
+    # Shops: glass, a white sill, a louvred band and ribbed metal, following the curve of the street.
+    front = [(-52.35, N), (-51.6, 515.3), (-50.4, 502), (-49.6, 491.4), (-49.5, 488.7), (-49.8, 486.9), (-50.8, 479.3),
+             (-51.8, 472.2)]
+    shown = []
+
+    def shop(a, b):
+        length, u, n = side(a, b)
+        f.wall(a, b, BASE, F + .35, "curb")
+        f.glass(a, b, F + .35, F + 3.65, "shop", 3.2)
+        c, d = along(a, u, n, 0, .35), along(b, u, n, 0, .35)
+        f.flat([(c, F + 3.65), (d, F + 3.65), (d, F + 3.85), (c, F + 3.85)], "white")
+        f.flat([(c, F + 3.85), (d, F + 3.85), (b, F + 3.85), (a, F + 3.85)], "white")
+        f.flat([(a, F + 3.65), (b, F + 3.65), (d, F + 3.65), (c, F + 3.65)], "soffit")
+        f.wall(a, b, F + 3.85, F + 4.7, "louvre")
+        f.wall(a, b, F + 4.7, LOW - .16, "ribs", scale=3.0)
+
+    for a, b in zip(front, front[1:]):
+        shop(a, b)
+        shown.append((a, b))
+    shop((W, N), front[0])
+    f.wall(front[-1], (W, front[-1][1]), BASE, LOW - .16, "ribs")
+    low = front + [(W, front[-1][1]), (W, N)]
+    cap([(x, min(y, N - .03)) for x, y in low], LOW, .8)
+    f.solid(low, BASE + .4, LOW)
+
+    def band(a, b, s, width, text=True):
+        """The frosted strip across the Visitor Center windows."""
+        _, u, n = side(a, b)
+        p, q = along(a, u, n, s, .03), along(a, u, n, s + width, .03)
+        f.flat([(p, F + 1.05), (q, F + 1.05), (q, F + 1.9), (p, F + 1.9)], "frost")
+        if text:
+            k = (width - 2.9) / 2
+            p, q = along(a, u, n, s + k, .05), along(a, u, n, s + k + 2.9, .05)
+            m.quad("visitor", [(p, F + 1.3), (q, F + 1.3), (q, F + 1.66), (p, F + 1.66)])
+
+    band((W, N), front[0], .2, 9.3)
+    band(front[0], front[1], .15, 7.1)
+    band(front[0], front[1], 7.25, 5.4)
+
+    a, b = front[5], front[6]
+    _, u, n = side(a, b)
+    for label, z, high, width in ((0, 5.65, .72, 4.8), (1, 5.05, .5, 2.2)):
+        p, q = (along(a, u, n, 3.9 + k * width / 2, .08) for k in (-1, 1))
+        lo, hi = 1 - (label + 1) / 2, 1 - label / 2
+        m.quad("taco", [(p, F + z), (q, F + z), (q, F + z + high), (p, F + z + high)], ((0, lo), (1, lo), (1, hi), (0, hi)))
+    entrances(f, shown, "white", grade=True)
+
+    # The tall block: ribbed ends, and a white frame round stair glass, an orange wall and the decks.
+    back = W + .7
+    f.wall((E, N), (W, N), F + 4.6, TOP - .16, "ribs")
+    f.wall((W, S), (E, S), BASE, TOP - .16, "ribs")
+    f.wall((E, S), (E, N), DECK - .9, TOP - .16, "ribs")
+    f.wall((W, N), (W, S), F + 17.55, TOP - .16, "white", scale=12)
+    for y0, y1 in ((N, 529.25), (459.6, S)):
+        foot = F + 6.2 if y0 == N else BASE
+        f.flat([((W, y0), foot), ((W, y1), foot), ((W, y1), F + 17.55), ((W, y0), F + 17.55)], "white")
+    f.flat([((W, 529.25), F + 6.2), ((back, 529.25), F + 6.2), ((back, 529.25), F + 17.55), ((W, 529.25), F + 17.55)], "white")
+    f.flat([((back, 459.6), BASE), ((W, 459.6), BASE), ((W, 459.6), F + 17.55), ((back, 459.6), F + 17.55)], "white")
+    f.flat([((W, 459.6), F + 17.55), ((W, 529.25), F + 17.55), ((back, 529.25), F + 17.55), ((back, 459.6), F + 17.55)][::-1], "soffit")
+    for k in range(4):
+        z0, z1 = F + 6.2 + 2.84 * k, F + 6.2 + 2.84 * (k + 1)
+        f.flat([((back, 529.25), z0), ((back, 526.15), z0), ((back, 526.15), z1), ((back, 529.25), z1)], "shop")
+    f.wall((back, 526.15), (back, 520.25), F + 6.2, F + 17.55, "orange", scale=6)
+    screen((back, 520.25), (back, 459.6), F + 9.15, F + 17.55, "screen")
+    screen((back, 520.25), (back, 459.6), F + 6.2, F + 9.15, v=(.18, .4))
+    f.wall((back, 472.2), (back, 459.6), BASE, F + 6.2, "cast_plain")
+    cap([(W, S), (E, S), (E, N), (W, N)], TOP, .5)
+    f.solid([(W, S), (E, S), (E, N), (W, N)], BASE + .4, TOP)
+
+    # Stair passage under the north end: concrete piers and beam in front of a dark recess.
+    f.wall((E, N - 3), (W, N - 3), BASE, F + 4.6, "cast_plain")
+    f.flat([((W, N), F + 4.6), ((E, N), F + 4.6), ((E, N - 3), F + 4.6), ((W, N - 3), F + 4.6)][::-1], "soffit")
+    f.box(E - .9, N - 3, E, N, BASE, F + 4.6, "cast_plain", roof=None, collide=False)
+    f.box(W, N - 3, W + .5, N, BASE, F + 4.6, "cast_plain", roof=None, collide=False)
+    f.box(W + .5, N - .6, E - .9, N, F + 2.9, F + 3.7, "cast_plain", roof="cast_plain", bottom=True, collide=False)
+
+    # Decks. The ground floor stays open to the south and east, as a parking hall on the natural grade.
+    screen((34.2, Y1), (E, Y1), F + 6.3, F + 13.5)
+    f.wall((33, Y1), (E, Y1), F + 4.1, F + 5.9, "ribs", out=.25)
+    f.flat([((33, Y1 + .25), F + 5.9), ((E, Y1 + .25), F + 5.9), ((E, Y1), F + 5.9), ((33, Y1), F + 5.9)], "white")
+    f.wall((33, Y1), (E, Y1), F + 5.9, F + 6.3, "cast_plain")
+    for a, b in (((E, Y0), (X, Y0)), ((X, Y0), (X, 518.8))):
+        screen(a, b, F + 6.3, F + 13.5)
+        f.wall(a, b, HALL, F + 5.2, "cast_plain", scale=9)
+        screen(a, b, F + 5.2, F + 6.3, v=(.2, .38))
+    ring = [(E, Y0), (X, Y0), (X, 518.8), (34.2, 518.8), (34.2, Y1), (E, Y1)]
+    cap(ring, DECK, .9)
+    f.solid(ring, HALL, DECK)
+    f.slab([(E, Y0), (X, Y0), (X, 519), (E, 519)], HALL, "soffit", down=True)
+    f.pave(E, Y0, X, 519, "floor", step=5.0, lift=.09)
+    f.wall((E, 519), (X, 519), BASE, HALL, "cast_plain", scale=9)
+    f.wall((E, Y0), (E, 519), BASE, HALL, "cast_plain", scale=9)
+    f.wall((E, S), (E, Y0), HALL, F + 13.44, "cast_plain")
+    for i in range(9):
+        for j in range(5):
+            x, y = E + .6 + i * (X - E - 1.2) / 8, Y0 + .5 + j * 15.6
+            if i and (j < 4) and (i % 2 == 0 or j == 0 or i == 8):
+                f.box(x - .3, y - .3, x + .3, y + .3, BASE, HALL, "cast_plain", roof=None)
+
+    # Shops on the north side under a thin canopy, with a white pier at the street end.
+    shops = [(E, 519), (33.6, 519), (33.6, 524.9), (E, 524.9)]
+    f.solid(shops, BASE + .4, HALL)
+    f.wall((33.6, 519), (33.6, 524.9), BASE, HALL, "cast_plain")
+    f.wall((33.6, 524.9), (E, 524.9), BASE, F + .2, "curb")
+    f.glass((33.6, 524.9), (E, 524.9), F + .2, F + 3.6, "shop", 3.2)
+    f.box(E, 524.9, -11.5, 528.5, F + 3.65, F + 4.1, "white", roof="white", bottom=True, soffit="soffit")
+    f.box(-11.5, 524.9, 33.6, 526.4, F + 3.65, F + 4.1, "white", roof="white", bottom=True, soffit="soffit")
+    f.box(E, 524.9, E + 1.2, 528.5, BASE, F + 3.65, "ribs", roof=None)
+
+    # Corner stair tower: a white ribbed frame with orange inside.
+    x0, x1, y0, y1 = 34.2, 45.0, 518.8, 528.2
+    top = F + 18.5
+    f.wall((x1, y1), (x0, y1), BASE, F + 3.2, "orange")
+    f.wall((x1, y1), (x0, y1), F + 3.2, F + 13.3, "ribs")
+    f.wall((x1, y1), (40, y1), F + 13.3, F + 16.9, "ribs")
+    f.wall((35.6, y1), (x0, y1), F + 13.3, F + 16.9, "ribs")
+    c, d = f.niche((40, y1), (35.6, y1), F + 13.3, F + 16.9, 2.2, "orange", ceiling="orange")
+    f.wall(c, d, F + 13.3, F + 16.9, "orange")
+    f.wall((x1, y1), (x0, y1), F + 16.9, top - .16, "ribs")
+    f.wall((x0, y1), (x0, y0), F + 3.65, top - .16, "ribs")
+    f.wall((x0, y0), (x1, y0), BASE, top - .16, "ribs")
+    f.wall((x1, y0), (x1, y0 + .6), BASE, top - .16, "white", scale=20)
+    f.wall((x1, y1 - .6), (x1, y1), BASE, top - .16, "white", scale=20)
+    f.wall((x1, y0 + .6), (x1, y1 - .6), F + 17.4, top - .16, "white", scale=20)
+    c, d = f.niche((x1, y0 + .6), (x1, y1 - .6), BASE, F + 17.4, 1.6, "orange", ceiling="orange")
+    f.wall(c, d, BASE, F + 17.4, "orange")
+    tower = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    cap(tower, top, .4)
+    f.solid(tower, BASE + .4, top)
+
+    # Second stair tower, on the south side.
+    ring = [(17.4, 447.6), (23.6, 447.6), (23.6, 454.4), (17.4, 454.4)]
+    for a, b in edges(ring):
+        f.wall(a, b, BASE if a[1] < 454 and b[1] < 455 else DECK - .9, F + 16.24, "ribs")
+    cap(ring, F + 16.4, .3)
+    f.solid(ring, BASE + .4, F + 16.4)
+    f.ramps()
+
+
 FORMS = {
+    "parking_structure_3": parking_structure_3,
     "bioengineering_science_building": bioengineering,
     "charles_and_nancy_davidson_building": davidson,
     "naveen_jindal_school_of_management": jindal,
