@@ -95,6 +95,11 @@ export function applySceneEdits(campus: CampusData) {
   for (const y of [31.5, 41]) block('apron', -147, y, -113.1, y + 4);
   for (const [x0, x1] of [[-147, -144.5], [-131.5, -128.5], [-115.6, -113.1]]) block('apron', x0, 35.5, x1, 41);
   campus.lamps.push([-137, 32.4], [-122, 32.4]);
+  // Sciences Building: the paving runs from the open entrance corner through to the quad and along the
+  // storefront under the metal canopy, and there is a paved pad under the timber shade canopy.
+  block('apron', -42.1, 332.3, -23.5, 340.5);
+  block('apron', -28.7, 286.8, -23.5, 332.5);
+  campus.areas.push({ kind: 'apron', outer: [[10.4, 287.6], [23.6, 298.6], [17.6, 302.4], [7.6, 293.4]] });
   const shelter = campus.buildings.find(b => b.id === 'w980790393');
   if (shelter) shelter.open = [1, 0]; // toward Rutford Avenue
   void near;
