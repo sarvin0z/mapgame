@@ -744,6 +744,7 @@ class Model:
 
     def build(self):
         if form := self.recipe.get("form"):
+            import campus_athenaeum
             import campus_callier
             import campus_forms
             import campus_halls
@@ -752,7 +753,7 @@ class Model:
             import campus_village
 
             forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS,
-                     **campus_village.FORMS, **campus_callier.FORMS}
+                     **campus_village.FORMS, **campus_callier.FORMS, **campus_athenaeum.FORMS}
             forms[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             solids = self.solids

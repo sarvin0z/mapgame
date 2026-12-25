@@ -150,7 +150,7 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   // OSM uses the district name for the museum's separate, mapped footprint.
   'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 17.4, levels: 2 },
   // Finished (2026): the Athenaeum's Performance Hall and Music Building beside the museum.
-  'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 21, levels: 4 },
+  'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 16.3, levels: 2 },
   'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
   // Opened 2026, so not in the laser scan: height measured from a photo.
   'Charles and Nancy Davidson Building': { h: 15.9 },

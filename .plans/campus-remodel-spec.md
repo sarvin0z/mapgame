@@ -169,6 +169,14 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - The two mapped roofs over the entrances are part of the model. The cart can drive under the canopy.
 - Unverified: the east side south of the canopy, the courtyard sides, the north end, and the material of the walled yard on the south-east (its walls are in the scan).
 
+## Performance Hall and Music Building, modelled 2026-12-25
+
+`blender/campus_athenaeum.py`. Newer than the laser scan, so heights come from the camera position solved from web photo 18 (confirmed by the owner) against the mapped outline: raised wing 12.7 m, west part about 11 m, hall about 16 m. It was 19.5 m tall before. Expect errors of about a metre.
+
+- 1,382 triangles, from 15,674. It uses the shared `landmarks` sheet in place of its own.
+- `sceneEdits.ts` removes the mapped construction fence and adds the paved forecourt seen in the photo; its edges are judged.
+- Unverified: south and west sides, the east side beyond its first window box, the south pair of legs, the position and roof shape of the tall hall, where the paving ends.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

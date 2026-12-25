@@ -63,6 +63,10 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 546844546 && s.id !== 1209670609);
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));
+  // The Performance Hall is finished (owner, 2026-12-25): the fence round its building site is gone.
+  campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [290, -260.23], 1.0)));
+  // Its concrete forecourt (same photo) meets the mapped walk between the two Athenaeum buildings.
+  campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
   // stair (it climbs to the existing flight): the walk stops at the junction, the flight
   // starts there. Further west, toward the benches, nothing changes.
