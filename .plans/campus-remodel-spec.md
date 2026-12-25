@@ -248,6 +248,16 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - `npm run test:compare` differs only in views that contain changed objects; those reference pictures are retaken.
 - Collision checks in `blender/` pass, and no destination becomes unreachable.
 
+### Sciences Building (2026-12-25)
+
+Modelled in `blender/campus_sciences.py` from the owner's photos 43-45 and 49-51 and web photos 30 and 31 (confirmed by the owner). Heights come from the 2018 scan. 3,531 triangles, was 13,790; seven phone-size views each draw 11,000 fewer triangles with the same draw calls. New shared texture family `sciences`, also meant for the Science Learning Center.
+
+- The north-west corner is open on columns and a cart can drive through it to the quad. The ceiling is a dark grid with strip lights (owner, 2026-12-25), not the wood in photo 31.
+- Unverified: the north side (seen only at an angle), the small rooftop rooms, the exact place of the timber canopy.
+- Not modelled: the ramp, rail and sign wall beside the low hall, and the quad's planting beds.
+- `area-plaza` in `test:compare` shows this building, so its reference picture was retaken.
+- Open: `drive.mjs --check` went over its worst-frame limits for both the old and the new version on the day; the comparison was stopped early. Rerun it on a quiet machine.
+
 ## Photo list
 
 How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.

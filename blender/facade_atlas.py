@@ -163,6 +163,8 @@ def paint_surface(tile, rng, x, y):
         u = x * n % 1
         tone += rng.uniform(-7, 7, n)[(x * n).astype(int)] + 1.2 * grain
         tone += 30 * (u < .05) - 26 * ((u >= .05) & (u < .11))
+        if gap := tile.get("gap"):  # shadow between separate fins
+            tone -= tile.get("shadow", 46) * (u > 1 - gap)
         tone -= 9 * (cloud(rng, size, 12) > .35) * y
     elif kind == "gravel":
         tone += 11 * cloud(rng, size, size // 4) + 6 * grain
@@ -245,7 +247,7 @@ def paint_surface(tile, rng, x, y):
         across, down = tile.get("courses", [18, 52])
         row = (y * down).astype(int)
         u = (x * across + .5 * (row % 2)) % across
-        tone += rng.uniform(-15, 13, (down, across))[row, u.astype(int)]
+        tone += tile.get("spread", 1) * rng.uniform(-15, 13, (down, across))[row, u.astype(int)]
         if tones := tile.get("tones"):  # bricks of several colours
             shades = np.asarray([list(bytes.fromhex(c)) for c in tones], dtype=float)
             rgb = shades[rng.integers(0, len(shades), (down, across))[row, u.astype(int)]]

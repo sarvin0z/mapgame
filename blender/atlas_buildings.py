@@ -747,6 +747,7 @@ class Model:
             import campus_athenaeum
             import campus_callier
             import campus_engineering
+            import campus_sciences
             import campus_esports
             import campus_forms
             import campus_halls
@@ -756,7 +757,8 @@ class Model:
 
             forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS,
                      **campus_village.FORMS, **campus_callier.FORMS, **campus_athenaeum.FORMS,
-                     **campus_esports.FORMS, **campus_engineering.FORMS}
+                     **campus_esports.FORMS, **campus_engineering.FORMS,
+                     **campus_sciences.FORMS}
             forms[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             solids = self.solids
