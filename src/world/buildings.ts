@@ -13,6 +13,7 @@ import { insetRing, maxInset } from './features.ts';
 import { simplify } from './curbs.ts';
 import { supportPoints } from '../physics/physicsWorld.ts';
 import { canopyColumns, overheadLevels } from './overheadStructures.ts';
+import { pointInRing } from './spatial.ts';
 
 const lin = (c: number[]) => c.map(v => Math.pow(v, 2.2));
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967295; }
@@ -213,7 +214,7 @@ export function buildBuilding(b: Building, T: Terrain, styles: Record<string, Fa
   const holes = b.holes ?? [];
   if (b.name === 'The Plinth') return; // louvered canopy and fountain: extras.ts
   if (b.style === 'canopy') return canopy(b, outer, holes, T, kit);
-  if (b.style === 'shelter') return busShelter(outer, T, kit);
+  if (b.style === 'shelter') return b.open ? campusShelter(outer, b.open, T, kit) : busShelter(outer, T, kit);
   const s = seat(b, outer, T, style);
   const v = hash(b.id);
   const tint = [1 + (v - 0.5) * style.tint * 2, 1 + (hash(b.id + 'g') - 0.5) * style.tint * 1.5, 1 + (hash(b.id + 'b') - 0.5) * style.tint * 1.5];
@@ -280,8 +281,10 @@ function pitched(b: Building, outer: Pt[], s: Seat, style: FacadeStyle, tint: nu
   } else addWalls(kit.walls(b.style), outer, s.base - 0.3, wallTop, tint, false, style.bay, style.storey, s.base);
   if (floors > 1 && b.style !== 'house') for (let k = 1; k < floors; k++) ledge(kit.white, outer, s.base + k * style.storey - 0.1, 0.06, 0.2, [0.95, 0.94, 0.9]);
   const rc = lin(style.roof).map((c, i) => c * (0.85 + 0.3 * hash(b.id + i)));
-  addWalls(kit.roofs, eave, wallTop - 0.25, wallTop, [0.9, 0.9, 0.88], false);
-  addFlatPolygon(kit.roofs, eave, [], wallTop - 0.25, [0.6, 0.6, 0.6], 1, -1);
+  // The village's eaves go with its white floor bands: one batch fewer in every one of its chunks.
+  const trim = b.style === 'villageStone' ? kit.white : kit.roofs;
+  addWalls(trim, eave, wallTop - 0.25, wallTop, [0.9, 0.9, 0.88], false);
+  addFlatPolygon(trim, eave, [], wallTop - 0.25, [0.6, 0.6, 0.6], 1, -1);
   const n = ring.length, ridgeTop = wallTop + rise;
   for (let i = 0; i < n; i++) {
     const a = eave[i], bb = eave[(i + 1) % n], ia = ins.inner[i], ib = ins.inner[(i + 1) % n];
@@ -400,7 +403,8 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
           box(kit.concrete, [c[0], yb + (k + 0.5) * rise, -c[1]], [fw, rise + 0.02, run + 0.02], yaw, slab);
         }
         const outerA = side * (fw + 0.12);
-        beam(kit.metal, P(outerA, from), P(outerA, from + sgn * L), yb - 0.15, yb + fh / 2 - 0.15, 0.06, 0.25, dark);
+        // Stringers and planter walls share a batch with the rails and the trim: fewer draw calls.
+        beam(kit.rail, P(outerA, from), P(outerA, from + sgn * L), yb - 0.15, yb + fh / 2 - 0.15, 0.06, 0.25, dark);
         railing(kit.rail, P(outerA, from), P(outerA, from + sgn * L), yb, yb + fh / 2, 0.95, dark);
       }
       const half = P(0, dS + L + 0.7), land = P(0, dS - 0.8);
@@ -426,7 +430,7 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
         railing(kit.rail, p3, p4, y, y, 1.0, dark);
       }
       const g = at(along, 1.55);
-      box(kit.stone, [g[0], s.base + 0.6, -g[1]], [2.8, 1.2, 0.2], yaw, lin([0.8, 0.7, 0.55]));
+      box(kit.white, [g[0], s.base + 0.6, -g[1]], [2.8, 1.2, 0.2], yaw, lin([0.8, 0.7, 0.55]));
     }
   });
   // Building number plaques, large, on the walls that face the driving streets (the ones a
@@ -466,7 +470,7 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
 
 /** Number atlas layout (see textures.numberAtlas): 9 columns x 8 rows, numbers 1..72. */
 const NUMBER_COLS = 9, NUMBER_ROWS = 8, NUMBER_CELLS = NUMBER_COLS * NUMBER_ROWS;
-function numberPlaque(mb: MeshBuilder, e: { a: Pt; u: Pt; n: Pt }, along: number, y: number, num: number, size = 1.6) {
+export function numberPlaque(mb: MeshBuilder, e: { a: Pt; u: Pt; n: Pt }, along: number, y: number, num: number, size = 1.6) {
   // Stood 12 cm proud of the wall: far enough that the depth buffer never mixes the two (flicker).
   const out = 0.12;
   const c: Pt = [e.a[0] + e.u[0] * along + e.n[0] * out, e.a[1] + e.u[1] * along + e.n[1] * out];
@@ -489,6 +493,36 @@ function canopy(b: Building, outer: Pt[], holes: Pt[][], T: Terrain, kit: Buildi
     const y = T.heightAt(x, north);
     box(kit.white, [x, (y + top) / 2, -north], [width, top - y, width], 0, [0.9, 0.9, 0.88]);
   }
+}
+
+/** Campus bus shelter (web photo 3): green frame, white arched roof, glass on three sides, two benches. */
+function campusShelter(outer: Pt[], open: Pt, T: Terrain, kit: BuildingKit) {
+  const c = centroid(outer), y = T.heightAt(c[0], c[1]), green = lin([0.05, 0.3, 0.17]);
+  const u: Pt = [-open[1], open[0]], yaw = Math.atan2(u[1], u[0]), L = 3.2, D = 1.6;
+  const at = (du: number, dv: number): Pt => [c[0] + u[0] * du + open[0] * dv, c[1] + u[1] * du + open[1] * dv];
+  const put = (mb: MeshBuilder, du: number, dv: number, h: number, size: number[], color: number[]) => {
+    const p = at(du, dv);
+    box(mb, [p[0], y + h, -p[1]], size, yaw, color);
+  };
+  for (const du of [-L / 2, 0, L / 2]) for (const dv of [-D / 2, D / 2]) if (du || dv < 0) put(kit.metal, du, dv, 1.25, [0.1, 2.5, 0.1], green);
+  for (const dv of [-D / 2, D / 2]) put(kit.metal, 0, dv, 2.45, [L + 0.16, 0.34, 0.12], green);
+  for (const du of [-L / 2, L / 2]) put(kit.metal, du, 0, 2.45, [0.12, 0.34, D], green);
+  put(kit.glass, 0, -D / 2, 1.3, [L, 1.9, 0.02], [1, 1, 1]);
+  for (const du of [-L / 2, L / 2]) put(kit.glass, du, 0, 1.3, [0.02, 1.9, D], [1, 1, 1]);
+  for (const du of [-0.8, 0.8]) {
+    put(kit.metal, du, -0.35, 0.45, [1.2, 0.06, 0.42], green);
+    put(kit.metal, du, -0.35, 0.22, [0.9, 0.42, 0.06], green);
+  }
+  // Roof: a shallow arch from front to back, closed at both ends and underneath.
+  const arc = [-1, -0.5, 0, 0.5, 1].map(t => [t * (D / 2 + 0.12), 2.62 + 0.24 * (1 - t * t)] as Pt), half = L / 2 + 0.15;
+  const V = (du: number, [dv, h]: Pt) => { const p = at(du, dv); return [p[0], y + h, -p[1]]; };
+  const uv = [[0, 0], [1, 0], [1, 1], [0, 1]], roof = [0.93, 0.94, 0.93];
+  for (let i = 0; i < 4; i++) {
+    const p = arc[i], q = arc[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nv = -(q[1] - p[1]) / l, nh = (q[0] - p[0]) / l;
+    kit.white.quad(V(-half, p), V(half, p), V(half, q), V(-half, q), [open[0] * nv, nh, -open[1] * nv], uv, roof);
+    for (const s of [-1, 1]) kit.white.quad(V(s * half, [p[0], 2.6]), V(s * half, [q[0], 2.6]), V(s * half, q), V(s * half, p), [u[0] * s, 0, -u[1] * s], uv, roof);
+  }
+  kit.white.quad(V(-half, [arc[0][0], 2.61]), V(half, [arc[0][0], 2.61]), V(half, [arc[4][0], 2.61]), V(-half, [arc[4][0], 2.61]), [0, -1, 0], uv, roof);
 }
 
 /** DART bus shelter: glass back and sides, white roof on posts, bench. */
@@ -552,34 +586,90 @@ function parkingStructure(b: Building, outer: Pt[], T: Terrain, s: Seat, kit: Bu
   }
   // Stair and elevator core at the longest edge's first corner, rising above the roof deck.
   const e = longest(outer);
-  if (e) {
+  if (e && !fins) {
     const p: Pt = [e.a[0] + e.u[0] * 3.5 - e.n[0] * 3, e.a[1] + e.u[1] * 3.5 - e.n[1] * 3];
-    if (fins) {
-      // Parking Structure 4 (photo): a dark glass stair tower standing proud of the screen,
-      // rising 4 m above the roof deck, with white vertical fins on its corners.
-      const q: Pt = [e.a[0] + e.u[0] * 4 + e.n[0] * 1.2, e.a[1] + e.u[1] * 4 + e.n[1] * 1.2];
-      const yaw = Math.atan2(e.u[1], e.u[0]), th = b.h + 4.5;
-      box(kit.walls('ssbAdd'), [q[0], s.base + th / 2, -q[1]], [6.5, th, 6], yaw, [0.55, 0.6, 0.68]);
-      for (const du of [-3.3, 3.3]) for (const dn of [-3.05, 3.05]) {
-        const c: Pt = [q[0] + e.u[0] * du + e.n[0] * dn, q[1] + e.u[1] * du + e.n[1] * dn];
-        box(kit.white, [c[0], s.base + th / 2, -c[1]], [0.25, th + 0.2, 0.25], yaw, [0.94, 0.94, 0.92]);
-      }
-    } else box(kit.walls('precast'), [p[0], s.base + (b.h + 3.2) / 2, -p[1]], [6, b.h + 3.2, 5.5], Math.atan2(e.u[1], e.u[0]), [1, 1, 1]);
+    box(kit.walls('precast'), [p[0], s.base + (b.h + 3.2) / 2, -p[1]], [6, b.h + 3.2, 5.5], Math.atan2(e.u[1], e.u[0]), [1, 1, 1]);
   }
   if (fins) {
-    addWalls(kit.walls('garageFins'), outer, s.base + 1.2, s.top + 1.1, [1, 1, 1], false, 2, 3.2, s.base);
-    addWalls(kit.walls('garageFins'), outer, s.base + 1.2, s.top + 1.1, [0.7, 0.7, 0.7], true, 2, 3.2, s.base);
-    // The wave (photo): a band of closely spaced grey fins, 3 m tall, standing just proud of the
-    // screen and rising and falling along the facade in a long sine.
-    let acc = 0;
+    // Parking Structure 4 (photo): the screen hangs from the decks above an open ground floor.
+    const screen = kit.walls('garageFins'), low = s.base + fh - 0.5, high = s.top + 1.3;
+    addWalls(screen, outer, low, high, [1, 1, 1], false, 2, 3.2, s.base);
+    addWalls(kit.concrete, outer, s.top - 0.35, s.top + 1, conc, true, 3, 1.35);
+    // Ground floor guard wall: the cart collides with the outline, so show what stops it.
     for (const ed of edges(ensureCCW(outer))) {
-      const yaw = Math.atan2(ed.u[1], ed.u[0]);
-      for (let t = 0.25; t < ed.len; t += 0.5) {
-        const u = acc + t, mid = s.base + b.h * 0.55 + Math.sin(u / 14) * b.h * 0.22;
-        const c: Pt = [ed.a[0] + ed.u[0] * t + ed.n[0] * 0.18, ed.a[1] + ed.u[1] * t + ed.n[1] * 0.18];
-        box(kit.metal, [c[0], mid, -c[1]], [0.07, 3.0, 0.22], yaw, [0.62, 0.65, 0.68]);
+      const n = Math.max(1, Math.round(ed.len / 6));
+      const at = (k: number) => {
+        const x = ed.a[0] + ed.u[0] * ed.len * k / n, y = ed.a[1] + ed.u[1] * ed.len * k / n, g = T.heightAt(x, y);
+        return { x, z: -y, low: Math.min(g, s.base) - 0.2, high: Math.max(g + 0.95, s.base + 1.15) };
+      };
+      for (let k = 0; k < n; k++) for (const [p, q, f] of [[at(k), at(k + 1), 1], [at(k + 1), at(k), -1]] as const) {
+        kit.concrete.quad([p.x, p.low, p.z], [q.x, q.low, q.z], [q.x, q.high, q.z], [p.x, p.high, p.z],
+          [ed.n[0] * f, 0, -ed.n[1] * f], [[0, 0], [2, 0], [2, 1], [0, 1]], [0.74, 0.72, 0.68]);
+      }
+    }
+    // Where the site slopes up through the lowest deck, concrete paving follows the ground.
+    const xs = outer.map(p => p[0]), ys = outer.map(p => p[1]), cell = 6;
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += cell) for (let y = Math.min(...ys); y < Math.max(...ys); y += cell) {
+      const c4: Pt[] = [[x, y], [x + cell, y], [x + cell, y + cell], [x, y + cell]];
+      if (!pointInRing([x + cell / 2, y + cell / 2], outer)) continue;
+      const v = c4.map(([px, py]) => {
+        const qx = Math.min(Math.max(...xs) - 0.2, Math.max(Math.min(...xs) + 0.2, px)), qy = Math.min(Math.max(...ys) - 0.2, Math.max(Math.min(...ys) + 0.2, py));
+        return [qx, T.heightAt(qx, qy) + 0.12, -qy];
+      });
+      if (v.some(q => q[1] > s.base)) kit.concrete.quad(v[0], v[1], v[2], v[3], [0, 1, 0], [[0, 0], [2, 0], [2, 2], [0, 2]], [0.5, 0.5, 0.49]);
+    }
+    // Deck edges and guard walls read as dark bands between the fins.
+    const guard = insetRing(ensureCCW(outer), 0.3) ?? outer;
+    for (let k = 1; k < levels; k++) addWalls(kit.concrete, guard, s.base + k * fh - 0.35, s.base + k * fh + 1, [0.46, 0.45, 0.43], false, 3, 1.35);
+    const towers = [[-214.5, 66.4, -202.1, 74.8], [-208.9, -2.6, -198, 10.6], [-307.5, -0.8, -301.6, 5.6]];
+    const inTower = (x: number, y: number) => towers.some(t => x > t[0] - 0.6 && y > t[1] - 0.6 && x < t[2] + 0.6 && y < t[3] + 0.6);
+    // The wave: a second layer of fins filling the gaps of the first. It sweeps down from the roof
+    // beside each tower, then ripples about every 19 m (photo of one face; the others repeat it).
+    let acc = 0, run = 0;
+    for (const ed of edges(ensureCCW(outer))) {
+      const steps = Math.max(1, Math.round(ed.len / 2.4));
+      const at = (k: number) => {
+        const t = ed.len * k / steps, u = (acc + t) / 2 + 0.0625;
+        const mid = low + (high - low) * (0.46 + 0.12 * Math.sin((run + t) / 3) + 0.34 * Math.exp(-(run + t) / 4.5));
+        return { u, mid, x: ed.a[0] + ed.u[0] * t + ed.n[0] * 0.3, z: -(ed.a[1] + ed.u[1] * t + ed.n[1] * 0.3) };
+      };
+      for (let k = 0; k < steps; k++) {
+        const probe = at(k + 0.5);
+        if (inTower(probe.x, -probe.z)) { run = -ed.len * (k + 1) / steps; continue; }
+        const p = at(k), q = at(k + 1), half = 1.5;
+        screen.quad([p.x, p.mid - half, p.z], [q.x, q.mid - half, q.z], [q.x, q.mid + half, q.z], [p.x, p.mid + half, p.z],
+          [ed.n[0], 0, -ed.n[1]], [[p.u, 0], [q.u, 0], [q.u, 0.8], [p.u, 0.8]], [0.86, 0.88, 0.91]);
       }
       acc += ed.len;
+      run += ed.len;
+    }
+    // Corner stair towers at the places and heights in the laser scan, clad in glass panels:
+    // dark at the top and foot, pale between, with white fins on the corners and down one face.
+    for (const [x0, y0, x1, y1] of towers) {
+      const ring: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], tall = s.base + 17.4;
+      addWalls(kit.white, ring, s.ground - 0.3, tall, [0.1, 0.11, 0.12], false);
+      for (const ed of edges(ring)) {
+        const n = Math.max(3, Math.round(ed.len / 1.5));
+        // Faces that look into the garage show only above the roof deck.
+        const hidden = pointInRing([(ed.a[0] + ed.b[0]) / 2 + ed.n[0] * 1.5, (ed.a[1] + ed.b[1]) / 2 + ed.n[1] * 1.5], outer);
+        const foot = hidden ? s.top : s.ground - 0.3;
+        const split = (c: number) => (c <= 0 || c >= n ? c : c + ((Math.abs(Math.sin(c * 51.3 + ed.len) * 731.7) % 1) - 0.5) * 0.6) / n;
+        for (let c = 0; c < n; c++) for (let r = 0, y = foot; y < tall - 0.01; r++) {
+          const top = Math.min(tall, y + 2.2 + (Math.abs(Math.sin(c * 37.7 + r * 9.1) * 951.1) % 1) * 1.9);
+          const dark = Math.abs(Math.sin(c * 12.9 + r * 78.2 + ed.len) * 43758.5) % 1 < Math.min(0.95, 0.08 + 5.5 * (((y + top) / 2 - s.ground) / (tall - s.ground) - 0.52) ** 2);
+          const P = (t: number): Pt => [ed.a[0] + ed.u[0] * ed.len * t + ed.n[0] * 0.05, ed.a[1] + ed.u[1] * ed.len * t + ed.n[1] * 0.05];
+          const seam = 0.03 / ed.len, p = P(split(c) + seam), q = P(split(c + 1) - seam);
+          kit.white.quad([p[0], y, -p[1]], [q[0], y, -q[1]], [q[0], top - 0.06, -q[1]], [p[0], top - 0.06, -p[1]],
+            [ed.n[0], 0, -ed.n[1]], [[0, 0], [1, 0], [1, 1], [0, 1]], dark ? [0.075, 0.08, 0.115] : [0.24, 0.35, 0.43]);
+          y = top;
+        }
+        if (!hidden && pointInRing([ed.a[0] - ed.n[0] * 1.5 - ed.u[0] * 1.5, ed.a[1] - ed.n[1] * 1.5 - ed.u[1] * 1.5], outer)) for (let c = 1; c < n; c += 2) {
+          const t = split(c) * ed.len;
+          box(kit.white, [ed.a[0] + ed.u[0] * t + ed.n[0] * 0.12, (s.ground + tall) / 2, -(ed.a[1] + ed.u[1] * t + ed.n[1] * 0.12)], [0.07, tall - s.ground + 0.3, 0.2], Math.atan2(ed.u[1], ed.u[0]), [0.94, 0.94, 0.92]);
+        }
+        box(kit.white, [ed.a[0], (s.ground + tall) / 2, -ed.a[1]], [0.24, tall - s.ground + 0.3, 0.24], 0, [0.94, 0.94, 0.92]);
+      }
+      addFlatPolygon(kit.white, ring, [], tall, [0.6, 0.6, 0.6]);
     }
   }
   // Light poles on the roof deck.

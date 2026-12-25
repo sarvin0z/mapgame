@@ -6,12 +6,12 @@ import { ShapeUtils, Vector2 } from 'three';
 import type { ModelSolids } from '../world/buildingModels.ts';
 import { baseLevel } from '../world/buildings.ts';
 import type { ChunkContent } from '../world/chunks.ts';
-import { CHUNK_SIZE } from '../world/chunks.ts';
+import { CHUNK_SIZE, chunkOf } from '../world/chunks.ts';
 import { ensureCCW, ensureCW, resample, ribbonEdges } from '../world/geometry.ts';
 import { canopyColumns, overheadLevels, plinthLayout } from '../world/overheadStructures.ts';
 import { bumpSolid, insetRing, stairBlocks } from '../world/features.ts';
 import type { Terrain } from '../world/terrain.ts';
-import type { Pt } from '../world/campusData.ts';
+import { MALL_BEDS, type Pt } from '../world/campusData.ts';
 import { pointInRing } from '../world/spatial.ts';
 
 export type Rapier = typeof RAPIER;
@@ -48,6 +48,10 @@ export class PhysicsWorld {
     this.canopies = [...chunks.values()].flatMap(c => c.buildings.filter(b => b.style === 'canopy'));
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 120;
+    // After every step Rapier looks through all bodies and colliders for ones that a tearing
+    // soft body created or removed: 4 ms a frame on a laptop with a campus of colliders. There
+    // are no soft bodies here, and everything else is registered as it is created or removed.
+    this.world.mapNewSoftBodies = () => {};
     const ground = this.world.createRigidBody(R.RigidBodyDesc.fixed());
     this.world.createCollider(heightfieldDesc(R, terrain).setFriction(1.0), ground);
     // Far below the terrain, a slab catches anything that leaves the heightfield.
@@ -252,6 +256,7 @@ export class PhysicsWorld {
       if (sm) W.createCollider(R.ColliderDesc.trimesh(sm.vertices, sm.indices).setFriction(0.9), body);
     }
     for (const p of c.flagpoles) post(p, 6, 0.1);
+    for (const [x, r, y0, y1] of MALL_BEDS) if (chunkOf([x, y1]).join() === `${c.cx},${c.cy}`) { post([x, y1], 0.9, r); segmentBox([x, y0], [x, y1], 0.9, r); }
     yield;
     for (const bx of this.extraBoxes(c))
       W.createCollider(R.ColliderDesc.cuboid(bx.hx, bx.hy, bx.hz).setTranslation(bx.x, bx.y, bx.z).setRotation(yawQ(bx.yaw)).setFriction(0.5), body);

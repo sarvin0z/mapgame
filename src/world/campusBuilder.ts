@@ -8,23 +8,28 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ChunkContent } from './chunks.ts';
-import { CHUNK_SIZE } from './chunks.ts';
-import { DRIVABLE, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
+import { CHUNK_SIZE, chunkOf } from './chunks.ts';
+import { DRIVABLE, MALL_BEDS, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
 import { MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addDrapedDisc, resample, ribbonEdges, ensureCCW } from './geometry.ts';
 import { bumpSolid, stairBlocks, maxInset, insetRing } from './features.ts';
 import { simplify } from './curbs.ts';
 import type { Terrain } from './terrain.ts';
 import * as tex from './textures.ts';
-import { photoTexture } from './photos.ts';
+import { photoTexture, leafSprays } from './photos.ts';
 import { buildExtras, type CarTemplate } from './extras.ts';
-import { buildBuilding, railing, beam, baseLevel, type BuildingKit } from './buildings.ts';
+import { buildBuilding, railing, beam, baseLevel, numberPlaque, type BuildingKit } from './buildings.ts';
 import { hasModel, slugOf } from './buildingModels.ts';
 import { buildLandmarks } from './landmarks.ts';
-import { pointInRing } from './spatial.ts';
+import { pointInRing, distToRing } from './spatial.ts';
+import { basinLevel, buildBasin, toward, facing, groundsPart, stamp, onMall, mallBed } from './grounds.ts';
 import { occlusionMaterial, lampPoolMaterial, nightUniform, wallSkirt, blob as aoBlob } from './occlusion.ts';
 
-/** Draw order of the depth-less ground layers (later = on top). */
-export const LAYER = { terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
+/**
+ * Draw order of the depth-less ground layers (later = on top). `tall` comes before all of them:
+ * ground hidden behind a wall, tree or car then fails the depth test instead of being shaded
+ * and painted over (about a sixth of the frame's GPU time). See `tallFirst`.
+ */
+export const LAYER = { tall: -21, terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
 export const LIFT = { grass: 0.02, pitch: 0.025, parking: 0.03, plaza: 0.035, water: 0.03, path: 0.04, road: 0.045, marking: 0.055 };
 
 export interface WorldContext {
@@ -146,7 +151,10 @@ function foliage(mat: THREE.MeshLambertMaterial) {
 #endif
   float sway = (sin(uTime * 1.3 + ph) * 0.6 + sin(uTime * 2.9 + ph * 1.7 + position.x * 4.0) * 0.4) * 0.018 * max(0.0, position.y - 0.3);
   transformed.x += sway; transformed.z += sway * 0.6;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    // Leaf cards carry the crown's own outward normals. The renderer turns a normal round on
+    // faces seen from behind, which lit half the cards from the wrong side (a patchwork of
+    // bright and black cards), so the crown normal is restored.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
   {
     vec3 L = directionalLights[0].direction;
@@ -215,23 +223,23 @@ export class CampusMaterials {
   styles = tex.facadeStyles();
   roof: THREE.MeshLambertMaterial;
   shingle: THREE.MeshLambertMaterial;
-  bark = matte({ map: photoTexture('bark', 1, 3) ?? tex.barkTexture() });
+  // Live oak and cedar elm bark is a dull grey-brown, darker than the photo tile.
+  bark = matte({ map: photoTexture('bark', 1, 3) ?? tex.barkTexture(), color: 0x828c88 });
   /** Tree crowns: the detailed version (near) and the light one (far); see lodFade. */
-  leaves = lodFade(foliage(matte({ map: photoTexture('leaves') ?? tex.leafTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, true);
-  leavesFar = lodFade(foliage(matte({ map: photoTexture('leaves') ?? tex.leafTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, false);
+  private leafMap = leafSprays() ?? tex.leafTexture();
+  leaves = lodFade(foliage(matte({ map: this.leafMap, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, true);
+  leavesFar = lodFade(foliage(matte({ map: this.leafMap, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })), lodReach.trees, LOD_FADE.trees, false);
   blob = matte({ color: 0xffffff });
   metal = new THREE.MeshStandardMaterial({ color: 0x2f3236, roughness: 0.45, metalness: 0.7 });
   galvanized = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
   lampHead = matte({ color: 0x222222, emissive: 0xfff2d0, emissiveIntensity: 0.15 });
-  wood = matte({ color: 0x6b5138 });
   concrete = matte({ map: tex.concreteTexture(), color: 0xd8d4cc });
   curb = matte({ map: tex.concreteTexture(), color: 0xd9d6cf, vertexColors: true });
   bump = matte({ vertexColors: true });
   stairs = matte({ map: tex.concreteTexture(), color: 0xd0ccc4 });
   fence: THREE.MeshStandardMaterial;
   wall = matte({ map: tex.pavingTexture(), color: 0xd8cbb6, vertexColors: true });
-  hedge = matte({ map: tex.leafTexture(), color: 0x6f8f4a, vertexColors: true });
-  bollard = new THREE.MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.5, metalness: 0.4 });
+  hedge = matte({ map: tex.hedgeTexture(), color: 0xb0b89a, vertexColors: true });
   hvac = new THREE.MeshStandardMaterial({ color: 0xb4b8bb, roughness: 0.5, metalness: 0.5 });
   // Retroreflective sheeting: a touch of self-light so the red face stays vivid in shade and dusk.
   stopSign = ((t: THREE.Texture) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22 }))(tex.signTexture('stop'));
@@ -337,7 +345,7 @@ export class CampusMaterials {
       parking: flat({ map: asphaltLot ?? asphalt, ...(asphaltLot ? { color: 0xb4b4b4 } : {}) }),
       plaza: flat({ map: paving }),
       // Ripples: a scrolling normal map (see waterTime); deep tint from the vertex colour.
-      water: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.04, metalness: 0.0, envMapIntensity: 5, normalMap: tex.waterNormals(), normalScale: new THREE.Vector2(0.35, 0.35) }),
+      water: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.04, metalness: 0.0, envMapIntensity: 5, normalMap: tex.waterNormals(), normalScale: new THREE.Vector2(0.22, 0.22) }),
       path: flat({ map: pavers ?? concrete }),
       road: flat({ map: asphaltRoad ?? asphalt, ...(asphaltRoad ? { color: 0xb4b4b4 } : {}) }),
       promenade: flat({ map: tex.promenadeTexture() }),
@@ -364,96 +372,26 @@ const AREA_STYLE: Record<string, { layer: keyof typeof LAYER; mat: string; color
   // Asphalt where a divided road splits (sceneEdits.roadFlares).
   roadfill: { layer: 'road', mat: 'road', color: [1, 1, 1], uv: 8 },
   plaza: { layer: 'plaza', mat: 'plaza', color: [1, 1, 1], uv: 3 },
-  water: { layer: 'water', mat: 'water', color: [0.1, 0.17, 0.16], uv: 10 },
+  // Plain concrete aprons, in the same surface as the walks they join.
+  apron: { layer: 'path', mat: 'path', color: [1, 1, 1], uv: 1.5 },
+  water: { layer: 'water', mat: 'water', color: [0.035, 0.07, 0.085], uv: 4 },
   pool: { layer: 'water', mat: 'water', color: [0.25, 0.62, 0.75], uv: 10 },
 };
 const PATH_COLOR: Record<string, number[]> = { default: [1, 1, 1], cycleway: [0.97, 0.93, 0.9], path: [1.0, 0.95, 0.86], pedestrian: [1.02, 1.0, 0.97] };
+/** Exposed pebble paving, as at Hoblitzelle, Green Hall and Berkner: a warm tan against the plain grey walks. */
+const AGGREGATE = [0.98, 0.8, 0.58];
+/** The original campus core, where walks are pebble paving (reference photos of the three buildings). */
+const CORE_HALLS = ['Karl Hoblitzelle Hall', 'Cecil H. Green Hall', 'Lloyd V. Berkner Hall', 'Founders Building'];
 const YELLOW = lin([0.93, 0.74, 0.16]), WHITE = lin([0.95, 0.95, 0.93]);
 
 // ---------- Shared instanced geometry ----------
-type TreeKind = 'spreading' | 'round' | 'columnar';
+type TreeKind = 'spreading' | 'round' | 'columnar' | 'cone';
 let shared: {
   trees: Record<TreeKind, { trunk: THREE.BufferGeometry; leaves: THREE.BufferGeometry; lite: THREE.BufferGeometry }>;
-  blob: THREE.BufferGeometry; lamp: THREE.BufferGeometry; lampHead: THREE.BufferGeometry; bench: THREE.BufferGeometry;
+  blob: THREE.BufferGeometry; bench: THREE.BufferGeometry;
   bollard: THREE.BufferGeometry; flagpole: THREE.BufferGeometry; bikeRack: THREE.BufferGeometry; bin: THREE.BufferGeometry; hvac: THREE.BufferGeometry;
   signPost: THREE.BufferGeometry; stopFace: THREE.BufferGeometry; yieldFace: THREE.BufferGeometry;
 } | null = null;
-
-/**
- * A unit tree (height 1, canopy radius 1). The crown is a handful of leaf
- * clusters (lumpy silhouette like a live oak or cedar elm) densely filled
- * with leaf cards. Cards carry a vertex colour for self-shadowing: darker deep
- * inside and underneath, brighter on the sunlit outer shell. Cards are
- * pre-squashed by the typical radius/height ratio of the kind so they stay
- * roughly square after the per-tree non-uniform scale.
- */
-function treeTemplate(kind: TreeKind) {
-  let s = kind === 'spreading' ? 3 : kind === 'round' ? 5 : 9;
-  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-  const P = {
-    spreading: { trunk: 0.38, cy: 0.66, ry: 0.32, ratio: 0.75, cards: 380, tr: 0.06, clusters: 9 },
-    round: { trunk: 0.35, cy: 0.6, ry: 0.4, ratio: 0.45, cards: 300, tr: 0.07, clusters: 7 },
-    columnar: { trunk: 0.1, cy: 0.54, ry: 0.46, ratio: 0.14, cards: 180, tr: 0.12, clusters: 5 },
-  }[kind];
-  const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(P.tr * 0.6, P.tr, P.trunk + 0.1, 7, 1, true).translate(0, (P.trunk + 0.1) / 2, 0)];
-  // Crown clusters: one at the top centre, the rest spread around the ellipsoid shell.
-  const clusters: { c: THREE.Vector3; r: number }[] = [{ c: new THREE.Vector3(0, P.cy + P.ry * 0.35, 0), r: 0.55 }];
-  for (let k = 1; k < P.clusters; k++) {
-    const th = (k / (P.clusters - 1)) * Math.PI * 2 + rnd() * 0.5, el = -0.15 + rnd() * 0.75;
-    const rr = 0.5 + rnd() * 0.12;
-    clusters.push({ c: new THREE.Vector3(Math.cos(th) * Math.cos(el) * rr, P.cy + Math.sin(el) * rr * P.ry, Math.sin(th) * Math.cos(el) * rr), r: 0.38 + rnd() * 0.14 });
-  }
-  // Limbs from the trunk top toward each lower cluster.
-  if (kind !== 'columnar') for (const cl of clusters.slice(1)) {
-    const from = new THREE.Vector3(0, P.trunk - 0.02, 0), to = cl.c.clone().multiplyScalar(0.8);
-    to.y = Math.max(to.y, P.trunk + 0.05);
-    const len = from.distanceTo(to);
-    const br = new THREE.CylinderGeometry(P.tr * 0.22, P.tr * 0.5, len, 5, 1, true).translate(0, len / 2, 0);
-    br.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, to.clone().sub(from).normalize())).translate(from.x, from.y, from.z);
-    parts.push(br);
-  }
-  const trunk = mergeGeometries(parts.map(g => g.toNonIndexed()))!;
-  const full = { pos: [] as number[], nrm: [] as number[], uv: [] as number[], col: [] as number[] };
-  const lite = { pos: [] as number[], nrm: [] as number[], uv: [] as number[], col: [] as number[] };
-  const crownC = new THREE.Vector3(0, P.cy, 0);
-  for (let i = 0; i < P.cards; i++) {
-    const cl = clusters[i % clusters.length];
-    const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, rr = cl.r * (0.35 + 0.65 * Math.pow(rnd(), 0.4));
-    const dir = new THREE.Vector3(Math.sqrt(1 - u * u) * Math.cos(th), u, Math.sqrt(1 - u * u) * Math.sin(th));
-    const c = new THREE.Vector3(cl.c.x + dir.x * rr, cl.c.y + dir.y * rr * P.ry * 1.6, cl.c.z + dir.z * rr);
-    const size = 0.36 + rnd() * 0.24;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI));
-    const ax = new THREE.Vector3(size, 0, 0).applyQuaternion(q), ay = new THREE.Vector3(0, size, 0).applyQuaternion(q);
-    ax.y *= P.ratio; ay.y *= P.ratio;
-    // Normal: outward from the crown centre, biased up (soft, sky-lit look).
-    const out = c.clone().sub(crownC); out.y /= Math.max(0.2, P.ry); out.normalize();
-    const n = new THREE.Vector3(out.x, out.y * 0.6 + 0.4, out.z).normalize();
-    // Self-shadowing: depth into the crown and height within it.
-    const shell = Math.min(1, c.clone().sub(crownC).setY((c.y - P.cy) / Math.max(0.2, P.ry)).length());
-    const ao = 0.42 + 0.5 * shell + 0.25 * THREE.MathUtils.clamp((c.y - P.cy) / P.ry * 0.5 + 0.5, 0, 1);
-    const hue = 0.94 + rnd() * 0.12;
-    // Every third card also goes into the light crown, 1.55x larger so it covers about as much.
-    for (const [set, scale] of i % 3 === 0 ? [[full, 1], [lite, 1.55]] as const : [[full, 1]] as const) {
-      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => c.clone().addScaledVector(ax, a / 2 * scale).addScaledVector(ay, b / 2 * scale));
-      for (const k of [0, 1, 2, 0, 2, 3]) {
-        set.pos.push(corners[k].x, corners[k].y, corners[k].z);
-        set.nrm.push(n.x, n.y, n.z);
-        set.uv.push([0, 1, 1, 0][k], [0, 0, 1, 1][k]);
-        set.col.push(ao * hue, ao, ao * (2 - hue));
-      }
-    }
-  }
-  const geo = (s: typeof full) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
-    return g;
-  };
-  // `lite`: a third of the cards, for trees beyond the near range and for the shadow pass.
-  return { trunk, leaves: geo(full), lite: geo(lite) };
-}
 
 /** A double-sided sign panel at height y with planar UVs over its bounds. */
 function signFace(g: THREE.BufferGeometry, y: number) {
@@ -467,23 +405,13 @@ function signFace(g: THREE.BufferGeometry, y: number) {
 function getShared() {
   if (shared) return shared;
   const m = (gs: THREE.BufferGeometry[]) => mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g))!;
-  const pole = new THREE.CylinderGeometry(0.06, 0.1, 7, 8).translate(0, 3.5, 0);
-  const arm = new THREE.CylinderGeometry(0.035, 0.035, 1.2, 6).rotateX(Math.PI / 2).translate(0, 6.9, 0.55);
-  const base = new THREE.CylinderGeometry(0.2, 0.24, 0.5, 8).translate(0, 0.25, 0);
-  const seat = new THREE.BoxGeometry(1.8, 0.05, 0.45).translate(0, 0.45, 0);
-  const back = new THREE.BoxGeometry(1.8, 0.4, 0.05).translate(0, 0.72, -0.2);
-  const legs = [-0.75, 0.75].map(x => new THREE.BoxGeometry(0.06, 0.45, 0.45).translate(x, 0.22, 0));
-  // Inverted-U staple racks: a half-hoop on two legs that reach the ground.
-  const hoop = (x: number) => mergeGeometries([new THREE.TorusGeometry(0.35, 0.025, 4, 10, Math.PI).translate(x, 0.55, 0), new THREE.CylinderGeometry(0.025, 0.025, 0.55, 5).translate(x - 0.35, 0.275, 0), new THREE.CylinderGeometry(0.025, 0.025, 0.55, 5).translate(x + 0.35, 0.275, 0)].map(g => g.toNonIndexed()))!;
   shared = {
-    trees: { spreading: treeTemplate('spreading'), round: treeTemplate('round'), columnar: treeTemplate('columnar') },
+    trees: Object.fromEntries((['spreading', 'round', 'columnar', 'cone'] as const).map(k => [k, { trunk: groundsPart(k + '_Trunk'), leaves: groundsPart(k + '_Leaves'), lite: groundsPart(k + '_Lite') }])) as Record<TreeKind, { trunk: THREE.BufferGeometry; leaves: THREE.BufferGeometry; lite: THREE.BufferGeometry }>,
     blob: new THREE.IcosahedronGeometry(1, 1).scale(1, 0.4, 1).translate(0, 0.62, 0),
-    lamp: m([pole, arm, base]),
-    lampHead: new THREE.BoxGeometry(0.35, 0.14, 0.6).translate(0, 6.85, 1.15),
-    bench: m([seat, back, ...legs]),
-    bollard: m([new THREE.CylinderGeometry(0.11, 0.12, 0.95, 10).translate(0, 0.47, 0), new THREE.SphereGeometry(0.11, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.95, 0)]),
+    bench: groundsPart('Bench'),
+    bollard: m([new THREE.CylinderGeometry(0.11, 0.12, 0.95, 8, 1, true).translate(0, 0.47, 0), new THREE.SphereGeometry(0.11, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.95, 0)]),
     flagpole: new THREE.CylinderGeometry(0.04, 0.09, 12, 8).translate(0, 6, 0),
-    bikeRack: m([hoop(-0.5), hoop(0), hoop(0.5)]),
+    bikeRack: groundsPart('BikeRack'),
     bin: new THREE.CylinderGeometry(0.28, 0.25, 0.9, 10).translate(0, 0.45, 0),
     hvac: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
     // 2.1 m to the bottom of a 0.75 m (30 in) sign; the face looks along +z toward the driver.
@@ -640,7 +568,9 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   // on them; the coarse terrain there is sunk 0.35 m below), at about a quarter of the
   // triangles. Far walks stop at the detail range, where they are under a pixel wide.
   const coarseGround = { heightAt: (x: number, y: number) => T.heightAt(x, y), grid: { x0, y0, step: 8 } };
-  const islands = new MeshBuilder();
+  const core = ctx.buildings.filter(b => CORE_HALLS.includes(b.name ?? ''));
+  const nearCore = (pts: Pt[]) => { const p = pts[Math.floor(pts.length / 2)]; return core.some(b => distToRing(p, b.outer) < 22); };
+  const islands = new MeshBuilder(), rims = new MeshBuilder();
   const passes: [typeof coarseGround, boolean][] = far ? [[coarseGround, false]] : [[T, true], [coarseGround, false]];
   for (const [src, isNear] of passes) {
     const layers = new Map<string, { mb: MeshBuilder; order: number }>();
@@ -657,6 +587,12 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       if (st.layer === 'water') {
         // Water lies level (the banks rise above it), at the lower fifth of the shore heights.
         if (!isNear && !far) continue;
+        const basin = basinLevel(a, T);
+        if (basin !== null) {
+          addFlatPolygon(lb('water', LAYER.water), a.outer, [], basin, AREA_STYLE.water.color, 2);
+          if (isNear) buildBasin(rims, a, basin, T, a.name === 'Reflection Pools');
+          continue;
+        }
         const hs = resample([...a.outer, a.outer[0]], 2).map(p => T.heightAt(p[0], p[1])).sort((x, y) => x - y);
         addFlatPolygon(lb('water', LAYER.water), a.outer, [], hs[Math.floor(hs.length * 0.2)] - 0.05, st.color, st.uv);
         continue;
@@ -669,19 +605,21 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     for (const r of c.roads) {
       if (++nr % 5 === 0) yield;
       // Round caps and joins make ways that meet at junctions and bends read as one surface.
-      if (r.promenade) addDrapedRibbon(lb('promenade', LAYER.path), r.pts, r.w, src, LIFT.path + 0.002, [1, 1, 1], 3, r.w / 3, 'all');
+      if (r.promenade) addDrapedRibbon(lb('promenade', LAYER.path), r.pts, r.w, src, LIFT.path + 0.002, [1, 1, 1], 4.8, r.w / 4.8, 'all');
       else if (DRIVABLE.has(r.cls)) addDrapedRibbon(lb('road', LAYER.road), r.pts, r.w, src, LIFT.road, r.cls === 'construction' ? [1.2, 1.1, 1.0] : [1, 1, 1], 8, r.w / 8, 'all');
       else if (PATHS.has(r.cls) && r.cls !== 'steps' && r.fw !== 'crossing' && r.fw !== 'access_aisle' && !ctx.isStub(r)) {
         // Walks are drawn only off the roadway: where a mapped sidewalk strays onto the pavement
         // (road widths are estimates), the road surface wins.
         const pieces = trimNear(r.pts, q => ctx.onRoad(q, -0.6));
-        for (const piece of pieces) addDrapedRibbon(lb('path', LAYER.path), piece, r.w, src, LIFT.path, PATH_COLOR[r.cls] ?? PATH_COLOR.default, 1.5, r.w / 1.5, 'all');
+        for (const piece of pieces) addDrapedRibbon(lb('path', LAYER.path), piece, r.w, src, LIFT.path, nearCore(piece) ? AGGREGATE : PATH_COLOR[r.cls] ?? PATH_COLOR.default, 1.5, r.w / 1.5, 'all');
       }
     }
     for (const [k, { mb, order }] of layers) { addMesh(k === 'water' && (isNear || far) ? base : isNear ? near : k === 'path' || k === 'promenade' ? mid : coarse, mb, mats.layers[k], { order }); yield; }
     yield;
   }
   addMesh(detail, islands, mats.curb);
+  for (const b of MALL_BEDS) if (chunkOf([b[0], b[3]]).join() === `${c.cx},${c.cy}`) mallBed(rims, b, T);
+  addMesh(detail, rims, mats.curb);
 
   yield;
   // --- Buildings ---
@@ -715,6 +653,13 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       const lv = baseLevel(ring, T);
       m.position.set(cx, lv.base, -cy);
       base.add(m);
+      // Building-number plaques: six values each (map point, outward direction, height, size).
+      const signs: number[] = m.children[0]?.userData.numberSigns ?? [];
+      for (let i = 0; i < signs.length; i += 6) {
+        const [x, y, nx, ny, h, size] = signs.slice(i, i + 6);
+        numberPlaque(kit.numbers, { a: [x, y], u: [-ny, nx], n: [nx, ny] }, 0, lv.base + h, Number(b.name), size);
+      }
+      if (m.children[0]?.userData.ownBase) continue; // walls reach below the ground, floors are modelled
       // Foundation from the lowest ground to the ground floor, so no model ever floats on a slope.
       // (left open under any canopy drawn over the footprint: an arcade the cart drives through).
       const over = ctx.buildings.filter(cp => cp.style === 'canopy' && cp.outer.some(p => pointInRing(p, ring)));
@@ -765,7 +710,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       c.trees.forEach((t, i) => { const v = hash(`${t[0]}c${t[1]}`); blob.setColorAt(i, (v < 0.78 ? col.setHSL(0.22 + v * 0.05, 0.42, 0.33 + v * 0.06) : v < 0.93 ? col.setHSL(0.13 + (v - 0.78), 0.45, 0.36) : col.setHSL(0.07, 0.3, 0.3)).multiplyScalar(0.55)); });
       farOnly.add(blob);
     }
-    for (const g of Object.values(groups)) yield* batchByMaterial(g);
+    for (const g of Object.values(groups)) { tallFirst(g, mats); yield* batchByMaterial(g); }
     return groups;
   }
 
@@ -864,8 +809,15 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     (s.kind === 'give_way' ? yields : signs).push(m);
   }
   const Sg = getShared();
-  if (signs.length) for (const [geo, mat] of [[Sg.signPost, mats.galvanized], [Sg.stopFace, mats.stopSign]] as const) detail.add(instanced(geo, mat, signs.length, (i, m) => m.copy(signs[i]), true));
-  if (yields.length) for (const [geo, mat] of [[Sg.signPost, mats.galvanized], [Sg.yieldFace, mats.yieldSign]] as const) detail.add(instanced(geo, mat, yields.length, (i, m) => m.copy(yields[i]), true));
+  // Sign posts join the chunk's merged metalwork; only the faces are drawn separately.
+  const signPosts = new MeshBuilder(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), unitScale = new THREE.Vector3();
+  for (const m of [...signs, ...yields]) {
+    m.decompose(at, turn, unitScale);
+    stamp(signPosts, Sg.signPost, [at.x, -at.z], at.y, 2 * Math.atan2(turn.y, turn.w), [0.32, 0.35, 0.38]);
+  }
+  addMesh(detail, signPosts, mats.metalV, { cast: true });
+  if (signs.length) for (const [geo, mat] of [[Sg.stopFace, mats.stopSign]] as const) detail.add(instanced(geo, mat, signs.length, (i, m) => m.copy(signs[i]), true));
+  if (yields.length) for (const [geo, mat] of [[Sg.yieldFace, mats.yieldSign]] as const) detail.add(instanced(geo, mat, yields.length, (i, m) => m.copy(yields[i]), true));
   // Traffic signals: a mast arm over each approach from its right corner.
   for (const sig of c.signals) for (const ap of sig.approaches) {
     const [tx, ty] = ap.dir, rx = ty, ry = -tx;
@@ -986,18 +938,23 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   // --- Trees ---
   buildProbe.stage = 'trees';
   if (c.trees.length) {
-    const byKind: Record<TreeKind, Tree[]> = { spreading: [], round: [], columnar: [] };
+    const byKind: Record<TreeKind, Tree[]> = { spreading: [], round: [], columnar: [], cone: [] };
     for (const t of c.trees) byKind[treeKind(t)].push(t);
     const col = new THREE.Color();
     const crown = (t: Tree) => {
       const v = hash(`${t[0]}c${t[1]}`);
-      // Mostly evergreen live oak / cedar elm greens, some yellowing and bare-brown autumn crowns.
-      if (v < 0.78) return col.setHSL(0.22 + v * 0.05, 0.42, 0.33 + v * 0.06);
-      if (v < 0.93) return col.setHSL(0.13 + (v - 0.78), 0.45, 0.36);
-      return col.setHSL(0.07, 0.3, 0.3);
+      if (onMall(t[0], t[1])) return col.setHSL(0.27 + v * 0.03, 0.36, 0.27 + v * 0.04);
+      // Mostly evergreen live oak, with some bronze and rust red oaks and elms (winter).
+      if (v < 0.84) return col.setHSL(0.22 + v * 0.05, 0.36, 0.34 + v * 0.06);
+      if (v < 0.94) return col.setHSL(0.11 + (v - 0.84) * 0.4, 0.38, 0.36);
+      return col.setHSL(0.06, 0.36, 0.32);
     };
     const placeTree = (list: Tree[]) => (i: number, m: THREE.Matrix4) => {
       const [x, y, h, r] = list[i];
+      if (onMall(x, y)) { // crowns meet along the row but leave the walks between rows open
+        m.compose(tp.set(x, T.heightAt(x, y) - 0.05, -y), tq.setFromAxisAngle(UP, hash(`${x},${y}`) < 0.5 ? 0 : Math.PI), ts.set(r, h, 3.9));
+        return;
+      }
       m.compose(tp.set(x, T.heightAt(x, y) - 0.05, -y), tq.setFromAxisAngle(UP, hash(`${x},${y}`) * 6.28), ts.set(r, h, r));
     };
     for (const kind of Object.keys(byKind) as TreeKind[]) {
@@ -1037,7 +994,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     const pits = new MeshBuilder();
     for (const t of c.trees) {
       const p: Pt = [t[0], t[1]];
-      if (ctx.onPath(p, 0) || ctx.inPlaza(p) || ctx.inParking(p)) addDrapedDisc(pits, p, 1.3, T, LIFT.marking + 0.003, lin([0.36, 0.27, 0.19]), 2, 12);
+      if (ctx.onPath(p, 0) || ctx.inPlaza(p) || ctx.inParking(p) || onMall(p[0], p[1])) addDrapedDisc(pits, p, 1.3, T, LIFT.marking + 0.003, lin([0.36, 0.27, 0.19]), 2, 12);
     }
     addMesh(detail, pits, mats.layers.dirt, { order: LAYER.marking + 1 });
     for (const t of c.trees) aoBlob(ao, t[0], t[1], t[3] * 0.3, t[3] * 0.3, 0, T, 0.45, 14, t[3] * 0.8);
@@ -1049,25 +1006,50 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   // --- Street furniture ---
   buildProbe.stage = 'furniture';
   const yawOf = (p: Pt, k: number) => rnd(k + Math.round(p[0] * 7 + p[1] * 13)) * 6.28;
+  // Benches and racks front the walk they stand beside (which way they face is not mapped).
+  const paving = (q: Pt) => ctx.onPath(q, 0) || ctx.inPlaza(q);
   const put = (pts: Pt[], geo: THREE.BufferGeometry, mat: THREE.Material, group: THREE.Group, cast: boolean, salt: number) => {
     if (!pts.length) return;
     group.add(instanced(geo, mat, pts.length, (i, m) => m.compose(tp.set(pts[i][0], T.heightAt(pts[i][0], pts[i][1]), -pts[i][1]), tq.setFromAxisAngle(UP, yawOf(pts[i], salt)), ts.set(1, 1, 1)), cast));
   };
-  // Lamp arm orientation is not mapped; a deterministic heading is used.
-  put(c.lamps, S.lamp, mats.metal, detail, true, 11);
-  put(c.lamps, S.lampHead, mats.lampHead, detail, false, 11);
-  // Light pools under the lamp heads (shown at night): 1.15 m out along the arm.
-  const pools = new MeshBuilder();
+  // Lamps: arm lamps reach over the street they stand beside (or into the lot they light);
+  // everywhere else the campus walk lamp with its saucer top. Merged, so they add no draw calls.
+  const lampPoles = new MeshBuilder(), lampHeads = new MeshBuilder();
+  const pools = new MeshBuilder(); // light pools under the heads (shown at night)
+  let nLamp = 0;
   for (const p of c.lamps) {
-    const yaw = yawOf(p, 11);
-    aoBlob(pools, p[0] + Math.sin(yaw) * 1.15, p[1] - Math.cos(yaw) * 1.15, 0.01, 0.01, 0, T, 0, 16, 7);
+    if (++nLamp % 12 === 0) yield;
+    const y = T.heightAt(p[0], p[1]);
+    const street = ctx.inParking(p) ? ([Math.sin(yawOf(p, 11)), -Math.cos(yawOf(p, 11))] as Pt) : toward(p, q => ctx.onRoad(q, 0) || ctx.inParking(q), 4.5);
+    if (street) {
+      stamp(lampPoles, groundsPart('StreetLamp_Pole'), p, y, facing(street));
+      stamp(lampHeads, groundsPart('StreetLamp_Head'), p, y, facing(street));
+      aoBlob(pools, p[0] + street[0] * 1.15, p[1] + street[1] * 1.15, 0.01, 0.01, 0, T, 0, 16, 7);
+    } else {
+      stamp(lampPoles, groundsPart('WalkLamp_Pole'), p, y, 0);
+      stamp(lampHeads, groundsPart('WalkLamp_Head'), p, y, 0);
+      aoBlob(pools, p[0], p[1], 0.01, 0.01, 0, T, 0, 16, 5);
+    }
   }
+  addMesh(detail, lampPoles, mats.metalV, { cast: true });
+  addMesh(detail, lampHeads, mats.lampHead);
+  yield;
   addMesh(detail, pools, mats.lampPool, { receive: false, order: LAYER.marking + 3 });
   put(c.flagpoles, S.flagpole, mats.galvanized, detail, true, 3);
-  put(c.benches, S.bench, mats.wood, near, false, 21);
-  put(c.bollards, S.bollard, mats.bollard, near, false, 5);
-  put(c.bikeRacks, S.bikeRack, mats.galvanized, near, false, 7);
-  put(c.bins, S.bin, mats.metal, near, false, 9);
+  // Small furniture is one merged mesh per chunk (it was a draw call per kind).
+  const small = new MeshBuilder();
+  const place = (pts: Pt[], geo: THREE.BufferGeometry, col: number[], salt: number, front = false) => {
+    for (const p of pts) {
+      const d = front && toward(p, paving, 6);
+      stamp(small, geo, p, T.heightAt(p[0], p[1]), d ? facing(d) : yawOf(p, salt), col);
+    }
+  };
+  place(c.benches, S.bench, [0.012, 0.07, 0.042], 21, true); // dark green steel slats
+  yield;
+  place(c.bollards, S.bollard, [0.042, 0.045, 0.05], 5);
+  place(c.bikeRacks, S.bikeRack, [0.85, 0.82, 0.72], 7, true); // cream
+  place(c.bins, S.bin, [0.028, 0.032, 0.037], 9);
+  addMesh(near, small, mats.metalV);
 
   yield;
   buildProbe.stage = 'extras';
@@ -1075,8 +1057,21 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   buildProbe.stage = 'landmarks';
   buildLandmarks(c, ctx, mats, { base, detail, near }, ctx.buildings);
   buildProbe.stage = 'batch';
-  for (const g of Object.values(groups)) yield* batchByMaterial(g);
+  for (const g of Object.values(groups)) { tallFirst(g, mats); yield* batchByMaterial(g); }
   return groups;
+}
+
+/**
+ * Puts walls, roofs, trees and cars ahead of the ground in the draw order. Low things (curbs,
+ * steps, slabs, bumps) stay after it: the ground layers lie a few centimetres above the
+ * terrain and would cover their feet.
+ */
+function tallFirst(g: THREE.Group, mats: CampusMaterials) {
+  const tall = new Set<THREE.Material>([
+    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber,
+    mats.bark, mats.leaves, mats.leavesFar, mats.blob, mats.carBody, mats.carBodyFar,
+  ]);
+  g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && tall.has(m.material as THREE.Material)) m.renderOrder = LAYER.tall; });
 }
 
 /**
@@ -1152,6 +1147,8 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
 }
 
 function treeKind(t: Tree): TreeKind {
+  // The young trees at the mall's south end share the magnolias' model: another kind there costs draw calls.
+  if (onMall(t[0], t[1]) || (t[1] < -110 && t[1] > -128 && t[0] > 160 && t[0] < 220)) return 'cone';
   const ratio = t[3] / Math.max(1, t[2]);
   return ratio < 0.2 ? 'columnar' : ratio > 0.55 ? 'spreading' : 'round';
 }

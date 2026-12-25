@@ -78,10 +78,23 @@ class Model:
         return [self.outline[p] if isinstance(p, int) else p for p in points]
 
     def ground(self, p):
-        return self.site.height(*p) - self.site.base
+        return self.site.height(*p) - self.site.base - self.recipe.get("lift", 0)
+
+    def level(self, z):
+        """Height above the building's seat of a point drawn at height z.
+
+        `lift` raises the ground floor above the seat (walls still start at their foot, 1.6 m below
+        it), for a floor that meets the uphill side of a slope. `raise` = [roof, metres] moves the
+        roof to its height in the laser scan, spreading the change over everything above the doors.
+        """
+        roof, more = self.recipe.get("raise", (4, 0))
+        if z > -1.55:
+            z += self.recipe.get("lift", 0)
+        above = z - self.recipe.get("lift", 0) - 3
+        return z + more * min(1, max(0, above) / (roof - 3))
 
     def local(self, p, z):
-        return p[0] - self.origin[0], z, self.origin[1] - p[1]
+        return p[0] - self.origin[0], self.level(z), self.origin[1] - p[1]
 
     def horizontal(self, ring, z, tile, down=False, holes=()):
         ring = [(p[0] - self.origin[0], p[1] - self.origin[1]) for p in ring]
@@ -123,7 +136,7 @@ class Model:
             points = [(lerp(a, b, start), y0), (lerp(a, b, end), y0),
                       (lerp(c, d, end), y1), (lerp(c, d, start), y1)]
             key = tiles[i % len(tiles)]
-            info = self.tiles[key]
+            info = self.tiles.get(key, {})  # plain palette finishes have no tile of their own
             if frame and info.get("pattern") == "punched" and u0 == 0 and u1 == 1:
                 if math.dist(points[0][0], points[1][0]) > 1.25 and y1 - y0 > .65:
                     self.punched_window(key, points, info.get("gap", .35), frame["tile"], frame["size"][1])
@@ -730,6 +743,34 @@ class Model:
         return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
 
     def build(self):
+        if form := self.recipe.get("form"):
+            import campus_athenaeum
+            import campus_callier
+            import campus_engineering
+            import campus_esports
+            import campus_forms
+            import campus_halls
+            import campus_landmarks
+            import campus_schools
+            import campus_village
+
+            forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS,
+                     **campus_village.FORMS, **campus_callier.FORMS, **campus_athenaeum.FORMS,
+                     **campus_esports.FORMS, **campus_engineering.FORMS}
+            forms[form](self)
+            root = self.mesh.finish(self.spec["slug"], recalc=False)
+            solids = self.solids
+            fit = lambda levels: [round(self.level(z), 3) for z in levels]
+            for key in ("ringLevels", "postLevels"):
+                if key in solids:
+                    solids[key] = [fit(levels) for levels in solids[key]]
+            for volume in solids["volumes"]:
+                volume["height"] = fit(volume["height"])
+            solids["paving"] = [[[x, y, self.level(z)] for x, y, z in surface] for surface in solids["paving"]]
+            root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
+            if signs := solids.pop("numberSigns", None):  # also read there: building-number plaques
+                root["numberSigns"] = [v for sign in signs for v in sign]
+            return root, self.solids
         for volume in self.recipe["volumes"]:
             self.volume(volume)
         for shell in self.recipe.get("shells", []):

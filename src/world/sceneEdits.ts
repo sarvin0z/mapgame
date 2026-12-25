@@ -28,8 +28,8 @@ export type TerrainEdit =
 export const TERRAIN_EDITS: TerrainEdit[] = [
   // Note 6: the slope between the two Plinth stair flights, levelled to the plaza for the Ipe steps.
   { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 163.0], [159.5, 163.0]], h: -4.2, edge: 2.5 },
-  // Note 11: the swale across the road east of the Science Learning Center: three quarters shallower.
-  { kind: 'raise', c: [126.6, 537.5], r: 24, amount: 0.75 },
+  // Note 11 (the swale across the road east of the Science Learning Center) needs no edit any more: it was the
+  // creek 35 m to the north, put there by stretched elevation data (fixed in process-rasters.ts, 2026-12-25).
 ];
 
 // ---------------------------------------------------------------- features
@@ -63,6 +63,10 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 546844546 && s.id !== 1209670609);
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));
+  // The Performance Hall is finished (owner, 2026-12-25): the fence round its building site is gone.
+  campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [290, -260.23], 1.0)));
+  // Its concrete forecourt (same photo) meets the mapped walk between the two Athenaeum buildings.
+  campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
   // stair (it climbs to the existing flight): the walk stops at the junction, the flight
   // starts there. Further west, toward the benches, nothing changes.
@@ -71,6 +75,28 @@ export function applySceneEdits(campus: CampusData) {
   const flight = campus.steps.find(s => s.id === 1128097836);
   // Risers come from the level change (about 15 cm each); built even though the grade is gentle.
   if (flight && near(flight.pts, [26, 242], 0.5)) { flight.pts = [[29.9, 242.0], flight.pts[flight.pts.length - 1]]; flight.n = undefined; flight.force = true; }
+  // Sirius Hall: its terrace and wide stairs are part of the model (blender/campus_halls.py), so the
+  // mapped 3 m flight goes. Concrete round the drum and at the foot of the stairs, as in the photos.
+  campus.steps = campus.steps.filter(s => s.id !== 1098677331);
+  campus.areas.push({ kind: 'apron', outer: [[-104.6, 442], [-104.6, 437.6], [-88, 437.6], [-88, 460.2], [-100, 455]] },
+    { kind: 'apron', outer: [[-75.6, 437.4], [-68.6, 437.4], [-68.6, 446.6], [-75.6, 446.6]] });
+  // Capella Hall (web photo 3): stairs, terrace and ramp are part of the model, so the mapped 3 m flight
+  // goes. Concrete round the drum, at the foot of the stairs and ramp, and under the bus shelter.
+  campus.steps = campus.steps.filter(s => s.id !== 544935440);
+  campus.areas.push({ kind: 'apron', outer: [[-100, 640], [-92.4, 631], [-88.4, 628.5], [-88.4, 656.4], [-111.7, 656.4], [-111.7, 648.5]] },
+    { kind: 'apron', outer: [[-74.4, 650.2], [-71, 650.2], [-71, 653.4], [-74.4, 653.4]] },
+    { kind: 'apron', outer: [[-72.6, 661.3], [-71, 661.3], [-71, 664], [-72.6, 664]] },
+    { kind: 'apron', outer: [[-71, 670.6], [-66.9, 670.6], [-66.9, 675.2], [-71, 675.2]] });
+  // ECS West courtyard (owner-confirmed photo): pavers running in under the glass link, and concrete
+  // walks round two planting beds. The strips left along the walls stay planted.
+  const block = (kind: string, x0: number, y0: number, x1: number, y1: number) =>
+    campus.areas.push({ kind, outer: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+  block('plaza', -147, 19.5, -113.1, 31.5);
+  for (const y of [31.5, 41]) block('apron', -147, y, -113.1, y + 4);
+  for (const [x0, x1] of [[-147, -144.5], [-131.5, -128.5], [-115.6, -113.1]]) block('apron', x0, 35.5, x1, 41);
+  campus.lamps.push([-137, 32.4], [-122, 32.4]);
+  const shelter = campus.buildings.find(b => b.id === 'w980790393');
+  if (shelter) shelter.open = [1, 0]; // toward Rutford Avenue
   void near;
 }
 

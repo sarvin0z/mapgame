@@ -239,12 +239,12 @@ export function facadeStyles(): Record<string, FacadeStyle> {
       // Open between the fins (alpha-tested): the decks behind show through.
       g.clearRect(0, 0, w, h);
     }, [], 0.5, (g, w, h) => {
-      for (let x = 0; x < w; x += 20) {
-        const gr = g.createLinearGradient(x, 0, x + 8, 0);
+      for (let x = 0; x < w; x += 32) {
+        const gr = g.createLinearGradient(x, 0, x + 15, 0);
         gr.addColorStop(0, '#e6e9ec'); gr.addColorStop(1, '#9ea4aa');
-        g.fillStyle = gr; g.fillRect(x, 0, 8, h);
+        g.fillStyle = gr; g.fillRect(x, 0, 15, h);
       }
-    }, (g, w, h) => { for (let x = 0; x < w; x += 20) { g.fillStyle = 'rgb(0,90,220)'; g.fillRect(x, 0, 8, h); } })),
+    }, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgb(0,90,220)'; g.fillRect(x, 0, 15, h); } })),
     // Red brick with punched windows (Waterview Science and Technology Center).
     brickRed: mk(4, 3.8, [0.55, 0.55, 0.54], 0.06, facade(1024, 4, 3.8, (g, w, h) => {
       if (drawBrick(g, w, h, 'brick_red', 4, 3.8)) return;
@@ -428,6 +428,22 @@ export function shingleTexture() {
   });
 }
 
+/** Solid, repeating mass of small leaves, for hedges and planting beds. */
+export function hedgeTexture() {
+  seed = 43;
+  return canvas(256, 256, (g, w, h) => {
+    g.fillStyle = 'hsl(95,30%,20%)'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const x = rand() * w, y = rand() * h, r = rand() * Math.PI, len = 5 + rand() * 6;
+      g.fillStyle = `hsl(${78 + rand() * 30},${30 + rand() * 24}%,${22 + (i / 2600) * 26 + rand() * 12}%)`;
+      // Leaves over an edge are drawn again on the far side, so the texture repeats without a seam.
+      for (const ox of [0, x < 12 ? w : x > w - 12 ? -w : 0]) for (const oy of [0, y < 12 ? h : y > h - 12 ? -h : 0]) {
+        g.beginPath(); g.ellipse(x + ox, y + oy, len, len * 0.4, r, 0, Math.PI * 2); g.fill();
+      }
+    }
+  });
+}
+
 /** Leaf cluster card with alpha, for tree canopies. */
 export function leafTexture() {
   seed = 37;
@@ -519,19 +535,17 @@ export function signTexture(kind: 'stop' | 'yield') {
 }
 
 /**
- * Rutford Avenue's promenade paving: a 3 m repeat of light and warm-gray bands,
- * each 0.75 m deep, running straight across the walk (the same two tones as before).
+ * Rutford Avenue's promenade paving (reference photo of Sirius Hall): 2.4 m bands of warm
+ * concrete and grey concrete straight across the walk. One repeat is 4.8 m along it.
  */
 export function promenadeTexture() {
   seed = 53;
   return canvas(256, 256, (g, w, h) => {
-    speckle(g, w, h, [204, 198, 186], 12, 9000, 1);
-    // Bands across the walk: v runs along the walk, so alternate rows are the stripes.
-    const n = 4, c = h / n;
-    for (let j = 0; j < n; j++) if (j % 2) { g.fillStyle = 'rgba(150,138,120,0.42)'; g.fillRect(0, j * c, w, c); }
-    // Joints only between bands.
-    g.fillStyle = 'rgba(70,62,52,0.28)';
-    for (let k = 0; k < n; k++) g.fillRect(0, k * c, w, 1);
+    speckle(g, w, h, [212, 198, 174], 9, 9000, 1);
+    g.fillStyle = 'rgba(128,124,116,0.72)'; g.fillRect(0, h / 2, w, h / 2);
+    g.fillStyle = 'rgba(70,62,52,0.3)';
+    for (const y of [0, h / 2]) g.fillRect(0, y, w, 1);
+    for (const x of [0, w / 2]) g.fillRect(x, 0, 1, h);
   });
 }
 

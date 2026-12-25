@@ -36,7 +36,7 @@ const canopyProbes = {
   callier_center_richardson_addition: [161, 635.4, 6.02],
   student_services_building_addition: [65.15, 32, 4.18],
   recreation_center_west: [-455.3, 485.05, 4.58],
-  founders_building: [172.8, 208, 16.6],
+  founders_building: [173.6, 208, 11.2],
   crow_museum_of_asian_art: [309.3, -198.55, 3.5],
   performance_hall_and_music_building: [309.1, -285.5, 3.57],
 };

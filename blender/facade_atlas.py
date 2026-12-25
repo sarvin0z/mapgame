@@ -105,15 +105,248 @@ def label_image(image, tile):
     return image
 
 
+def cloud(rng, size, cells):
+    """Smooth noise in -1..1 from a coarse random grid."""
+    grid = rng.uniform(-1, 1, (cells + 1, cells + 1))
+    t = (np.arange(size) + .5) / size * cells
+    i = t.astype(int)
+    f = t - i
+    f = f * f * (3 - 2 * f)
+    rows = grid[i] * (1 - f)[:, None] + grid[i + 1] * f[:, None]
+    return rows[:, i] * (1 - f) + rows[:, i + 1] * f
+
+
+def paint_surface(tile, rng, x, y):
+    """Weathered finishes for walls seen at real scale (one tile covers about 4 m). y runs down."""
+    size = x.shape[0]
+    rgb = np.array(list(bytes.fromhex(tile["color"])), dtype=float)
+    kind = tile["pattern"]
+    metre = tile.get("metres", 4.0)
+    px = metre / size
+    grain = rng.normal(0, 1, x.shape)
+    tone = 5 * cloud(rng, size, 3) + 4 * cloud(rng, size, 9) + 3 * cloud(rng, size, 40)
+    warm = 2.5 * cloud(rng, size, 5)
+    if kind == "cast":
+        tone += 2.2 * grain
+        # Air holes, a few form-tie plugs and rain streaks that start at the top edge.
+        pits = rng.random(x.shape) > .9985
+        tone -= 26 * pits
+        if tile.get("ties", True):
+            for cx in (.19, .5, .81):
+                for cy in (.22, .72):
+                    d = np.hypot(x - cx, y - cy) * metre
+                    tone -= 17 * (d < .028) + 6 * ((d < .05) & (d >= .028))
+        streaks = np.zeros(size)
+        for _ in range(tile.get("streaks", 9)):
+            c, w = rng.random(), rng.uniform(.004, .028)
+            streaks += rng.uniform(.25, 1) * np.exp(-((x[0] - c) / w) ** 2)
+        reach = np.exp(-y / (.16 + .22 * (cloud(rng, size, 24) + 1)))
+        tone -= 21 * np.minimum(streaks, 1.2) * reach + 9 * np.exp(-y / .035)
+        if tile.get("joints", True):
+            tone -= 34 * (np.minimum(x, 1 - x) * metre < .011) + 30 * (np.minimum(y, 1 - y) * metre < .011)
+            tone += 9 * ((x * metre > .011) & (x * metre < .022))
+        if courses := tile.get("reveals"):
+            # Horizontal grooves cast into the panel: a dark slot with a lit lower lip.
+            slot = y * courses % 1 * metre / courses
+            tone -= 40 * (slot < .03)
+            tone += 12 * ((slot >= .03) & (slot < .055))
+            tone += np.take(tile.get("bands", [0]), (y * courses).astype(int), mode="wrap")
+    elif kind == "hammered":
+        # Vertical ribs broken by hand tooling, exposing dark and pale pebbles.
+        ribs = np.sin(x * metre / .062 * 2 * np.pi + 1.1 * cloud(rng, size, 30))
+        rough = cloud(rng, size, size // 5) + .8 * cloud(rng, size, size // 9)
+        tone += 7 * ribs + 10 * rough + 4 * grain - 5 * (ribs < -.55)
+        tone -= 10 * np.exp(-y / .05)
+        tone -= 40 * (np.minimum(x, 1 - x) * metre < .014) + 34 * (np.minimum(y, 1 - y) * metre < .014)
+    elif kind == "seam":
+        n = tile.get("divisions", 9)
+        u = x * n % 1
+        tone += rng.uniform(-7, 7, n)[(x * n).astype(int)] + 1.2 * grain
+        tone += 30 * (u < .05) - 26 * ((u >= .05) & (u < .11))
+        tone -= 9 * (cloud(rng, size, 12) > .35) * y
+    elif kind == "gravel":
+        tone += 11 * cloud(rng, size, size // 4) + 6 * grain
+    elif kind == "pebble":
+        # Exposed-aggregate paving with saw-cut joints.
+        a = cloud(rng, size, size // 6)
+        tone += 17 * a + 4 * grain
+        warm += 8 * cloud(rng, size, size // 6)
+        tone -= 38 * ((x * 2 % 1) * metre / 2 < .012) + 38 * ((y * 2 % 1) * metre / 2 < .012)
+    elif kind == "sheet":
+        columns, rows = tile.get("courses", [2, 4])
+        tone = .35 * tone + 1.0 * grain * .6 + 6 * (.5 - y)
+        edge = lambda t, n: np.minimum(t * n % 1, 1 - t * n % 1) * metre / n
+        tone -= 46 * ((edge(x, columns) < .009) | (edge(y, rows) < .009))
+    elif kind in ("darkGlass", "teal"):
+        columns, rows = tile.get("courses", [2, 1])
+        col, row = (x * columns).astype(int), (y * rows).astype(int)
+        # Sky reflected at the top fading to the dim room; each pane sits at a slightly different angle.
+        lift = rng.uniform(.4, 1.2, (rows, columns))[row, col]
+        local = y * rows % 1
+        sky = np.array(tile.get("sky", [70, 84, 96]), dtype=float)
+        amount = np.clip(.5 * lift * (1 - y) + .12 * cloud(rng, size, 6), 0, .75)[..., None]
+        color = rgb * (1 - amount) + sky * amount
+        if tile.get("ceiling"):
+            color += 17 * (np.abs(local - .16) < .02)[..., None] * (np.abs((x * columns % 1) - .5) < .3)[..., None]
+        bar = tile.get("bar", .05)
+        width, height = tile.get("unit", [3.0, 2.6])
+        ex = np.minimum(x * columns % 1, 1 - x * columns % 1) * width / columns
+        ey = np.minimum(local, 1 - local) * height / rows
+        frame = np.array(tile.get("frame", [46, 42, 38]), dtype=float)
+        color[(ex < bar / 2) | (ey < bar / 2) | (np.minimum(x, 1 - x) * width < bar) |
+              (np.minimum(y, 1 - y) * height < bar)] = frame
+        if transom := tile.get("transom"):
+            color[(np.abs(y - transom) * height < bar / 2) |
+                  ((y > transom) & (np.minimum(x * columns * 2 % 1, 1 - x * columns * 2 % 1) * width / columns / 2 < bar / 2))] = frame
+        for level in tile.get("lines", []):
+            color[np.abs(y - level) * height < bar / 2] = frame
+        if floor := tile.get("floor"):
+            color[y * height < floor] = tile.get("floorColor", [214, 218, 218])
+        if pier := tile.get("pier"):  # solid cladding between window groups
+            color[np.minimum(x, 1 - x) * width < pier / 2] = frame - 14
+        if tile.get("doors"):
+            color[(np.abs(x - .5) < .11) & (np.abs(y - .56) < .012)] = [168, 166, 158]
+        return np.clip(color + grain[..., None] * .8, 0, 255).astype(np.uint8)
+    elif kind == "scales":
+        # Diamond shingles in several anodised colours; each one laps the one below.
+        across, down = tile.get("courses", [10, 14])
+        a, b = x * across + y * down, x * across - y * down
+        i, j = np.floor(a).astype(int), np.floor(b).astype(int)
+        # Cells repeat across the tile edges, so neighbouring tiles line up.
+        key = ((i + j) % (2 * across), (i - j) % (2 * down))
+        pick = rng.random((2 * across, 2 * down))[key]
+        drift = .5 + .3 * cloud(rng, size, 3)
+        shades = np.asarray([list(bytes.fromhex(c)) for c in tile["tones"]], dtype=float)
+        choice = np.clip((drift + .55 * (pick - .5)) * len(shades), 0, len(shades) - 1).astype(int)
+        rgb = shades[choice]
+        if spots := tile.get("spots"):
+            rgb = np.where((pick > .996)[..., None], np.array(list(bytes.fromhex(spots)), dtype=float), rgb)
+        fa, fb = a % 1, b % 1
+        tone = .5 * tone + .8 * grain + 9 * (fa - fb)
+        tone -= 30 * ((fa > .93) | (fb < .07)) - 13 * ((fa < .09) | (fb > .91))
+        warm = warm * .3
+    elif kind == "ashlar":
+        # Split limestone in uneven courses.
+        cuts = np.concatenate(([0], np.cumsum(rng.uniform(.6, 1.5, tile.get("rows", 26)))))
+        cuts /= cuts[-1]
+        row = np.clip(np.searchsorted(cuts, y[:, 0], side="right") - 1, 0, len(cuts) - 2)
+        edge = np.minimum(y[:, 0] - cuts[row], cuts[row + 1] - y[:, 0]) * metre
+        for r in range(len(cuts) - 1):
+            lines = row == r
+            joints = np.sort(rng.random(rng.integers(5, 9)))
+            stone = np.searchsorted(joints, x[0]) % len(joints)
+            tone[lines] += rng.uniform(-13, 11, len(joints))[stone]
+            gap = np.min(np.abs(x[0][:, None] - joints[None]), axis=1) * metre
+            tone[lines] -= 30 * (gap < .012)
+        tone += 9 * cloud(rng, size, size // 6) + 3 * grain
+        tone -= (34 * (edge < .012) - 9 * ((edge >= .012) & (edge < .03)))[:, None]
+    elif kind == "masonry":
+        # Running-bond brick at real size, with a little mortar relief.
+        across, down = tile.get("courses", [18, 52])
+        row = (y * down).astype(int)
+        u = (x * across + .5 * (row % 2)) % across
+        tone += rng.uniform(-15, 13, (down, across))[row, u.astype(int)]
+        if tones := tile.get("tones"):  # bricks of several colours
+            shades = np.asarray([list(bytes.fromhex(c)) for c in tones], dtype=float)
+            rgb = shades[rng.integers(0, len(shades), (down, across))[row, u.astype(int)]]
+        joint = (u % 1 < .06) | (y * down % 1 < .16)
+        rgb = np.where(joint[..., None], np.array(list(bytes.fromhex(tile.get("mortar", "a59a8c"))), dtype=float), rgb)
+        tone = np.where(joint, .4 * tone, tone)
+    elif kind == "shingle":
+        across, down = tile.get("courses", [34, 40])
+        row = (y * down).astype(int)
+        u = (x * across + rng.uniform(0, 1, down)[row]) % across
+        tone += rng.uniform(-11, 11, (down, across))[row, u.astype(int)] - 17 * (y * down % 1 > .86) - 9 * (u % 1 < .06)
+    elif kind == "boards":
+        n = tile.get("divisions", 26)
+        u = x * n % 1
+        tone += rng.uniform(-13, 13, n)[(x * n).astype(int)] + 4 * cloud(rng, size, 60) - 36 * (u < .09)
+    out = rgb + tone[..., None] + warm[..., None] * np.array([1, .3, -1])
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def paint_windows(tile, image, rng, x, y):
+    """Punched windows in a storey-high wall bay: cast surround, frame, glazing and a head shadow.
+
+    Each entry is (x0, x1, y0, y1, columns, rows) as fractions of the bay, y from the top.
+    """
+    out = image.astype(float)
+    mean = out.mean(axis=(0, 1))
+    for x0, x1, y0, y1, color in tile.get("strips", []):  # panels of another colour in the same bay
+        area = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        out[area] = (out - mean + np.array(list(bytes.fromhex(color)), dtype=float))[area]
+    if not tile.get("windows"):
+        return np.clip(out, 0, 255).astype(np.uint8)
+    width, height = tile.get("unit", [3.6, 3.5])
+    frame = np.array(tile.get("frame", [222, 220, 210]), dtype=float)
+    trim = np.array(tile.get("trim", [214, 204, 184]), dtype=float)
+    glass = np.array(tile.get("glass", [44, 62, 66]), dtype=float)
+    sky = np.array(tile.get("sky", [104, 130, 138]), dtype=float)
+    for x0, x1, y0, y1, columns, rows in tile["windows"]:
+        inside = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        dx = np.maximum(np.maximum(x0 - x, x - x1), 0) * width
+        dy = np.maximum(np.maximum(y0 - y, y - y1), 0) * height
+        sill = tile.get("surround", .1)
+        out[(~inside) & (dx < sill) & (dy < sill)] = trim
+        out[(~inside) & (dx < sill + .05) & (y > y1) & (dy >= sill) & (dy < sill + .05)] *= .72
+        u, v = (x - x0) / (x1 - x0), (y - y0) / (y1 - y0)
+        lift = rng.uniform(.25, .75) * np.clip(1 - v, 0, 1) + .1 * cloud(rng, x.shape[0], 5)
+        pane = glass + (sky - glass) * np.clip(lift, 0, 1)[..., None]
+        pane *= np.where(v * (y1 - y0) * height < .12, .55, 1)[..., None]  # shadow under the head
+        ex = np.minimum(u * columns % 1, 1 - u * columns % 1) * (x1 - x0) * width / columns
+        ey = np.minimum(v * rows % 1, 1 - v * rows % 1) * (y1 - y0) * height / rows
+        pane[(ex < .035) | (ey < .035)] = frame
+        out[inside] = pane[inside]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+PALETTE_GRID = 3  # a palette tile holds up to nine plain finishes, or grid x grid
+
+
+def paint_palette(tile, rng, size):
+    """Small plain finishes (sills, soffits, lettering) that do not need a tile each."""
+    grid = tile.get("grid", PALETTE_GRID)
+    cells = np.zeros((grid, grid, 3))
+    for i, color in enumerate(tile["finishes"].values()):
+        cells[i // grid, i % grid] = list(bytes.fromhex(color))
+    index = np.minimum(np.arange(size) * grid // size, grid - 1)
+    pixels = cells[index][:, index] + (2.5 * cloud(rng, size, 60) + rng.normal(0, 1.2, (size, size)))[..., None]
+    return np.clip(pixels, 0, 255).astype(np.uint8)
+
+
+SURFACES = {"cast", "hammered", "seam", "gravel", "pebble", "sheet", "darkGlass", "teal", "scales", "ashlar", "boards",
+            "masonry", "shingle"}
+
+
 def paint(tile, seed, size):
     rng = np.random.default_rng(seed)
     y, x = (np.indices((size, size), dtype=float) + 0.5) / size
+    kind = tile.get("pattern", "plain")
+    if kind == "palette":
+        return paint_palette(tile, rng, size)
+    if kind in SURFACES:
+        return paint_windows(tile, paint_surface(tile, rng, x, y), rng, x, y)
     rgb = np.array(list(bytes.fromhex(tile["color"])), dtype=float)
     detail = rng.normal(0, 1.3, x.shape)
-    kind = tile.get("pattern", "plain")
     if tile.get("labels"):
         return label_image(np.empty((size, size, 3), dtype=np.uint8), tile)
 
+    if kind == "cableScreen":
+        # Open parking decks behind metal mesh, columns and silver cables. Bands run from the top.
+        width, height = tile["unit"]
+        across, down = x * width, y * height
+        out = np.empty((*x.shape, 3))
+        for y0, y1, color, mesh in tile["bands"]:
+            row = (down >= y0) & (down < y1)
+            weave = mesh * (np.sin(across * 2 * np.pi / .16) - .6)
+            out[row] = (np.array(list(bytes.fromhex(color)), dtype=float) + weave[..., None])[row]
+        gap = (across % (width / 4) > width / 4 - .35) & (((across * 4 / width).astype(int) % 2) == 1)
+        out[gap] *= .6
+        out[across < .55] = rgb
+        out += (6 * cloud(rng, x.shape[0], 5) + detail)[..., None]
+        post = across % (width / 4)
+        out[(post < .07) | (down % tile.get("cables", .95) < .075)] = [150, 156, 158]
+        return np.clip(out, 0, 255).astype(np.uint8)
     if kind == "finScreen":
         height, blade, vertical = fin_screen(tile, x, y)
         glass = np.array(tile.get("glass", [36, 74, 106]))
@@ -222,6 +455,7 @@ class FacadeAtlas:
             normal_data[:] = (128, 128, 255)
         normal_groups = set()
         self.tiles = {}
+        self.finishes = {}  # finish name -> (palette tile, cell)
         materials = {}
         for i, (key, tile) in enumerate(tiles.items()):
             column, row = i % GRID, i // GRID
@@ -245,6 +479,8 @@ class FacadeAtlas:
                 normal_data[area] = np.pad(paint_normal(tile, color), padding, mode="edge")
                 normal_groups.add(group)
             self.tiles[key] = (column, row, group)
+            for cell, finish in enumerate(tile.get("finishes", {})):
+                self.finishes[finish] = (key, cell, tile.get("grid", PALETTE_GRID))
             materials[group] = None
         write_png(path, data)
         img = bpy.data.images.load(str(path), check_existing=False)
@@ -296,9 +532,15 @@ class FacadeAtlas:
             self.materials[group] = mat
 
     def material(self, key):
+        key = self.finishes.get(key, (key,))[0]
         return self.materials[self.tiles[key][2]]
 
     def uv(self, key, u, v):
+        if key in self.finishes:
+            key, cell, grid = self.finishes[key]
+            # Stay in the middle of the cell so mipmaps do not mix neighbours.
+            u = (cell % grid + .3 + .4 * u) / grid
+            v = 1 - (cell // grid + .3 + .4 * (1 - v)) / grid
         column, row, _ = self.tiles[key]
         usable = self.tile_size - 2 * PADDING - 1
         size = GRID * self.tile_size

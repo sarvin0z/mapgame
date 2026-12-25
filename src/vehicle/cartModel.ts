@@ -2,32 +2,22 @@
 // by blender/build_cart.py from photos of the cart (The Retrograde, 2026-08-21,
 // and the user's 2026 front, rear and side photos). This module paints the
 // livery (front cowl, rear fenders, windshield banner) as textures, gives the
-// seats a quilted vinyl texture, clones the wheel onto the four hubs and
-// creates the lights.
+// seats a quilted vinyl texture, clones the wheel onto the four hubs, merges
+// the ~100 meshes into a few draw calls and creates the lights.
 // Local frame: +z forward, +x left (driver side), +y up, ground at y = 0.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { blobGeometry, occlusionMaterial } from '../world/occlusion.ts';
+import { LAYER } from '../world/campusBuilder.ts';
 import type { GolfCartConfig } from './config.ts';
 
 export interface CartModel {
   root: THREE.Group;
   contactShadow: THREE.Mesh;
   wheels: THREE.Group[]; // FL, FR, RL, RR; each holds a 'spin' child
-  /** Rear roof heads and post strips. */
-  redLeds: THREE.MeshStandardMaterial;
-  blueLeds: THREE.MeshStandardMaterial;
-  /** Dual-color heads (roof front and bumper, cart's right side): red, then blue. */
-  rbLeds: THREE.MeshStandardMaterial;
-  whiteLeds: THREE.MeshStandardMaterial;
-  sideLeds: THREE.MeshStandardMaterial;
-  /**
-   * Every emergency LED head with its own material and an additive glow sprite:
-   * driver's side (x > 0, the cart frame's left) red, passenger side blue, as on
-   * US emergency vehicles; `zone` front / side / rear.
-   */
-  leds: { mat: THREE.MeshStandardMaterial; glow: THREE.Sprite; red: boolean; zone: 'front' | 'side' | 'rear' }[];
+  /** Every emergency LED head, drawn as one mesh plus one glow mesh. */
+  leds: LedHeads;
   headlightMat: THREE.MeshStandardMaterial;
   brakeMat: THREE.MeshStandardMaterial;
   /** Light cast by the front dual-color heads; its color follows the flash phase. */
@@ -135,40 +125,145 @@ function boxUV(geo: THREE.BufferGeometry, tile: number) {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
-function isUnder(o: THREE.Object3D, anc: THREE.Object3D) {
-  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === anc) return true;
-  return false;
-}
-
-/** Replaces the meshes under `root` accepted by `keep` with one mesh per material (root-local). */
-function mergeByMaterial(root: THREE.Object3D, keep: (o: THREE.Object3D) => boolean) {
+/** One mesh from `list`, in `root`'s frame, with `uvOf` (when given) moving each mesh's UVs. */
+function combine(root: THREE.Object3D, list: THREE.Mesh[], mat: THREE.Material, uvOf?: (m: THREE.Mesh, u: number, v: number) => [number, number]) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
-  const groups = new Map<THREE.Material, THREE.Mesh[]>();
-  root.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || Array.isArray(m.material) || !keep(m)) return;
-    if (!groups.has(m.material)) groups.set(m.material, []);
-    groups.get(m.material)!.push(m);
+  const merged = mergeGeometries(list.map(m => {
+    const g = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const uv = g.attributes.uv;
+    if (uvOf) for (let i = 0; i < uv.count; i++) uv.setXY(i, ...uvOf(m, uv.getX(i), uv.getY(i)));
+    return g;
+  }));
+  if (!merged) throw new Error('cart parts could not be merged');
+  const out = new THREE.Mesh(merged, mat);
+  out.castShadow = list.some(m => m.castShadow);
+  out.receiveShadow = list.some(m => m.receiveShadow);
+  for (const m of list) m.removeFromParent();
+  root.add(out);
+  return out;
+}
+
+const meshesUnder = (root: THREE.Object3D) => {
+  const out: THREE.Mesh[] = [];
+  root.traverse(o => { if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh); });
+  return out;
+};
+const matName = (m: THREE.Mesh) => (m.material as THREE.Material).name;
+
+/** The parts with one plain colour each. They share a material that looks its colour up in a table. */
+const PLAIN = ['AED', 'Frame', 'Battery', 'Black_Plastic', 'Panel', 'Fabric', 'Steel', 'Amber', 'Rim', 'Rim_Machined', 'Tire'];
+
+function plainMaterial(mats: Map<string, THREE.MeshStandardMaterial>) {
+  const n = 16, color = new Uint8Array(n * 4).fill(255), surface = new Uint8Array(n * 4).fill(255);
+  PLAIN.forEach((name, i) => {
+    const m = mats.get(name);
+    if (!m) return;
+    const c = m.color.clone().add(m.emissive).convertLinearToSRGB();
+    color.set([c.r, c.g, c.b].map(v => Math.round(Math.min(1, v) * 255)), i * 4);
+    surface.set([255, Math.round(m.roughness * 255), Math.round(m.metalness * 255)], i * 4); // as glTF: green rough, blue metal
   });
-  for (const [mat, list] of groups) {
-    if (list.length < 2) continue;
-    const geos = list.map(m => {
-      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-      return g;
+  const table = (px: Uint8Array) => { const t = new THREE.DataTexture(px, n, 1); t.needsUpdate = true; return t; };
+  const map = table(color), rm = table(surface);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ name: 'Cart_Plain', map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, side: THREE.DoubleSide });
+  return {
+    mat,
+    uvOf: (m: THREE.Mesh): [number, number] => {
+      const i = PLAIN.indexOf(matName(m));
+      if (i < 0) throw new Error(`cart part with material ${matName(m)} has no plain colour`);
+      return [(i + 0.5) / n, 0.5];
+    },
+  };
+}
+
+/** Front and rear livery on one sheet, so every white panel is one draw call. */
+function paintSheet() {
+  const front = frontLivery(), rear = rearLivery();
+  const a = front.image as HTMLCanvasElement, b = rear.image as HTMLCanvasElement, W = a.width, top = a.height + 16, H = top + b.height + 16;
+  const map = canvasTexture(W, H, g => { g.drawImage(a, 0, 0); g.drawImage(b, 0, top); });
+  const uvOf = (m: THREE.Mesh, u: number, v: number): [number, number] => {
+    const cu = Math.min(1, Math.max(0, u)), cv = Math.min(1, Math.max(0, v));
+    return matName(m) === 'Cowl' ? [cu, cv * a.height / H] : matName(m) === 'RearBody' ? [cu * b.width / W, (top + cv * b.height) / H] : [0.95, (top + 100) / H];
+  };
+  return { map, uvOf };
+}
+
+/**
+ * The emergency LED heads: driver's side (x > 0, the cart frame's left) red, passenger side
+ * blue, as on US emergency vehicles. Every lens is in one mesh whose UVs point at the head's
+ * texel in a small table of light levels, and every glow is a camera-facing quad in a second
+ * mesh, so flashing them writes a few numbers and costs two draw calls, not two per head.
+ */
+export class LedHeads {
+  readonly heads: { at: THREE.Vector3; red: boolean; zone: 'front' | 'side' | 'rear' }[];
+  private now: number[];
+  private levels = new Float32Array(32 * 4);
+  private table = new THREE.DataTexture(this.levels, 32, 1, THREE.RGBAFormat, THREE.FloatType);
+  private sizes: THREE.BufferAttribute;
+  private glow: THREE.Mesh;
+
+  constructor(root: THREE.Object3D, meshes: THREE.Mesh[], glowTex: THREE.Texture) {
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert(), c = new THREE.Color(), n = meshes.length;
+    this.heads = meshes.map(m => {
+      m.geometry.computeBoundingBox();
+      const at = m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      return { at, red: at.x > 0, zone: matName(m) === 'LED_Side' ? 'side' : at.z > 0 ? 'front' : 'rear' };
     });
-    const merged = mergeGeometries(geos);
-    if (!merged) continue;
-    const out = new THREE.Mesh(merged, mat);
-    out.castShadow = list.some(m => m.castShadow);
-    out.receiveShadow = list.some(m => m.receiveShadow);
-    out.renderOrder = list[0].renderOrder;
-    for (const m of list) m.removeFromParent();
-    root.add(out);
+    this.now = this.heads.map(() => 0);
+    const dark = new Uint8Array(32 * 4);
+    this.heads.forEach((h, i) => dark.set(h.red ? [0x3a, 6, 6, 255] : [6, 0x0a, 0x3a, 255], i * 4));
+    const map = new THREE.DataTexture(dark, 32, 1);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.needsUpdate = this.table.needsUpdate = true;
+    combine(root, meshes, new THREE.MeshStandardMaterial({ name: 'Cart_LEDs', map, emissive: 0xffffff, emissiveMap: this.table, roughness: 0.2, metalness: 0, side: THREE.DoubleSide, toneMapped: false }),
+      m => [(meshes.indexOf(m) + 0.5) / 32, 0.5]);
+
+    const pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
+    this.heads.forEach((h, i) => {
+      c.set(h.red ? 0xff2a1a : 0x2a50ff);
+      for (let k = 0; k < 4; k++) { pos.push(h.at.x, h.at.y, h.at.z); col.push(c.r, c.g, c.b); uv.push(k & 1, k >> 1); }
+      index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    this.sizes = new THREE.BufferAttribute(new Float32Array(n * 4), 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('glowSize', this.sizes);
+    g.setIndex(index);
+    const mat = new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute float glowSize;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += (uv - 0.5) * glowSize;\ngl_Position = projectionMatrix * mvPosition;');
+    };
+    mat.customProgramCacheKey = () => 'led-glow';
+    this.glow = new THREE.Mesh(g, mat);
+    this.glow.visible = false;
+    root.add(this.glow);
+  }
+
+  /** Lights each head at `level(head)` (0 = dark). Nothing goes to the GPU unless a head changed. */
+  set(level: (h: LedHeads['heads'][number]) => number) {
+    let changed = false, any = false;
+    this.heads.forEach((h, i) => {
+      const v = level(h);
+      if (v > 0) any = true;
+      if (v === this.now[i]) return;
+      this.now[i] = v; changed = true;
+      const c = h.red ? RED : BLUE;
+      this.levels.set([c.r * v, c.g * v, c.b * v, 1], i * 4);
+      const size = v <= 0 ? 0 : h.zone === 'side' ? 0.35 : 0.9;
+      for (let k = 0; k < 4; k++) this.sizes.setX(i * 4 + k, size);
+    });
+    if (changed) this.table.needsUpdate = this.sizes.needsUpdate = true;
+    this.glow.visible = any;
   }
 }
+const RED = new THREE.Color(0xff1a10), BLUE = new THREE.Color(0x1a3cff);
 
 export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.glb'): Promise<CartModel> {
   void c;
@@ -202,16 +297,14 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
     return m;
   };
   const paint = (n: string, t: THREE.Texture) => { const m = get(n); m.map = t; m.color.set(0xffffff); m.needsUpdate = true; };
-  paint('Cowl', frontLivery());
-  paint('RearBody', rearLivery());
+  const sheet = paintSheet();
+  paint('Cowl', sheet.map);
   const banner = get('WindshieldDecal');
   banner.map = windshieldBanner(); banner.color.set(0xffffff); banner.transparent = true; banner.alphaTest = 0.3; banner.depthWrite = false; banner.side = THREE.FrontSide; // printed on the outside; from the seat it was mirrored
   // Clear polycarbonate: faint tint, sharp reflections, no depth so the cabin stays visible.
   const glass = get('Glass');
   glass.transparent = true; glass.opacity = 0.07; glass.roughness = 0.02; glass.depthWrite = false; glass.side = THREE.FrontSide; glass.envMapIntensity = 0.6; // inside face reflected the sky as a haze
 
-  const redLeds = get('LED_Red'), blueLeds = mats.get('LED_Blue') ?? new THREE.MeshStandardMaterial(), rbLeds = get('LED_RB'), whiteLeds = get('LED_White'), sideLeds = get('LED_Side');
-  for (const m of [redLeds, blueLeds, rbLeds, whiteLeds, sideLeds]) m.toneMapped = false;
   const headlightMat = get('Headlight'), brakeMat = get('Brake');
 
   const wheels: THREE.Group[] = [];
@@ -229,36 +322,28 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
     wheels.push(g);
   }
   wheels.forEach(g => g.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; }));
-  // Draw calls: the GLB has ~100 meshes. Merge the static ones per material; the LED heads
-  // (per-head materials below) and the turning steering wheel stay separate.
-  mergeByMaterial(scene, o => !(steeringWheel && isUnder(o, steeringWheel)) && !/^LED_/.test(((o as THREE.Mesh).material as THREE.Material).name));
-  for (const g of wheels) mergeByMaterial(g.getObjectByName('spin')!, () => true);
-
-  // Per-head LED materials and glow sprites (see CartModel.leds).
-  const leds: CartModel['leds'] = [];
-  const glowTex = glowTexture();
-  root.updateMatrixWorld(true);
-  const inv = root.matrixWorld.clone().invert();
-  const ledMeshes: THREE.Mesh[] = [];
-  root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && /^LED_/.test((m.material as THREE.Material).name)) ledMeshes.push(m); });
-  for (const m of ledMeshes) {
-    m.geometry.computeBoundingBox();
-    const c = m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-    const red = c.x > 0;
-    const mat = (m.material as THREE.MeshStandardMaterial).clone();
-    mat.color.set(red ? 0x3a0606 : 0x060a3a);
-    mat.emissive.set(red ? 0xff1a10 : 0x1a3cff);
-    mat.emissiveIntensity = 0;
-    mat.toneMapped = false;
-    m.material = mat;
-    const zone = (m.material.name === 'LED_Side' ? 'side' : c.z > 0 ? 'front' : 'rear') as 'front' | 'side' | 'rear';
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: red ? 0xff2a1a : 0x2a50ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-    glow.position.copy(c);
-    glow.scale.setScalar(zone === 'side' ? 0.35 : 0.9);
-    glow.visible = false;
-    root.add(glow);
-    leds.push({ mat, glow, red, zone });
+  // Draw calls: the GLB has ~100 meshes. The parts that never move against each other are
+  // merged by the kind of surface they need; wheels and steering wheel stay apart to turn.
+  const plain = plainMaterial(mats);
+  if (steeringWheel) {
+    // A pivot in its place: the node may itself be the mesh that merging replaces.
+    const pivot = new THREE.Group();
+    pivot.position.copy(steeringWheel.position); pivot.quaternion.copy(steeringWheel.quaternion); pivot.scale.copy(steeringWheel.scale);
+    steeringWheel.parent!.add(pivot);
+    const parts = meshesUnder(steeringWheel), vinyl = parts.filter(m => matName(m) === 'Seat_Vinyl');
+    combine(pivot, vinyl, get('Seat_Vinyl'));
+    combine(pivot, parts.filter(m => !vinyl.includes(m)), plain.mat, plain.uvOf);
+    steeringWheel.removeFromParent();
+    steeringWheel = pivot;
   }
+  for (const g of wheels) combine(g.getObjectByName('spin')!, meshesUnder(g), plain.mat, plain.uvOf);
+  const fixed = meshesUnder(scene).filter(m => m.parent !== steeringWheel);
+  const named = (...names: string[]) => fixed.filter(m => names.includes(matName(m)));
+  combine(scene, named(...PLAIN), plain.mat, plain.uvOf);
+  combine(scene, named('Cowl', 'RearBody', 'Body_White'), get('Cowl'), sheet.uvOf);
+  for (const name of ['Seat_Vinyl', 'Headlight', 'Brake']) combine(scene, named(name), get(name));
+  const glowTex = glowTexture();
+  const leds = new LedHeads(root, fixed.filter(m => matName(m).startsWith('LED_')), glowTex);
 
   // The beacons' light on the ground is a flat additive glow, not a scene light. Every light
   // in a three.js scene adds a loop to the shader of every lit surface on screen, so two point
@@ -285,8 +370,11 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
   contactShadow.renderOrder = 10;
   root.add(contactShadow);
 
+  // The cart hides a good part of the road behind it: draw it first (see LAYER.tall).
+  root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && !(m.material as THREE.Material).transparent) m.renderOrder = LAYER.tall; });
+
   return {
-    root, contactShadow, leds, wheels, redLeds, blueLeds, rbLeds, whiteLeds, sideLeds, headlightMat, brakeMat, frontGlow, rearGlow, headlight,
+    root, contactShadow, leds, wheels, headlightMat, brakeMat, frontGlow, rearGlow, headlight,
     steeringWheel, steeringRest: steeringWheel?.quaternion.clone(),
     driverEye: new THREE.Vector3(0.27, 1.5, -0.04),
   };

@@ -8,6 +8,7 @@ import { loadCartModel } from './vehicle/cartModel.ts';
 import { loadCars } from './world/cars.ts';
 import { loadBuildingModels, loadBuildingSolids, slugOf } from './world/buildingModels.ts';
 import { loadPhotos } from './world/photos.ts';
+import { loadGrounds } from './world/grounds.ts';
 import { parkedCars, plinthSteel } from './world/extras.ts';
 import { buildLandmarks, prepareNameSigns } from './world/landmarks.ts';
 import { buildWorldContext, cleanChunks, findSpawn } from './world/context.ts';
@@ -23,7 +24,9 @@ import { Input } from './input.ts';
 import { CameraRig, type CameraMode } from './camera/cameraRig.ts';
 import { Environment, type TimeOfDay } from './graphics/environment.ts';
 import { nightUniform } from './world/occlusion.ts';
-import { PRESETS, ORDER, AdaptiveQuality, isIntegratedGpu, gpuName, type QualityName } from './graphics/quality.ts';
+import { PRESETS, ORDER, LEVEL_LABELS, isIntegratedGpu, gpuName, type QualityName } from './graphics/quality.ts';
+import { AutoResolution, GpuTimer, pixelRatioFor, resolutionLimits } from './graphics/autoResolution.ts';
+import { chosenLevel, lastLoadCrashed, markLoading, recall, remember, stepDown } from './graphics/remembered.ts';
 import { Hud } from './ui/hud.ts';
 import { Menus } from './ui/menus.ts';
 import { TitleScreen } from './ui/titleScreen.ts';
@@ -45,10 +48,12 @@ async function main() {
   const track = <T,>(p: Promise<T>) => p.then(v => { got++; loader.set(4 + got * 6.5, 50); return v; });
   const T_LOAD = { start: performance.now(), fetched: 0 };
   let bakedVersion = -1;
+  /** Called once the game is running: clears the mark of a start in progress a little later. */
+  let loadSurvived = () => {};
   /** True while the dev comment tool (3D-Agentation-Editor) is in marking mode. */
   let marking = false;
   const params = new URLSearchParams(location.search);
-  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel(DEFAULT_CART)), track(loadCars().catch(() => [])), track((() => { const photos = loadPhotos(); return loadBuildingModels(undefined, photos); })())]);
+  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel(DEFAULT_CART)), track(loadCars().catch(() => [])), track((() => { const photos = Promise.all([loadPhotos(), loadGrounds().catch(e => console.warn('grounds models missing', e))]); return loadBuildingModels(undefined, photos); })())]);
   const solids = await track(loadBuildingSolids());
   T_LOAD.fetched = performance.now();
   loader.set(52, 66, 'Building campus…');
@@ -61,10 +66,11 @@ async function main() {
 
   // Reversed-Z depth (float depth, near plane at 1) removes the z-fighting ("flicker") between
   // nearly coplanar facade layers at a distance. Without EXT_clip_control, fall back to log depth.
-  // Multisampling is fixed when the context is created. It costs an integrated GPU a lot of
-  // memory bandwidth, so it is off there unless asked for (?aa=1; ?aa=0 turns it off anywhere).
+  // Multisampling (smooth edges) is always on: the automatic resolution pays for it. It is fixed
+  // when the context is created; ?aa=0 turns it off for measurements.
   const integrated = isIntegratedGpu(gpuName());
-  const antialias = params.has('aa') ? params.get('aa') !== '0' : !integrated;
+  const phone = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+  const antialias = params.get('aa') !== '0';
   let renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance', reversedDepthBuffer: true });
   if (!renderer.capabilities.reversedDepthBuffer) {
     renderer.dispose();
@@ -86,16 +92,55 @@ async function main() {
   // Sky reflections on glass, glossy facades, paint and water (see reflections.ts).
   boostReflections(mats.carBody, 3);
   boostReflections(mats.carBodyFar, 3);
-  boostReflections(mats.layers.water, 2.5);
+  boostReflections(mats.layers.water, 0.7); // dark ponds and pools, not a mirror of the bright horizon
   boostAll(mats);
   // Not the cart: its clear polycarbonate windshield, boosted, flashed white across the open cabin as the cart moved.
   for (const m of models.values()) boostTree(m);
 
-  // Integrated GPUs start on Low rather than spending the first seconds of a drive finding out.
-  let quality: QualityName = (params.get('quality') as QualityName) ?? (integrated ? 'low' : 'medium');
+  // Detail level: from the URL (which also fixes the resolution, for measurements), else chosen
+  // in Settings, else what this device ended up on last time, else by its graphics chip. A start
+  // that took the tab down is tried again one level lower.
+  const store: Storage | null = (() => { try { return localStorage; } catch { return null; } })();
+  const fixed = params.has('quality');
+  const deviceLevel: QualityName = integrated || phone ? 'low' : 'medium';
+  const startLevel = () => (store && (chosenLevel(store) ?? recall(store).level)) ?? deviceLevel;
+  if (store && !fixed && lastLoadCrashed(store)) stepDown(store, startLevel());
+  /** What Auto uses on this device: lower than `deviceLevel` once that has crashed. */
+  const autoLevel: QualityName = (store && recall(store).level) ?? deviceLevel;
+  let quality: QualityName = fixed ? params.get('quality') as QualityName : startLevel();
   if (!ORDER.includes(quality)) quality = 'medium';
-  const adaptive = new AdaptiveQuality(quality);
-  if (params.has('quality')) adaptive.enabled = false;
+  // Pixels, and the distance of detailed models, tuned once a second for 60 fps.
+  const remembered = store && !fixed ? recall(store) : {};
+  const limits = () => resolutionLimits(innerWidth, innerHeight, devicePixelRatio, phone);
+  const auto = new AutoResolution(remembered.pixels ?? (phone ? 600_000 : integrated ? 900_000 : innerWidth * innerHeight), remembered.detail ?? 1, limits());
+  auto.enabled = !fixed;
+  const gpuTimer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
+  /** Sizes the canvas for the automatic resolution. That clears it, so only ever just before drawing. */
+  const applyResolution = () => {
+    const pr = fixed ? Math.min(devicePixelRatio, 1) : pixelRatioFor(auto.pixels, innerWidth, innerHeight, devicePixelRatio);
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.005) renderer.setPixelRatio(pr);
+  };
+  applyResolution();
+  if (store && !fixed) {
+    // Marked until the game has run for a while. Leaving, or switching away (when a phone may
+    // close the tab to free memory), is not a crash.
+    let surviving = true;
+    markLoading(store, true);
+    addEventListener('pagehide', () => markLoading(store, false));
+    document.addEventListener('visibilitychange', () => { if (surviving) markLoading(store, !document.hidden); });
+    loadSurvived = () => setTimeout(() => { surviving = false; markLoading(store, false); }, 15_000);
+  }
+  // The graphics driver gave up (usually out of memory): start again one level lower.
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    const reload = () => location.reload();
+    // Phones also take the graphics away from pages in the background: nothing is wrong then.
+    if (document.hidden) { document.addEventListener('visibilitychange', reload, { once: true }); return; }
+    if (store && !fixed && stepDown(store, quality)) { markLoading(store, false); reload(); return; }
+    const note = document.createElement('p');
+    note.id = 'graphics-lost';
+    note.textContent = 'The graphics stopped working. Reload the page to try again.';
+    document.body.appendChild(note);
+  });
 
   const streamer = new WorldStreamer(chunks, mats, ctx, { viewDistance: PRESETS[quality].viewDistance, detailDistance: PRESETS[quality].detailDistance, nearDistance: PRESETS[quality].nearDistance, treeFullDistance: PRESETS[quality].treeFullDistance, carFullDistance: PRESETS[quality].carFullDistance });
   scene.add(streamer.root);
@@ -166,6 +211,7 @@ async function main() {
   /** Collision detection: the cart's horizontal velocity last frame and a cooldown. */
   const lastVel = new THREE.Vector3(), lastPos = new THREE.Vector3();
   let bumpCooldown = 0;
+  let settingsRestored = false;
   const menus = new Menus(rc, {
     free: () => {
       rc.cancel(); hud.overlay = {}; beacon.visible = false; peds.stop();
@@ -189,8 +235,7 @@ async function main() {
       hud.toast(si.of > 1 ? `Gauntlet: ${si.of} stops · first ${rc.dest!.name}` : `Respond to ${rc.dest!.name}`);
     },
     quality: q => {
-      if (q === 'auto') { adaptive.enabled = true; return; }
-      adaptive.enabled = false; adaptive.current = q as QualityName; applyQuality(q as QualityName);
+      if (settingsRestored || !fixed) applyQuality(q === 'auto' ? autoLevel : q as QualityName);
     },
     menuOpen: open => {
       menuOpen = open; muteVehicle(open);
@@ -272,14 +317,20 @@ async function main() {
   // One time of day, golden hour, so the sun shadows can be baked (see the frame loop).
   applyTime('golden');
 
+  /** The level's distances for detailed models, shortened by the automatic tuning. The view distance stays. */
+  function applyDetail() {
+    const p = PRESETS[quality], s = streamer.settings;
+    s.detailDistance = p.detailDistance * auto.detail;
+    s.nearDistance = p.nearDistance * auto.detail;
+    // Crowns change over in a dotted blend, which is plain to see any closer than this.
+    s.treeFullDistance = Math.min(p.treeFullDistance, Math.max(50, p.treeFullDistance * auto.detail));
+    s.carFullDistance = p.carFullDistance * auto.detail;
+  }
+
   function applyQuality(name: QualityName) {
     const p = PRESETS[name];
     const shadowsChanged = renderer.shadowMap.enabled !== p.shadows;
     quality = name;
-    // Changing the pixel ratio resizes the canvas, which shows a black frame; only do it
-    // when the ratio actually changes.
-    const pr = Math.min(devicePixelRatio, p.pixelRatioCap);
-    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
     renderer.shadowMap.enabled = p.shadows;
     env.sun.castShadow = p.shadows;
     if (p.shadows && env.sun.shadow.mapSize.x !== p.shadowMapSize) {
@@ -288,10 +339,7 @@ async function main() {
       env.sun.shadow.map = null;
     }
     streamer.settings.viewDistance = p.viewDistance;
-    streamer.settings.detailDistance = p.detailDistance;
-    streamer.settings.nearDistance = p.nearDistance;
-    streamer.settings.treeFullDistance = p.treeFullDistance;
-    streamer.settings.carFullDistance = p.carFullDistance;
+    applyDetail();
     env.setShadowExtent(p.shadowExtent);
     streamer.shadowReach = p.shadowExtent + 150;
     bakedVersion = -1;
@@ -327,10 +375,11 @@ async function main() {
       case 'perf': hud.togglePerf(); break;
       case 'map': fullMap.toggle(); break;
       case 'quality': {
-        adaptive.enabled = false;
-        const next = ORDER[(ORDER.indexOf(quality) + 1) % ORDER.length];
-        adaptive.current = next;
-        applyQuality(next);
+        // Through the setting, so that Settings shows it and it is kept.
+        const select = document.getElementById('quality-select') as HTMLSelectElement;
+        select.value = ORDER[(ORDER.indexOf(quality) + 1) % ORDER.length];
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        hud.toast(`Detail: ${LEVEL_LABELS[quality]}`);
         break;
       }
     }
@@ -340,6 +389,8 @@ async function main() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    auto.setLimits(limits());
+    applyResolution();
   });
 
   loader.set(68, 86, 'Streaming nearby chunks…');
@@ -415,6 +466,7 @@ async function main() {
   cart.model.headlight.visible = cart.headlightsOn;
   console.info(`[load] fetch ${Math.round(T_LOAD.fetched - T_LOAD.start)} ms, setup ${Math.round(tWarm - T_LOAD.fetched)} ms, warm ${Math.round(tCompile - tWarm)} ms, compile ${Math.round(performance.now() - tCompile)} ms`);
   menus.restoreSettings();
+  settingsRestored = true;
   // Photo mode is somewhere to visit, not a view to start in: the title screen needs the camera.
   if (cameraSelect.value === 'free') cameraSelect.value = 'chase';
   rig.setMode(cameraSelect.value as CameraMode);
@@ -423,6 +475,7 @@ async function main() {
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 420);
   title.show(cart.model.root);
+  loadSurvived();
 
   const FIXED = physics.world.timestep;
   let acc = 0;
@@ -437,7 +490,7 @@ async function main() {
 
   // Exposed for automated browser checks and debugging.
   // `freezeFoliage` (seconds) holds the wind sway still for frame-difference flicker checks.
-  const sim = { cart, physics, streamer, rig, renderer, scene, camera, data, terrain, spawn, freezeFoliage: null as number | null, get paused() { return paused; }, set paused(v: boolean) { paused = v; } };
+  const sim = { auto, cart, physics, streamer, rig, renderer, scene, camera, data, terrain, spawn, freezeFoliage: null as number | null, get paused() { return paused; }, set paused(v: boolean) { paused = v; } };
   (window as any).__sim = sim;
   if (import.meta.env.DEV) {
     const { installHarness } = await import('./debug/harness.ts');
@@ -459,7 +512,7 @@ async function main() {
     requestAnimationFrame(frame);
     // Measurement scripts (tests/visual) run the frame's parts themselves.
     if (sim.paused) { last = now; return; }
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const sinceLast = now - last, dt = Math.min(0.1, sinceLast / 1000);
     last = now;
     const t0 = performance.now();
 
@@ -516,8 +569,11 @@ async function main() {
     }
 
     renderer.info.reset();
+    applyResolution();
     const tr = performance.now();
+    gpuTimer.begin();
     renderer.render(scene, camera);
+    gpuTimer.end();
     renderMs = performance.now() - tr;
 
     const f = cart.forward(new THREE.Vector3());
@@ -616,13 +672,23 @@ async function main() {
     }, dt);
 
     frameMs = performance.now() - t0;
+    // Tuned only while driving: on the menu the horizon is still streaming in.
+    gpuTimer.collect(ms => auto.addGpu(ms));
+    if (menuOpen || title.active) auto.restart();
+    else if (auto.frame(sinceLast, frameMs)) {
+      applyDetail();
+      if (store) remember(store, { level: recall(store).level, pixels: Math.round(auto.pixels), detail: +auto.detail.toFixed(2) });
+    }
+    // Resolution and detail were not enough: on Auto, one level lower for this visit.
+    if (auto.exhausted) {
+      const i = ORDER.indexOf(quality);
+      if (i > 0 && (document.getElementById('quality-select') as HTMLSelectElement).value === 'auto') applyQuality(ORDER[i - 1]);
+      auto.levelChanged();
+    }
     fpsFrames++; fpsTime += dt;
     if (fpsTime >= 0.5) {
       fps = fpsFrames / fpsTime;
       fpsFrames = 0; fpsTime = 0;
-      // Judged only while driving: on the menu the horizon is still streaming in.
-      const change = menuOpen ? null : adaptive.sample(fps, 0.5, frameMs);
-      if (change) applyQuality(change);
       if (hud.perfVisible) {
         const info = renderer.info;
         const mem = (performance as any).memory;
@@ -637,7 +703,8 @@ async function main() {
           ['Textures', String(info.memory.textures)],
           ['Chunks loaded/vis/detail', `${streamer.stats.loaded}/${streamer.stats.visible}/${streamer.stats.detailVisible}`],
           ['Physics chunks/colliders', `${physics.stats.chunks}/${physics.stats.colliders}`],
-          ['Quality', `${quality}${adaptive.enabled ? ' (auto)' : ''}`],
+          ['Detail', `${LEVEL_LABELS[quality]} x ${auto.detail.toFixed(2)}`],
+          ['Resolution', `${renderer.domElement.width} x ${renderer.domElement.height}${auto.enabled ? ' (auto)' : ''}`],
           ...(mem ? [['JS heap', `${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB`] as [string, string]] : []),
         ]);
       }

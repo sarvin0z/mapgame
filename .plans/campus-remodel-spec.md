@@ -1,0 +1,287 @@
+# Campus remodel spec
+
+Agreed with the project owner on 2026-12-23. Goal: the campus in the game looks like the real UT Dallas campus, with better shapes and textures, and runs no slower than it does today.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Textures | Photos the owner takes on campus may ship as textures in the public game. Straighten them, crop to a repeating patch, and remove people, licence plates and reflections of people. The 95 photos in `data/refs/` are other people's work: compare against them by eye, never ship or trace them. |
+| Google imagery | Unchanged rule: never scrape, trace or extract from Google 3D Tiles, Earth or Street View. |
+| Performance | Every measured view stays at or below the baseline below. Extra detail is paid for with distance versions and savings elsewhere. |
+| Signs | As in real life, including UTD logos on buildings and signs. The menus and title screen are not part of this work. |
+| Lighting | Do not change it. Golden hour tints everything pink-orange, so correct material colours inside the textures. |
+| Scope | Buildings, trees and planting, paving and plazas, street furniture, water and landscape edges. |
+| Repeated housing | Model each real University Village and Northside building type once, accurately, and reuse it. |
+| Date shown | Winter 2026-27, including active construction. The owner's new photos win over older sources. |
+| Order | Start with buildings the existing photos show well. Add the owner's photos as they arrive. |
+| Sides with no photo | Continue the known side's window pattern and materials. Log the side as unverified. |
+| Driving | The real shape wins. Collisions follow the model. Every destination must stay reachable. |
+| Download | Building models and textures may grow from 7.1 MB to about 15 MB. Video memory stays at or below today's. |
+| Delivery | One branch, `campus-remodel`, committed in batches with a before/after sheet for each. Nothing reaches `main` or the live site until the owner merges it. |
+| Priority | Recognisable from the road: silhouette, window rhythm, depth, entrances. Fine detail only where the cart stops. |
+
+## Performance baseline
+
+Commit 9371b22, Intel UHD Graphics, headless Edge, 1280 x 720. Triangles and draw calls do not depend on the machine; times do.
+
+| Preset | View | ms | Draw calls | Triangles (thousands) |
+|---|---|---:|---:|---:|
+| medium | start | 29.6 | 458 | 729 |
+| medium | start, beacons lit | 25.2 | 467 | 729 |
+| medium | campus middle | 24.5 | 408 | 705 |
+| medium | largest building | 23.3 | 473 | 684 |
+| low | start | 21.4 | 328 | 531 |
+| low | start, beacons lit | 21.8 | 337 | 531 |
+| low | campus middle | 21.5 | 278 | 507 |
+| low | largest building | 24.5 | 307 | 481 |
+| performance | start | 19.4 | 242 | 346 |
+| performance | start, beacons lit | 20.0 | 251 | 346 |
+| performance | campus middle | 18.9 | 193 | 325 |
+| performance | largest building | 22.5 | 245 | 395 |
+
+149 / 147 / 145 shader programs and 164 textures. Scripted drive, medium: median frame 28.9 ms, 95% 42 ms.
+
+**Already failing before this work:** the scripted drive's worst texture upload was 181 ms against a limit of 60 ms.
+
+## Laser scan
+
+The owner approved using the 2018 USGS 3DEP scan (public domain). It gives roof heights and plan edges; photos give openings and finishes. Its ground level matches the game terrain to 1 cm. Method: `scripts/lidar/README.md`.
+
+Main roof heights above the ground floor, scan against the game before the remodel, in metres:
+
+| Building | Scan | Game | | Building | Scan | Game |
+|---|---:|---:|---|---|---:|---:|
+| Berkner | 9 | 18.3 | | Vega, Sirius, Capella | 17 | 21.3 |
+| Founders | 12 | 16.8 | | Andromeda | 20.7 | 18.9 |
+| Green Hall | 13.1 | 13.7 | | Dining Hall West | 6 | 11.3 |
+| ECS South | 15 | 7.6 | | Northside 1 and 2 | 14 | 18.9 |
+| ECS North | 14 | 7.6 | | Student Services | 16 to 20 | 22.9 |
+| Sciences | 20.5 to 26 | 15.4 | | Waterview Science and Technology | 10 | 6.1 |
+
+## Progress
+
+**Batch 1, done 2026-12-23.** Green Hall, Berkner, Library, Founders. Triangles for the four: 38,802 before, 14,821 after. Every measured view is at or below its baseline for triangles and draw calls.
+
+Unverified sides: Founders north, south and west (modelled after Berkner, no photo); Library east, south and west; Berkner north, east and west; Green Hall north, east and south.
+
+**Batch 2, done 2026-12-24.** Administration, Hoblitzelle Hall, University Theatre, ATEC, NSERL, Student Union, Student Union food court, Activity Center. Triangles for the eight: 49,572 before, 25,857 after. The six tan, metal and glass buildings share one new texture sheet (`landmarks`); Hoblitzelle and the Theatre use the batch 1 sheet. Twelve mapped roofs that the generic canopy code used to draw over these buildings are now part of the models (`MODELLED_ROOFS` in `src/world/campusData.ts`).
+
+The Plinth is unchanged: its height and steps were set by the owner in earlier scene notes.
+
+Unverified sides: Administration north, east and west; Hoblitzelle north and south, and whether its west side matches the photographed one; Theatre north, south and west; ATEC north, east and the studio block; NSERL north and west; Student Union south block and west side; the whole outside of the food court; Activity Center south and west.
+
+**Batch 3, done 2026-12-24.** Sirius, Helix, Vega, Capella, Andromeda, Dining Hall West, Canyon Creek CH6 and CH7, Police Building and Parking Structure 4. Triangles for the nine modelled buildings: 139,636 before, about 28,000 after. The four University Commons halls are one design turned to face four ways, fitted to each mapped outline and to the laser scan. Windows on the long residential wings are painted into the wall texture at real size. Parking Structure 4 is still drawn in code: the wave of fins is now one strip instead of about 740 boxes, and the three glass stair towers stand where the scan shows them.
+
+Unverified sides: courtyard and wing-end sides of all four Commons halls (only the Sirius and Helix fronts are photographed; Vega and Capella are assumed to match); Andromeda south and west; Dining Hall West north and west; CH7 except its south-east side; CH6 south and west; Police Building north, south and west, and which side its photographed entrance is on; Parking Structure 4 west and north, and the colours of its south-west tower.
+
+**Batch 4, done 2026-12-24.** Ground and planting. Every measured view is at or below its baseline for triangles, draw calls and shader programs.
+
+- The library mall's five reflecting pools were mapped but lay under the grass. They now have water, pale coping and bubbler jets (`src/world/grounds.ts`), between four rows of conical magnolias.
+- Four tree shapes, two lamps, the bench and the bike rack are modelled in `blender/build_grounds.py`. Walk lamps have the saucer top from the photos; street lamps reach over their road. Benches and racks face the walk beside them.
+- Leaves are about half their former size, and crowns are no longer lit from the wrong side.
+- Rutford Avenue has 2.4 m bands. Walks near Berkner, Founders, Green Hall and Hoblitzelle are tan pebble paving.
+
+Not done: pond edges, pond fountains and creek banks (they wait for the ground fix below), new seat walls and building steps, stones on the pool floors, planting beds. Unverified: which walks outside the photographed ones are pebble paving, and which way each bench faces.
+
+**Hall roofs, done 2026-12-24.** Sirius, Helix, Vega and Capella have their open roof decks, two on each wing, with low walls and rooftop units. Positions and heights come from the laser scan (`DECKS` in `blender/campus_halls.py`); a 2009 aerial photo the owner approved shows how they look. Unverified: the shape of the units, and small roof equipment the scan does not resolve.
+
+**Library mall planting, done 2026-12-24.** From a 2023 aerial photo the owner confirmed: the magnolias are fuller and meet along each row, and the south end has eight young trees in an arc and four half-moon raised beds with stone kerbs (`MALL_ARC` and `MALL_BEDS` in `src/world/campusData.ts`, placed from the laser scan). Draw calls match the version before at phone size on Low and Performance, and triangles are the same or lower. Not done: the tan paving, seat walls and pool fixtures at the south end. The young trees share the magnolias' model to save draw calls, so their crowns hang lower than in the photo.
+
+**Dining Hall West, done 2026-12-24.** From a pond photo the owner confirmed and the laser scan: a 6.3 m main roof, a 4.6 m strip along the north-east glass, the two rooftop screens in their scanned places, and a four-bar deck rail. Waiting for the ground fix below: the pond under the deck (the game's ground covers most of it with grass), the deck's true edge, which the scan shows up to 2.9 m beyond the roof on the pond side, its concrete wall, and the fountain.
+
+**Parking Structure 4 refined, 2026-12-24.** From a 2016 photo the owner confirmed as current: tower glass dark at the top and foot with pale panels between, uneven column widths, dark joints and thin white fins down one face; a thicker wave that sweeps down from each tower and ripples about every 19 m. Same triangles and draw calls. Unverified: the photo shows one corner, so the wave on the other sides and the panel pattern on the other towers repeat it.
+
+**Naveen Jindal School of Management rebuilt, 2026-12-24.** From a 2013 photo the owner confirmed as current, with every block and roof height from the 2018 laser scan: the round white hall with slatted upper windows and stepped ring, the four-storey limestone wing with green glass, top ribbon windows and white sunshade, rooftop plant rooms, courtyard and lower blocks. New file `blender/campus_schools.py`; `massing` there skips walls buried inside a neighbouring block. Triangles 27,190 before, about 8,800 after; one draw call and one texture fewer. Estimated: position of the stone name wall. Unverified: every side except the south-west corner; the 2014 addition on the east repeats the wing's windows until its photos are confirmed.
+
+**Jindal School addition, 2026-12-24.** From a photo of the north-east corner the owner confirmed as current: smooth stone bands with rough stone between, narrow windows, tall stair window, corner glass, two-storey bays along the east side, and a glass upper floor on round columns that is open below as the way into the courtyard. The south end and east side were then corrected from a second confirmed photo: window spacing, bay sizes, south stair window with doors at its foot, side-door canopy and rainwater pipes. Whole building now about 9,800 triangles (27,190 before the remodel). The cart drives under the glass floor and through the courtyard. Unverified: the addition's west side and the last 15 m of its east side's upper windows.
+
+**Charles and Nancy Davidson Building (web photo 10).** It had no model before, only a plain box. The
+August 2026 photo of the south-west corner was solved for camera position, with the stone base placed on
+the mapped outline; that gives an upper floor 5.5 m proud on the south and 2.5 m on the west, a base 7.6 m
+high and a roof at 14.1 m. Built: metal upper floor with paired windows and fins, stone base with wide
+windows and slits, slatted west corner, dark glass entrance, canopy, roof terrace with pergola, glass link
+to the Jindal School (a cart fits under it). About 3,100 triangles, no added draw calls or textures. The
+owner said "I think so" when asked if it was this building. Unverified: north and east sides, courtyard,
+north-east block, the link's width and depth, and how the finished building differs from the photo.
+
+**Bioengineering and Sciences Building (web photo 12).** Rebuilt from the scan's roof blocks, with openings
+measured from photo 12 (south-east corner) and the owner's photo 04 (south-west corner); both cameras were
+solved from scan corners to about 0.3 m. White ruled stone frames, blue laboratory glazing with sunshade
+grids, louvred windows, entrance portal and canopy, low front wing, thin projecting roof. Two finishes went
+into empty slots of the `canyon_creek` sheet, still 1024 px. About 3,800 triangles (was 11,154), 4 to 6 fewer
+draw calls in views of it. The canopy OSM maps separately is no longer drawn twice. Unverified: courtyard,
+north ends, west side; the west balconies are drawn as shelves in front of glass, not as real recesses.
+
+**Bioengineering and Sciences Building, north side (web photo 13).** Camera solved from the scan to about
+0.4 m. Added the tall stone end wall, the glass north wall with three upright blades, the open stone frame
+and the steel stair beside it (landings every 2.5 m up to the roof, as the scan shows), upright blades on
+the courtyard glass, and one low window in the north-west block. The stair is solid to the cart up to 5 m.
+4,137 triangles in all; draw calls unchanged. Unverified: west side, courtyard ends, the grey steel frame
+at the far right of the photo (not modelled).
+
+**Parking Structure 3 (web photos 14, 14b, 14c).** Upper floors from photo 14, with the camera solved from the
+scan; ground floor from the 2025 Visitor Center and 2020 Taco Bell photos, because the owner says the
+coloured dots are gone. White ribbed frame, stair glass, orange wall, cable-screened decks painted as one tile per
+bay (`cableScreen` in `facade_atlas.py`), curved shop front, corner stair tower. 1,992 triangles (was 4,934).
+The ground floor is an open parking hall, reached from the south and east. Unverified: south and east
+sides, the south stair tower, which doors belong to Taco Bell. Not modelled: the Taco Bell bell logo, the
+roof ramp. The old Visitor Center drum (`data/refs/40_Visitor_Center.jpg`) is the Activity Center, not PS3.
+
+**Jindal School detail pass, 2026-12-25.** The owner noticed it was plainer than the first buildings and set
+speed first. From the same confirmed photos: stone piers with one deep bay between each pair, white panels
+between floors, window posts and sills, separate top windows between white piers, a bracketed sunshade,
+proud stone bands, caps on the east bays and rainwater heads. 14,034 triangles (9,814 before, 27,190 in the
+original game; cap 15,000), no added draw calls or textures, collision unchanged. Every measured view stays at or
+below the original game. The west, north and courtyard sides repeat the photographed bays and are unverified.
+
+## Ground stretch, fixed 2026-12-25
+
+The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumed the area that was asked for, so heights were up to about 87 m out of place at the north and south edges. The owner asked for the fix. The script now uses the area the server really covered; the map edge, trees and zero level (211.3 m) are unchanged.
+
+- Median height error against the laser scan on roads: 0.247 m before, 0.038 m after. Roads with a dip or hump over 0.8 m in 30 m: 64 before, 10 after.
+- All models were rebuilt on the new ground. `lift` and `raise` in a building's `atlasModel` (see `Model.level`) keep floors and roofs at their scanned heights where the building's seat moved: Dining Hall West, Administration, Hoblitzelle, Canyon Creek, Police, NSERL, Andromeda.
+- The owner's note 11 (dip across the road by the Science Learning Center) was this fault: the creek belongs 35 m further north. Its terrain edit is gone.
+- Unverified: floor levels of the three lifted buildings are judged from the mapped doors and the scan's roofs, not from photos.
+
+## University Village Phase 2, modelled 2026-12-25
+
+One design (`blender/campus_village.py`) on buildings 15, 16, 19, 20, 21 and 23. Roof and outline are the average of the six in the laser scan (they agree to about 10 cm); openings and finishes come from web photo 15 of building 19. Buildings stand on the map outline, so the mapped footpaths meet the four stairs.
+
+- 3,860 triangles each, one mesh, shared `university_village` sheet (1024 px). To pay for the extra batch, stringers, planter walls and eaves of the older-style village buildings joined batches that were already drawn.
+- `numberSigns` in a model draws the building-number plaques, larger than life so a driver can read them.
+- Unverified: the end walls, and that the far long side matches the photographed one (the scan shows the same roof there).
+- Buildings 14, 17, 18, 22 and the Phase 2 clubhouse have different roofs in the scan and no photo yet. Phases 1, 3, 4 and 8 also still need photos.
+
+## University Village buildings 24, 25, 27, 29, 30 and 31, modelled 2026-12-25
+
+A three-storey middle with paired gables between two-storey wings (`village_wings` in `blender/campus_village.py`). Web photo 16 was confirmed by the owner, who was not sure of the phase; the scan has this two/three-storey shape only on these six buildings. They come in two sizes: 25, 27, 30 ("stepped") and 24, 29, 31 ("straight").
+
+- About 2,050 triangles each on the shared `university_village` sheet; every measured nearby view draws fewer triangles than with the old models.
+- Unverified: both kinds of stair, the end walls and the outer corners, which the photo does not show.
+- Buildings 26 and 28 beside them are a plain two-storey type in the scan and still need a photo.
+
+## Callier Center Richardson Addition, modelled 2026-12-25
+
+`blender/campus_callier.py`. The scan shows a 10.5 m block, a low north wing whose roof falls to the east, and a drive-through canopy as tall as the block. The north side and canopy follow web photo 17 (confirmed by the owner); the south entrance follows references 01 and 45.
+
+- 2,721 triangles, from about 11,600 in ten materials plus a separate stair model, which is gone. It shares the `landmarks` sheet, whose palette tile now holds up to 16 finishes. The campus uses 143 textures, from 150.
+- The two mapped roofs over the entrances are part of the model. The cart can drive under the canopy.
+- Unverified: the east side south of the canopy, the courtyard sides, the north end, and the material of the walled yard on the south-east (its walls are in the scan).
+
+## Performance Hall and Music Building, modelled 2026-12-25
+
+`blender/campus_athenaeum.py`. Newer than the laser scan, so heights come from the camera position solved from web photo 18 (confirmed by the owner) against the mapped outline: raised wing 12.7 m, west part about 11 m, hall about 16 m. It was 19.5 m tall before. Expect errors of about a metre.
+
+- 1,382 triangles, from 15,674. It uses the shared `landmarks` sheet in place of its own.
+- `sceneEdits.ts` removes the mapped construction fence and adds the paved forecourt seen in the photo; its edges are judged.
+- Unverified: south and west sides, the east side beyond its first window box, the south pair of legs, the position and roof shape of the tall hall, where the paving ends.
+
+## Comets LANding (esports center), modelled 2026-12-25
+
+`blender/campus_esports.py`. Newer than the laser scan. Web photo 19, identified by the owner, shows two storeys, so the earlier three-storey, 15.5 m version is replaced: roof at 10 m, from a solved camera position with people for scale (expect about a metre of error).
+
+- 1,773 triangles, from 4,747, on the shared `landmarks` sheet.
+- The Student Union's old low wing at x 96-106 is removed: it was in the 2018 scan, and the photo shows the patio and lawn there.
+- Unverified: the south and east walls, the west wall south of the patio, the depth of the door frame. The door positions and the name on the north glass come from the earlier model.
+
+## Sirius Hall front terrace, modelled 2026-12-25
+
+`sirius_terrace` in `blender/campus_halls.py`, from web photos 2 and 21 (the sign reads Residence Hall South; the owner confirmed a residence hall) and the approved 2009 aerial photo. The terrace, 8 m stairs, side walls, rails, tables and pots are in the model. The mapped 3 m stairs are removed in `sceneEdits.ts`, and `apron` is a new plain-concrete ground kind.
+
+- 298 more triangles in the hall; every phone-size view draws no more than before.
+- The stair position is from the map, and the drop from the ground scan. Unverified: exact terrace edges, the number of steps, and the number and place of the tables.
+- The two middle stair rails, the pots and the tables have no collision.
+
+## Capella Hall front, modelled 2026-12-25
+
+`capella_front` in `blender/campus_halls.py`, from web photo 3 (camera position fitted to the hall's mapped corners). Terrace behind a plain wall, 3 m stairs, walled ramp with rails, three tables. The mapped stairs (`544935440`) and the porch steps are removed; concrete `apron` ground is added. The Rutford Avenue bus shelter is green with an arched roof and opens to the street (`open` on a shelter in `sceneEdits.ts`); the other shelters keep the old look.
+
+- 360 more triangles in the hall; seven phone-size views stay within about 1,000 triangles of before, with fewer or equal draw calls at low and performance quality and at most one more at medium.
+- The three small trees between the stairs and the ramp are left out: they cost about 3,000 triangles and 2 to 4 draw calls in most views.
+- The stairs stand about 3 m further out than in the photo, because the ground data slopes where the real wall is sheer.
+- The top of the ramp is open to the west so a cart can turn. Unverified: that opening, the south end of the terrace wall, the number of steps and tables. The tables have no collision.
+- The photo's green and black signs carry the hall's old name (Residence Hall North), so they are not modelled.
+
+## Engineering and Computer Science West, modelled 2026-12-25
+
+`blender/campus_engineering.py`, from web photos 22, 24 and 27 (confirmed by the owner) and the laser scan: floors at 7.6, 12.9 and 17.8 m, roof 23 m, glass stair towers 24.9 m, plant rooms to 28.6 m. Upper walls follow the scan; ground-floor walls follow the map.
+
+- 4,341 triangles, from 27,330. Seven phone-size views draw about 24,000 fewer triangles each, with the same draw calls.
+- New shared texture sheet `engineering` (2048), meant for ECS South and North as well. It replaces this building's own 1024 colour, normal and surface maps, so it takes about a third more video memory until those two move onto it.
+- The passage under the glass link is open for its full 26 m; it was a 6 m gap. A simulated phone drove from Rutford Avenue to the far side of the courtyard.
+- The courtyard is paved, with two planting beds and two lamps (`sceneEdits.ts`). Its benches and shrubs are left out.
+- Unverified: the whole west side and the shed there, the west courtyard wall, the north and south entrances, the exact window widths in the courtyard, and the layout of the paving and beds.
+- Simplified: the perforated screens are solid, and the framed box's north side is an open grid. A row of low objects west of the building in the scan (x -188) is not modelled because it is unclear what it is.
+
+## Engineering and Computer Science South, modelled 2026-12-25
+
+`ecs_south` in `blender/campus_engineering.py`, from photo 69, web photo 29 (confirmed by the owner), the map and the laser scan: main block about 15.7 m, low pavilion and curved hall about 7 to 8 m.
+
+- 3,568 triangles, from 9,078; the model file is 41 KB, from 130 KB. The old model was three storeys over the whole outline, including the low part.
+- Uses the shared `engineering` sheet, so its own three textures are gone. Fourteen phone-size views around ECS South and West draw 2,000 to 7,000 fewer triangles each, with the same or fewer draw calls.
+- ECS West's glass is lighter, at the owner's request: pale blue-grey. It now uses the same cheaper window shading as every other building (the exception in `buildingModels.ts` is gone).
+- `test:perf`: triangles and draw calls are within budget. The driving check went over its limit in one of eight runs (loading and physics worst frames); the previous version did in two of seven. The spikes fall on a different step each time, in both versions.
+- Unverified: the whole north side, the west end, the ground-floor windows, the metal hoods over the side and east doors, and the exact place and size of the sign wall.
+- Left out: the brick planter wall, the shrubs and the bus shelter in photo 69.
+
+## How the models are made
+
+- Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.
+- Follow the installed `blender-director` and `references/reference-image-match.md` workflow: describe the photo, match its camera, then silhouette, depth, materials, and compare up to three times.
+- Model depth that is visible from the road (deep frames, overhangs, recessed ground floors, stairs, columns). Leave mullions and joints to textures.
+- At most two materials per building, sharing texture sheets between buildings of the same family.
+- Write collision from the same parts as the visible model.
+
+## Batches
+
+1. **Known concrete core:** Green Hall, Berkner, McDermott Library, Founders.
+2. **Known landmarks:** ATEC, NSERL, Student Union and Plinth, Administration, Hoblitzelle and Theatre, Activity Center.
+3. **Known halls and service buildings:** Sirius, Helix, Vega, Capella, Andromeda, Canyon Creek, Dining Hall West, Police, Parking Structure 4.
+4. **Ground:** paving, seat walls, steps, mall pools, pond edges, street furniture, trees.
+5. **Needs the owner's photos:** the lists below.
+
+## Definition of done, per batch
+
+- A side-by-side from the photo's own angle, reviewed for silhouette, floor count, window rhythm, depth and colour.
+- `npm test`, `npm run build`, `npm run test:perf` and `npm run test:smoke` give no new failures, and no view exceeds the baseline.
+- `npm run test:compare` differs only in views that contain changed objects; those reference pictures are retaken.
+- Collision checks in `blender/` pass, and no destination becomes unreachable.
+
+## Photo list
+
+How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.
+
+### Trip 1: materials and the biggest gaps
+
+**Material close-ups** (straight on, about 2 m of wall filling the frame, no shadow, letter paper in one corner):
+Berkner rough concrete; Green Hall and Library concrete; Founders panels; Sciences limestone; NSERL tiles, violet and blue; Andromeda brick; University Village stone and siding; Canyon Creek brick; the checkered Rutford walkway; the Hoblitzelle pebble paving; the Green Hall plaza brick; typical sidewalk; Union timber steps; live-oak bark.
+
+**Buildings with no usable outside photo:**
+1. JSOM and the Davidson Building: all sides, atrium entrance, sunshades
+2. ECS North, and ECS South entrance
+3. Jonsson Academic Center
+4. Student Union: the Plinth side, timber steps, the corridor; Comets LANding
+5. Student Success Center and any current construction
+6. Bioengineering: south and west sides
+7. Callier Center Richardson: orange screens and red stair
+
+### Trip 2: housing, garages, south campus
+
+8. University Village: one of each different building type (front, back, end, breezeway) and a photo of each phase map
+9. Residence halls: the back and one wing of Sirius, Helix, Vega and Capella; Andromeda from the road
+10. Canyon Creek Heights: street sides
+11. Parking Structures 1, 3 and 4: corners, entrances, one interior level
+12. Synergy Park North 2, Waterview Academic Center, Energy Plant, Classroom Building, Founders West Annex, Service Building
+13. Police and Safety and Grounds: the back lot
+
+### Trip 3: ground, planting and gaps
+
+14. The library mall: pools, tree rows, seat walls, from both ends
+15. The Plinth and its fountain, including underneath the canopy
+16. One each: lamp post, bench, bike rack, blue phone, bollard, bin, building sign, street sign
+17. Trees: one whole tree and one leaf close-up of each common kind
+18. The pond by Dining Hall West: banks and edges
+19. Anything marked unverified by then
+
+Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so originals are never published.

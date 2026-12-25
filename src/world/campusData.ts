@@ -16,6 +16,8 @@ export interface Building {
   style: string;
   outer: Pt[];
   holes?: Pt[][];
+  /** Bus shelters seen in a photo: the direction of the open side. They get the green campus frame. */
+  open?: Pt;
 }
 
 export interface Road {
@@ -94,6 +96,15 @@ export interface CampusData {
   signals: { p: Pt; approaches: { dir: Pt; w: number }[] }[];
 }
 
+/**
+ * South end of the library mall, not in the map data: an arc of eight small trees and four half-moon
+ * raised beds. Positions are measured on the 2018 laser scan (public domain) and the owner
+ * confirmed them against a 2023 photo. Trees: x, y, height, crown radius, count. Beds: x, radius, y of the straight back edge, y of the round front's centre.
+ */
+const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.8, -116.7], [193.3, -116.8], [200.2, -117.3], [207.9, -120.3], [214.3, -124]]
+  .map(([x, y], i) => [x, y, 7 + (i % 3) * 0.4, 2.6, 1] as Tree);
+export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
+
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
   const get = async (f: string) => {
     const res = await fetch(base + f);
@@ -101,7 +112,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = trees.trees;
+  campus.treeList = [...trees.trees, ...MALL_ARC];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);
@@ -113,6 +124,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   const flares = roadFlares(campus.roads);
   campus.areas.push(...flares);
   campus.curbs = trimCurbs(campus.curbs, flares);
+  campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});
     if (b.name === 'The Plinth') b.h = 7.62 / PLINTH_HEIGHT_SCALE - 1.5;
@@ -140,11 +152,50 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   // OSM uses the district name for the museum's separate, mapped footprint.
   'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 17.4, levels: 2 },
   // Finished (2026): the Athenaeum's Performance Hall and Music Building beside the museum.
-  'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 21, levels: 4 },
-  'Naveen Jindal School of Management': { style: 'jsom' },
-  // Three storeys, taller than the Union it adjoins, all glass in a grey frame.
-  'Comets LANding': { style: 'cometsGlass', levels: 3, h: 15.5 },
+  'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 16.3, levels: 2 },
+  'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
+  // Opened 2026, so not in the laser scan: height measured from a photo.
+  'Charles and Nancy Davidson Building': { h: 15.9 },
+  // Two storeys (owner's photo, December 2026), taller than the Union it adjoins.
+  'Comets LANding': { style: 'cometsGlass', levels: 2, h: 10 },
+  // Main roof heights measured in the 2018 USGS laser scan.
+  'Cecil H. Green Hall': { levels: 3, h: 13.1 },
+  'Lloyd V. Berkner Hall': { h: 9 },
+  'Eugene McDermott Library': { h: 13.4 },
+  'Founders Building': { h: 11.9 },
+  'Administration Building': { h: 10.9 },
+  'Karl Hoblitzelle Hall': { h: 6.7 },
+  'University Theatre': { h: 7.2 },
+  'Edith O\'Donnell Arts & Technology Building': { h: 18.4 },
+  'Natural Science and Engineering Research Lab': { h: 21 },
+  'Student Union': { h: 9.9 },
+  'Student Union Food Court': { h: 5.4 },
+  'Activity Center': { h: 11 },
+  'Sirius Hall': { h: 17.2 },
+  'Helix Hall': { h: 17.2 },
+  'Vega Hall': { h: 17.2 },
+  'Capella Hall': { h: 17.2 },
+  'Andromeda Hall': { h: 20.8 },
+  'Dining Hall West': { h: 5.9 },
+  'Canyon Creek Heights North (CH7)': { h: 13.7 },
+  'Canyon Creek Heights South (CH6)': { h: 14.6 },
+  'Police Building': { h: 4.3 },
+  'Parking Structure 4': { h: 13.9 },
 };
+
+/**
+ * Mapped roofs that are part of a detailed building model (covered courts, overhangs, a
+ * link bridge). Drawing the generic canopy as well would put a second roof under them.
+ */
+const MODELLED_ROOFS = new Set([
+  'w1213224258', 'w1213224260', 'w1213224284', 'r16437912', // Karl Hoblitzelle Hall
+  'w1211157846', 'w1211157847', 'w1211157848', // University Theatre
+  'w1213168132', 'w1315284713', 'w1315284714', // Edith O'Donnell Arts & Technology
+  'w1210807902', 'w1245155728', // Student Union
+  'w1426802513', // Andromeda Hall entrance canopy
+  'w1315284709', // Bioengineering and Sciences Building entrance canopy
+  'w1210951670', 'w1247577288', // Callier Center Richardson Addition
+]);
 
 /**
  * The sidewalk round the central roundabout runs right along its curb on site

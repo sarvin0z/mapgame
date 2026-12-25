@@ -216,13 +216,9 @@ export class GolfCart {
       b = triple(0.5);
       cross = p < 0.5 ? 1 : 0;
     }
-    for (const l of m.leds) {
-      // Rear heads run opposite to the front, side markers swap every half second.
-      const on = l.zone === 'side' ? (l.red ? cross : 1 - cross) * (this.lightsOn ? 1 : 0)
-        : l.zone === 'rear' ? (l.red ? b : a) : (l.red ? a : b);
-      l.mat.emissiveIntensity = on * (l.zone === 'side' ? 10 : 22);
-      l.glow.visible = on > 0;
-    }
+    // Rear heads run opposite to the front, side markers swap every half second.
+    m.leds.set(l => l.zone === 'side' ? (l.red ? cross : 1 - cross) * (this.lightsOn ? 10 : 0)
+      : (l.red === (l.zone === 'front') ? a : b) * 22);
     const rb = a || b;
     m.frontGlow.visible = m.rearGlow.visible = rb > 0;
     m.frontGlow.material.color.setRGB(a ? 1 : 0.1, 0.08, b ? 1 : 0.1).multiplyScalar(GLOW);

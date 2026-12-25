@@ -32,6 +32,26 @@ export function photoTexture(name: PhotoName, repeatU = 1, repeatV = repeatU): T
 }
 
 /**
+ * Leaf card for tree crowns: the leaf photo at about a third size, laid down in ragged
+ * overlapping sprays with sky showing between them. Live oak and cedar elm leaves are about 5 cm long; the photo alone, stretched over a
+ * 1.5 m card, shows leaves the size of a hand.
+ */
+export function leafSprays(): THREE.Texture | null {
+  const img = photos.get('leaves');
+  if (!img) return null;
+  const n = 1024, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  for (const [x, y, turn, size] of [[0.5, 0.2, 0.4, 0.36], [0.8, 0.36, 1.9, 0.34], [0.72, 0.74, 3.1, 0.36], [0.36, 0.82, 4.4, 0.32], [0.18, 0.56, 5.3, 0.34], [0.24, 0.26, 2.6, 0.3], [0.5, 0.5, 0.9, 0.38], [0.6, 0.62, 2.2, 0.3]]) {
+    g.save(); g.translate(x * n, y * n); g.rotate(turn); g.drawImage(img, -size * n / 2, -size * n / 2, size * n, size * n); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/**
  * Fills a facade canvas (one bay by one storey) with a brick photo. One photo
  * tile is 8 courses, about 0.55 m of modular brick; the tile count is rounded
  * so the bay repeats seamlessly. Returns false if the photo is not loaded.

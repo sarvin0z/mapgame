@@ -37,11 +37,6 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
         m.castShadow = m.receiveShadow = true;
         m.userData.shared = true;
         const mat = m.material as THREE.MeshStandardMaterial;
-        if (slug === 'callier_center_richardson_addition' && mat.name === 'Stair_Red' &&
-            index.includes('callier_center_richardson_addition_access')) {
-          m.visible = false;
-          return;
-        }
         const atlas = mat.name.startsWith('CampusAtlas_');
         const glazing = mat.name.startsWith('CampusAtlas_glass');
         if (atlas) {
@@ -67,7 +62,7 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
           else familyMaps.set(sharedUrl, mat.map);
         }
         if (atlas) {
-          m.material = campusMaterial(mat, slug);
+          m.material = campusMaterial(mat);
           m.receiveShadow = !(m.material instanceof THREE.MeshBasicMaterial);
         } else if (!mat.map) {
           applyPbr(mat);
@@ -81,21 +76,14 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
   return out;
 }
 
-function campusMaterial(material: THREE.MeshStandardMaterial, slug: string): THREE.Material {
+function campusMaterial(material: THREE.MeshStandardMaterial): THREE.Material {
   if (material.name.startsWith('CampusAtlas_glass')) {
-    if (!material.transparent && !material.name.includes('glassWarm') &&
-        slug !== 'natural_science_and_engineering_research_lab' &&
-        slug !== 'engineering_and_computer_science_west') {
+    if (!material.transparent && !material.name.includes('glassWarm')) {
       return reflectiveWindows(material);
     }
     material.envMapIntensity = /glassWarm|glassLobby/.test(material.name) ? 1.35 : 2.6;
     // The museum lobby has a visible illuminated interior behind the curtain wall.
     material.forceSinglePass = true;
-    return material;
-  }
-  if (slug === 'natural_science_and_engineering_research_lab' && material.roughnessMap) {
-    // The anodised scales and limestone share a batch but need separate reflectivity.
-    material.normalMap = null;
     return material;
   }
   // Precast, brick and concrete are mostly diffuse. The atlas supplies the

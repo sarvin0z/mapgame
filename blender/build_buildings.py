@@ -1327,7 +1327,8 @@ for spec in specs:
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
                               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
                               export_image_format="WEBP" if textured else "AUTO", export_image_quality=92,
-                              export_image_webp_fallback=False)
+                              export_image_webp_fallback=False,
+                              export_extras="form" in spec["recipe"].get("atlasModel", {}))
     if family:
         from shared_atlas import share_atlas
 

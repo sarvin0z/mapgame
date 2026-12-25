@@ -41,7 +41,7 @@ export class CameraRig {
   private speedS = 0;
   /** Impact shake: trauma 0..1 added by hits, decays on its own; shake = trauma² (game feel). */
   private trauma = 0;
-  /** Reduced motion: no impact shake and no speed widening of the field of view. */
+  /** Reduced motion: no impact shake, no speed widening of the field of view, gentler turns. */
   reducedMotion = false;
 
   /** Adds impact trauma (0.15 a speed bump, 0.5 a collision). Hits add up; they never reset. */
@@ -104,7 +104,8 @@ export class CameraRig {
       if (!this.initialized) { this.smoothedYaw = cartYaw; this.initialized = true; }
       let dyaw = cartYaw - this.smoothedYaw;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-      this.smoothedYaw += dyaw * (1 - Math.exp(-dt * 4));
+      // About an eighth of a second behind the cart: any slower and the steering itself feels late.
+      this.smoothedYaw += dyaw * (1 - Math.exp(-dt * (this.reducedMotion ? 4 : 8)));
       const yaw = this.smoothedYaw + this.orbitYaw;
       const d = this.chaseDist;
       const target = new THREE.Vector3(
