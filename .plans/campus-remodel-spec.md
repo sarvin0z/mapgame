@@ -185,6 +185,15 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - The Student Union's old low wing at x 96-106 is removed: it was in the 2018 scan, and the photo shows the patio and lawn there.
 - Unverified: the south and east walls, the west wall south of the patio, the depth of the door frame. The door positions and the name on the north glass come from the earlier model.
 
+## Sirius Hall front terrace, modelled 2026-12-25
+
+`sirius_terrace` in `blender/campus_halls.py`, from web photos 2 and 21 (the sign reads Residence Hall South; the owner confirmed a residence hall) and the approved 2009 aerial photo. The terrace, 8 m stairs, side walls, rails, tables and pots are in the model. The mapped 3 m stairs are removed in `sceneEdits.ts`, and `apron` is a new plain-concrete ground kind.
+
+- 298 more triangles in the hall; every phone-size view draws no more than before.
+- The stair position is from the map, and the drop from the ground scan. Unverified: exact terrace edges, the number of steps, and the number and place of the tables.
+- The two middle stair rails, the pots and the tables have no collision.
+- Capella (photo 3) still needs its own front: terrace, ramp and bus shelter.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

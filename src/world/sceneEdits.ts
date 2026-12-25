@@ -75,6 +75,11 @@ export function applySceneEdits(campus: CampusData) {
   const flight = campus.steps.find(s => s.id === 1128097836);
   // Risers come from the level change (about 15 cm each); built even though the grade is gentle.
   if (flight && near(flight.pts, [26, 242], 0.5)) { flight.pts = [[29.9, 242.0], flight.pts[flight.pts.length - 1]]; flight.n = undefined; flight.force = true; }
+  // Sirius Hall: its terrace and wide stairs are part of the model (blender/campus_halls.py), so the
+  // mapped 3 m flight goes. Concrete round the drum and at the foot of the stairs, as in the photos.
+  campus.steps = campus.steps.filter(s => s.id !== 1098677331);
+  campus.areas.push({ kind: 'apron', outer: [[-104.6, 442], [-104.6, 437.6], [-88, 437.6], [-88, 460.2], [-100, 455]] },
+    { kind: 'apron', outer: [[-75.6, 437.4], [-68.6, 437.4], [-68.6, 446.6], [-75.6, 446.6]] });
   void near;
 }
 

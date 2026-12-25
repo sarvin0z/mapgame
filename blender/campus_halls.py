@@ -374,6 +374,103 @@ def drum(f, t, name, radius, runs):
     return normal
 
 
+def sirius_terrace(f):
+    """Raised terrace round the drum, wide stairs to Rutford Avenue, walls and rails.
+
+    Web photos 2 and 21 (Residence Hall South sign) and the 2009 aerial photo. The shelf and the
+    drop to the street are in the terrain; the stairs stand where they are mapped.
+    """
+    m = f.m
+    X0, X1, Y0, Y1 = -88.0, -79.5, 437.6, 460.2
+    S0, S1, FOOT = 438.0, 446.0, -75.4                     # stairs: sides, and foot on the street side
+    TOP = m.ground((-86.0, 450.0)) + .1
+    west = lambda y: min(TOP, m.ground((X0, y)) + .05)     # meets the paving beside the drum
+    ys = [Y0 + (Y1 - Y0) * i / 8 for i in range(9)]
+    for a, b in zip(ys, ys[1:]):
+        floor = [((X0, a), west(a)), ((X1, a), TOP), ((X1, b), TOP), ((X0, b), west(b))]
+        f.flat(floor, "paving")
+        m.solids["paving"].append([[*p, z] for p, z in floor])
+
+    def bars(p, q, zp, zq, step=2.4):
+        """Two-bar rail between two points, seen from both sides."""
+        for h in (.5, .98):
+            quad = [(p, zp + h), (q, zq + h), (q, zq + h + .06), (p, zp + h + .06)]
+            f.flat(quad, "rail")
+            f.flat(quad[::-1], "rail")
+        length, u, _ = side(p, q)
+        count = max(1, round(length / step))
+        for i in range(count + 1):
+            t = length * i / count
+            z = zp + (zq - zp) * i / count
+            a, b = along(p, u, u, t - .03), along(p, u, u, t + .03)
+            quad = [(a, z), (b, z), (b, z + 1.0), (a, z + 1.0)]
+            f.flat(quad, "rail")
+            f.flat(quad[::-1], "rail")
+
+    def parapet(p, q, zp, zq):
+        """Low wall along the drop, a little above the paving, with the rail on it."""
+        _, u, n = side(p, q)
+        c, d = along(p, u, n, 0, -.25), along(q, u, n, 0, -.25)
+        low = min(m.ground(p), m.ground(q)) - .4
+        f.flat([(p, low), (q, low), (q, zq), (p, zp)], "steel")
+        f.flat([(d, low), (c, low), (c, zp), (d, zq)], "steel")
+        f.flat([(p, zp), (q, zq), (d, zq), (c, zp)], "white")
+        bars(*(along(e, u, n, 0, -.12) for e in (p, q)), zp, zq)
+        f.solid([p, q, d, c], low, max(zp, zq) + .9)
+
+    parapet((X0 + 1.5, Y0), (X1, Y0), west(Y0) + .16, TOP + .16)
+    parapet((X1, S1), (X1, Y1), TOP + .16, TOP + .16)
+    parapet((X1, Y1), (-84.6, Y1), TOP + .16, TOP + .16)
+
+    # stairs between sloping side walls, with two more rails on the way
+    ground = min(m.ground((FOOT, y)) for y in (S0, 442.0, S1)) + .05
+    count = 10
+    rise, run = (TOP - ground) / count, (FOOT - X1) / (count - 1)
+    for i in range(count):
+        z, x = TOP - rise * (i + 1), X1 + run * i
+        f.flat([((x, S0), z), ((x, S1), z), ((x, S1), z + rise), ((x, S0), z + rise)], "concrete")
+        if i < count - 1:
+            f.flat([((x, S0), z), ((x + run, S0), z), ((x + run, S1), z), ((x, S1), z)], "paving")
+    ramp = [((X1, S0), TOP), ((FOOT, S0), ground), ((FOOT, S1), ground), ((X1, S1), TOP)]
+    m.solids["paving"].append([[*p, z] for p, z in ramp])
+    for y0, y1 in ((S0 - .3, S0), (S1, S1 + .3)):
+        a, b, c, d = (X1, y0), (FOOT + .3, y0), (FOOT + .3, y1), (X1, y1)
+        hi, lo, low = TOP + .16, ground + .22, ground - .5
+        f.flat([(a, low), (b, low), (b, lo), (a, hi)], "steel")
+        f.flat([(c, low), (d, low), (d, hi), (c, lo)], "steel")
+        f.flat([(b, low), (c, low), (c, lo), (b, lo)], "steel")
+        f.flat([(a, hi), (b, lo), (c, lo), (d, hi)], "white")
+        mid = (y0 + y1) / 2
+        bars((X1, mid), (FOOT + .1, mid), hi - .1, lo - .1)
+        f.m.solids["hulls"].append([[x, m.level(z), y] for x, z0, z1 in ((X1, low, hi + .8), (FOOT + .3, low, lo + .8))
+                                    for y in (y0, y1) for z in (z0, z1)])
+    for y in (440.7, 443.3):
+        bars((X1, y), (FOOT + .1, y), TOP, ground, 4.2)
+
+    # terracotta pots by the doors, and tables on the terrace
+    for x, y in ((-90.9, 443.4), (-88.6, 446.4)):
+        z = m.ground((x, y)) + .05
+        ring = lambda r: [(x + r * math.cos(math.tau * i / 6), y + r * math.sin(math.tau * i / 6)) for i in range(6)]
+        low, high = ring(.24), ring(.36)
+        for i in range(6):
+            j = (i + 1) % 6
+            f.flat([(low[i], z), (low[j], z), (high[j], z + .6), (high[i], z + .6)], "umber")
+        f.slab(high, z + .6, "taupe")
+    for x, y in ((-82.5, 449.5), (-83.2, 453.6), (-82.2, 457.2)):
+        for r, z0, z1 in ((.5, .7, .76), (.06, 0, .7)):
+            f.prism(rect(x - r, y - r, x + r, y + r), TOP + z0, TOP + z1, "taupe", roof="taupe" if r > .1 else None,
+                    collide=False)
+        for dx, dy in ((-.95, 0), (.95, 0), (0, -.95), (0, .95)):   # wooden chairs: seat and back
+            cx, cy = x + dx, y + dy
+            f.prism(rect(cx - .24, cy - .24, cx + .24, cy + .24), TOP + .05, TOP + .42, "taupe", roof="taupe", collide=False)
+            k = .24
+            p, q = ((cx + math.copysign(k, dx), cy - k), (cx + math.copysign(k, dx), cy + k)) if dx else \
+                ((cx - k, cy + math.copysign(k, dy)), (cx + k, cy + math.copysign(k, dy)))
+            quad = [(p, TOP + .42), (q, TOP + .42), (q, TOP + .95), (p, TOP + .95)]
+            f.flat(quad, "taupe")
+            f.flat(quad[::-1], "taupe")
+
+
 def commons(name, su, sv):
     def build(m):
         f = Forms(m)
@@ -404,6 +501,8 @@ def commons(name, su, sv):
             wing(f, s, closed, *table, decks, rail)
             runs.append((s, corner + run))
         drum(f, t, name, radius, runs)
+        if name == "SIRIUS HALL":
+            sirius_terrace(f)
         f.ramps()
     return build
 
