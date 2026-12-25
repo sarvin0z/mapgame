@@ -36,6 +36,7 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
         if (!m.isMesh || Array.isArray(m.material)) return;
         m.castShadow = m.receiveShadow = true;
         m.userData.shared = true;
+        if (slug.startsWith('university_village_')) thinPartsLast(m);
         const mat = m.material as THREE.MeshStandardMaterial;
         const atlas = mat.name.startsWith('CampusAtlas_');
         const glazing = mat.name.startsWith('CampusAtlas_glass');
@@ -74,6 +75,40 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
   }));
   draco.dispose();
   return out;
+}
+
+/** Widths in metres: parts below the first go beyond the detail range, below the second beyond the near range. */
+const THIN = [0.35, 0.1];
+
+/**
+ * Sorts a model's index from wide parts to thin ones (stair steps and trim, then balcony pickets and
+ * handrails) and notes in `userData.thin` where each step of THIN starts. From the ranges where the
+ * streamer stops drawing them (see showThinParts) they are only about a pixel wide.
+ */
+export function thinPartsLast(m: THREE.Mesh) {
+  const { index, attributes: { position: p } } = m.geometry;
+  if (!index) return;
+  const parts: number[][] = [[], [], []];
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], cross = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    tri.forEach((k, j) => v[j].fromBufferAttribute(p, k));
+    const doubleArea = cross.crossVectors(ab.subVectors(v[1], v[0]), ac.subVectors(v[2], v[0])).length();
+    const longest = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0]));
+    parts[THIN.filter(w => doubleArea < w * longest).length].push(...tri);
+  }
+  m.geometry.setIndex(parts.flat());
+  m.userData.thin = [parts[0].length, parts[0].length + parts[1].length];
+}
+
+/** Draws the buildings under `g` (a chunk's) without their thin parts: level 0 far away, 1 in the detail range, 2 whole. */
+export function showThinParts(g: THREE.Group, level: 0 | 1 | 2) {
+  if (!g.userData.thinMeshes) {
+    const list: THREE.Mesh[] = [];
+    g.traverse(o => { if (o.userData.thin !== undefined) list.push(o as THREE.Mesh); });
+    g.userData.thinMeshes = list;
+  }
+  for (const m of g.userData.thinMeshes as THREE.Mesh[]) m.geometry.setDrawRange(0, m.userData.thin[level] ?? Infinity);
 }
 
 function campusMaterial(material: THREE.MeshStandardMaterial): THREE.Material {

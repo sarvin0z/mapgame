@@ -4,6 +4,7 @@
 // then shown; they are disposed when far away, so GPU memory holds only the neighbourhood
 // of the camera.
 import * as THREE from 'three';
+import { showThinParts } from './buildingModels.ts';
 import type { ChunkContent } from './chunks.ts';
 import { CHUNK_SIZE } from './chunks.ts';
 import { buildProbe, buildChunk, buildChunkSteps, lodReach, type BuiltChunk, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
@@ -270,6 +271,7 @@ export class WorldStreamer {
   private show(b: BuiltChunk, isFar: boolean, d: number, fx: number, fy: number) {
     const v = d < this.settings.viewDistance;
     b.base.visible = v;
+    showThinParts(b.base, d < this.settings.nearDistance ? 2 : d < this.settings.detailDistance ? 1 : 0);
     b.detail.visible = v && d < this.settings.detailDistance;
     b.near.visible = v && d < this.settings.nearDistance;
     b.mid.visible = b.detail.visible && !b.near.visible;

@@ -1120,6 +1120,19 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
     const merged = mergeGeometries(geos);
     for (const x of geos) x.dispose();
     if (!merged) continue;
+    // Keep the models' thin parts together at the end of the joined index too.
+    let thin: number[] | undefined;
+    if (merged.index && list.some(m => m.userData.thin !== undefined)) {
+      const from = merged.index.array, parts: number[][] = [[], [], []];
+      let at = 0;
+      for (const m of list) {
+        const n = m.geometry.index!.count, [a, b] = m.userData.thin ?? [n, n];
+        for (let i = 0; i < n; i++) parts[i < a ? 0 : i < b ? 1 : 2].push(from[at + i]);
+        at += n;
+      }
+      merged.setIndex(parts.flat());
+      thin = [parts[0].length, parts[0].length + parts[1].length];
+    }
     merged.computeBoundingSphere();
     merged.computeBoundingBox();
     if (import.meta.env.PROD) {
@@ -1132,6 +1145,7 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
     out.receiveShadow = first.receiveShadow;
     out.renderOrder = first.renderOrder;
     out.layers.mask = first.layers.mask;
+    if (thin !== undefined) out.userData.thin = thin;
     for (const m of list) {
       m.removeFromParent();
       // Chunk-built geometry is owned here; model geometry is shared with its template.
