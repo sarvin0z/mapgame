@@ -271,7 +271,7 @@ export class WorldStreamer {
   private show(b: BuiltChunk, isFar: boolean, d: number, fx: number, fy: number) {
     const v = d < this.settings.viewDistance;
     b.base.visible = v;
-    showThinParts(b.base, d < this.settings.nearDistance ? 2 : d < this.settings.detailDistance ? 1 : 0);
+    showThinParts(b.base, d);
     b.detail.visible = v && d < this.settings.detailDistance;
     b.near.visible = v && d < this.settings.nearDistance;
     b.mid.visible = b.detail.visible && !b.near.visible;

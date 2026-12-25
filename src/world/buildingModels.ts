@@ -77,13 +77,13 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
   return out;
 }
 
-/** Widths in metres: parts below the first go beyond the detail range, below the second beyond the near range. */
-const THIN = [0.35, 0.1];
+/** Parts narrower than `width` metres are drawn only within `range` metres: beyond it they are about a pixel wide or less. */
+const THIN = [{ width: 0.35, range: 180 }, { width: 0.1, range: 70 }];
 
 /**
  * Sorts a model's index from wide parts to thin ones (stair steps and trim, then balcony pickets and
- * handrails) and notes in `userData.thin` where each step of THIN starts. From the ranges where the
- * streamer stops drawing them (see showThinParts) they are only about a pixel wide.
+ * handrails) and notes in `userData.thin` where each step of THIN starts (see showThinParts). Level
+ * faces join them, as from a distance they are seen edge-on: ceilings the last step, floors the first.
  */
 export function thinPartsLast(m: THREE.Mesh) {
   const { index, attributes: { position: p } } = m.geometry;
@@ -94,15 +94,18 @@ export function thinPartsLast(m: THREE.Mesh) {
     const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
     tri.forEach((k, j) => v[j].fromBufferAttribute(p, k));
     const doubleArea = cross.crossVectors(ab.subVectors(v[1], v[0]), ac.subVectors(v[2], v[0])).length();
+    const up = cross.y / doubleArea;
     const longest = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0]));
-    parts[THIN.filter(w => doubleArea < w * longest).length].push(...tri);
+    const step = THIN.filter(t => doubleArea < t.width * longest).length;
+    parts[up < -0.7 ? 2 : up > 0.99 ? Math.max(step, 1) : step].push(...tri);
   }
   m.geometry.setIndex(parts.flat());
   m.userData.thin = [parts[0].length, parts[0].length + parts[1].length];
 }
 
-/** Draws the buildings under `g` (a chunk's) without their thin parts: level 0 far away, 1 in the detail range, 2 whole. */
-export function showThinParts(g: THREE.Group, level: 0 | 1 | 2) {
+/** Draws the buildings under `g` (a chunk's), `d` metres away, without the parts too thin to see from there. */
+export function showThinParts(g: THREE.Group, d: number) {
+  const level = THIN.filter(t => d < t.range).length;
   if (!g.userData.thinMeshes) {
     const list: THREE.Mesh[] = [];
     g.traverse(o => { if (o.userData.thin !== undefined) list.push(o as THREE.Mesh); });
