@@ -177,6 +177,14 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - `sceneEdits.ts` removes the mapped construction fence and adds the paved forecourt seen in the photo; its edges are judged.
 - Unverified: south and west sides, the east side beyond its first window box, the south pair of legs, the position and roof shape of the tall hall, where the paving ends.
 
+## Comets LANding (esports center), modelled 2026-12-25
+
+`blender/campus_esports.py`. Newer than the laser scan. Web photo 19, identified by the owner, shows two storeys, so the earlier three-storey, 15.5 m version is replaced: roof at 10 m, from a solved camera position with people for scale (expect about a metre of error).
+
+- 1,773 triangles, from 4,747, on the shared `landmarks` sheet.
+- The Student Union's old low wing at x 96-106 is removed: it was in the 2018 scan, and the photo shows the patio and lawn there.
+- Unverified: the south and east walls, the west wall south of the patio, the depth of the door frame. The door positions and the name on the north glass come from the earlier model.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

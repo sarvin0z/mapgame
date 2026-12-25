@@ -154,8 +154,8 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
   // Opened 2026, so not in the laser scan: height measured from a photo.
   'Charles and Nancy Davidson Building': { h: 15.9 },
-  // Three storeys, taller than the Union it adjoins, all glass in a grey frame.
-  'Comets LANding': { style: 'cometsGlass', levels: 3, h: 15.5 },
+  // Two storeys (owner's photo, December 2026), taller than the Union it adjoins.
+  'Comets LANding': { style: 'cometsGlass', levels: 2, h: 10 },
   // Main roof heights measured in the 2018 USGS laser scan.
   'Cecil H. Green Hall': { levels: 3, h: 13.1 },
   'Lloyd V. Berkner Hall': { h: 9 },

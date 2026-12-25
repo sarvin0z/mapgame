@@ -560,8 +560,8 @@ def student_union(m):
     main = [(109.7, 88.0), (152.9, 88.0), (152.9, 146.4), (134.8, 146.4), (134.8, 138.2), (109.9, 138.2)]
     f.mass(main, 7.4, "ochre", lambda a, b, length: [(3.3, 5.3, bays(length, 6.4, 1.0), "pane", 2.6, .7)]
            if length > 30 else [], cope="bronze", band=.2)
-    f.mass([(96.1, 138.0), (100.5, 138.0), (100.5, 131.8), (109.9, 131.8), (109.9, 138.2), (106.4, 138.2), (106.4, 158.6),
-            (96.1, 158.6)], 7.1, "ochre", row(3.4, 5.4, 4.2), cope="bronze", band=.2)
+    # West of here the old wing has given way to the esports center and its patio (campus_esports.py).
+    f.mass(rect(100.5, 131.8, 109.9, 138.0), 7.1, "ochre", row(3.4, 5.4, 4.2), cope="bronze", band=.2)
 
     # Loggia.
     x0, x1, y0, y1, z0, top = 134.9, 156.7, 146.4, 158.6, 5.2, 7.35
