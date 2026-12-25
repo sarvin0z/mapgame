@@ -80,6 +80,15 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 1098677331);
   campus.areas.push({ kind: 'apron', outer: [[-104.6, 442], [-104.6, 437.6], [-88, 437.6], [-88, 460.2], [-100, 455]] },
     { kind: 'apron', outer: [[-75.6, 437.4], [-68.6, 437.4], [-68.6, 446.6], [-75.6, 446.6]] });
+  // Capella Hall (web photo 3): stairs, terrace and ramp are part of the model, so the mapped 3 m flight
+  // goes. Concrete round the drum, at the foot of the stairs and ramp, and under the bus shelter.
+  campus.steps = campus.steps.filter(s => s.id !== 544935440);
+  campus.areas.push({ kind: 'apron', outer: [[-100, 640], [-92.4, 631], [-88.4, 628.5], [-88.4, 656.4], [-111.7, 656.4], [-111.7, 648.5]] },
+    { kind: 'apron', outer: [[-74.4, 650.2], [-71, 650.2], [-71, 653.4], [-74.4, 653.4]] },
+    { kind: 'apron', outer: [[-72.6, 661.3], [-71, 661.3], [-71, 664], [-72.6, 664]] },
+    { kind: 'apron', outer: [[-71, 670.6], [-66.9, 670.6], [-66.9, 675.2], [-71, 675.2]] });
+  const shelter = campus.buildings.find(b => b.id === 'w980790393');
+  if (shelter) shelter.open = [1, 0]; // toward Rutford Avenue
   void near;
 }
 

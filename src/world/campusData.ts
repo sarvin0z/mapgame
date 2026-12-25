@@ -16,6 +16,8 @@ export interface Building {
   style: string;
   outer: Pt[];
   holes?: Pt[][];
+  /** Bus shelters seen in a photo: the direction of the open side. They get the green campus frame. */
+  open?: Pt;
 }
 
 export interface Road {

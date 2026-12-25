@@ -192,7 +192,16 @@ A three-storey middle with paired gables between two-storey wings (`village_wing
 - 298 more triangles in the hall; every phone-size view draws no more than before.
 - The stair position is from the map, and the drop from the ground scan. Unverified: exact terrace edges, the number of steps, and the number and place of the tables.
 - The two middle stair rails, the pots and the tables have no collision.
-- Capella (photo 3) still needs its own front: terrace, ramp and bus shelter.
+
+## Capella Hall front, modelled 2026-12-25
+
+`capella_front` in `blender/campus_halls.py`, from web photo 3 (camera position fitted to the hall's mapped corners). Terrace behind a plain wall, 3 m stairs, walled ramp with rails, three tables. The mapped stairs (`544935440`) and the porch steps are removed; concrete `apron` ground is added. The Rutford Avenue bus shelter is green with an arched roof and opens to the street (`open` on a shelter in `sceneEdits.ts`); the other shelters keep the old look.
+
+- 360 more triangles in the hall; seven phone-size views stay within about 1,000 triangles of before, with fewer or equal draw calls at low and performance quality and at most one more at medium.
+- The three small trees between the stairs and the ramp are left out: they cost about 3,000 triangles and 2 to 4 draw calls in most views.
+- The stairs stand about 3 m further out than in the photo, because the ground data slopes where the real wall is sheer.
+- The top of the ramp is open to the west so a cart can turn. Unverified: that opening, the south end of the terrace wall, the number of steps and tables. The tables have no collision.
+- The photo's green and black signs carry the hall's old name (Residence Hall North), so they are not modelled.
 
 ## How the models are made
 

@@ -214,7 +214,7 @@ export function buildBuilding(b: Building, T: Terrain, styles: Record<string, Fa
   const holes = b.holes ?? [];
   if (b.name === 'The Plinth') return; // louvered canopy and fountain: extras.ts
   if (b.style === 'canopy') return canopy(b, outer, holes, T, kit);
-  if (b.style === 'shelter') return busShelter(outer, T, kit);
+  if (b.style === 'shelter') return b.open ? campusShelter(outer, b.open, T, kit) : busShelter(outer, T, kit);
   const s = seat(b, outer, T, style);
   const v = hash(b.id);
   const tint = [1 + (v - 0.5) * style.tint * 2, 1 + (hash(b.id + 'g') - 0.5) * style.tint * 1.5, 1 + (hash(b.id + 'b') - 0.5) * style.tint * 1.5];
@@ -493,6 +493,36 @@ function canopy(b: Building, outer: Pt[], holes: Pt[][], T: Terrain, kit: Buildi
     const y = T.heightAt(x, north);
     box(kit.white, [x, (y + top) / 2, -north], [width, top - y, width], 0, [0.9, 0.9, 0.88]);
   }
+}
+
+/** Campus bus shelter (web photo 3): green frame, white arched roof, glass on three sides, two benches. */
+function campusShelter(outer: Pt[], open: Pt, T: Terrain, kit: BuildingKit) {
+  const c = centroid(outer), y = T.heightAt(c[0], c[1]), green = lin([0.05, 0.3, 0.17]);
+  const u: Pt = [-open[1], open[0]], yaw = Math.atan2(u[1], u[0]), L = 3.2, D = 1.6;
+  const at = (du: number, dv: number): Pt => [c[0] + u[0] * du + open[0] * dv, c[1] + u[1] * du + open[1] * dv];
+  const put = (mb: MeshBuilder, du: number, dv: number, h: number, size: number[], color: number[]) => {
+    const p = at(du, dv);
+    box(mb, [p[0], y + h, -p[1]], size, yaw, color);
+  };
+  for (const du of [-L / 2, 0, L / 2]) for (const dv of [-D / 2, D / 2]) if (du || dv < 0) put(kit.metal, du, dv, 1.25, [0.1, 2.5, 0.1], green);
+  for (const dv of [-D / 2, D / 2]) put(kit.metal, 0, dv, 2.45, [L + 0.16, 0.34, 0.12], green);
+  for (const du of [-L / 2, L / 2]) put(kit.metal, du, 0, 2.45, [0.12, 0.34, D], green);
+  put(kit.glass, 0, -D / 2, 1.3, [L, 1.9, 0.02], [1, 1, 1]);
+  for (const du of [-L / 2, L / 2]) put(kit.glass, du, 0, 1.3, [0.02, 1.9, D], [1, 1, 1]);
+  for (const du of [-0.8, 0.8]) {
+    put(kit.metal, du, -0.35, 0.45, [1.2, 0.06, 0.42], green);
+    put(kit.metal, du, -0.35, 0.22, [0.9, 0.42, 0.06], green);
+  }
+  // Roof: a shallow arch from front to back, closed at both ends and underneath.
+  const arc = [-1, -0.5, 0, 0.5, 1].map(t => [t * (D / 2 + 0.12), 2.62 + 0.24 * (1 - t * t)] as Pt), half = L / 2 + 0.15;
+  const V = (du: number, [dv, h]: Pt) => { const p = at(du, dv); return [p[0], y + h, -p[1]]; };
+  const uv = [[0, 0], [1, 0], [1, 1], [0, 1]], roof = [0.93, 0.94, 0.93];
+  for (let i = 0; i < 4; i++) {
+    const p = arc[i], q = arc[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nv = -(q[1] - p[1]) / l, nh = (q[0] - p[0]) / l;
+    kit.white.quad(V(-half, p), V(half, p), V(half, q), V(-half, q), [open[0] * nv, nh, -open[1] * nv], uv, roof);
+    for (const s of [-1, 1]) kit.white.quad(V(s * half, [p[0], 2.6]), V(s * half, [q[0], 2.6]), V(s * half, q), V(s * half, p), [u[0] * s, 0, -u[1] * s], uv, roof);
+  }
+  kit.white.quad(V(-half, [arc[0][0], 2.61]), V(half, [arc[0][0], 2.61]), V(half, [arc[4][0], 2.61]), V(-half, [arc[4][0], 2.61]), [0, -1, 0], uv, roof);
 }
 
 /** DART bus shelter: glass back and sides, white roof on posts, bench. */

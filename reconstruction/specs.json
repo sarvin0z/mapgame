@@ -3067,20 +3067,6 @@
               "run": 2.5,
               "stairs": false,
               "finish": 0.02
-            },
-            {
-              "point": [
-                -96.8504,
-                647.1606
-              ],
-              "normal": [
-                0.68,
-                0.73
-              ],
-              "width": 2.8,
-              "run": 2.6,
-              "stairs": true,
-              "finish": 0.16
             }
           ]
         }
