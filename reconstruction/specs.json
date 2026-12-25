@@ -11959,16 +11959,12 @@
       "h": 25.3,
       "levels": 4,
       "recipe": {
-        "facade": "curtainWall",
-        "wall": "limestone",
-        "glass": "dark",
-        "roof": "thinEdge",
-        "ground": "curtain",
-        "endWalls": "stone",
-        "stoneFrame": [
-          0.3,
-          0.8
-        ]
+        "atlasModel": {
+          "form": "bioengineering_science_building",
+          "atlasFamily": "canyon_creek",
+          "atlasSize": 1024,
+          "access": []
+        }
       },
       "priority": 23,
       "front": [

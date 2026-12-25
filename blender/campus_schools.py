@@ -57,8 +57,11 @@ def massing(f, blocks, walls, skip=(), parapet=.8, cope="white"):
     return shown
 
 
-def entrances(f, shown, frame, reach=1.6, own=()):
-    """A framed pair of doors where the map has an entrance on one of the walls, except `own` points."""
+def entrances(f, shown, frame, reach=1.6, own=(), grade=False):
+    """A framed pair of doors where the map has an entrance on one of the walls, except `own` points.
+
+    With `grade` each door stands at the ground outside it, not at the building's seat.
+    """
     used = []
     for x, y, kind, _ in CAMPUS_ENTRANCES:
         if kind == "emergency" or not shown or any(math.dist((x, y), q) < 1 for q in own):
@@ -71,10 +74,11 @@ def entrances(f, shown, frame, reach=1.6, own=()):
         s = min(length - 1.5, max(1.5, sum(((x, y)[k] - a[k]) * u[k] for k in range(2))))
         p, q = along(a, u, n, s - 1.4), along(a, u, n, s + 1.4)
         c, d = along(p, u, n, 0, .3), along(q, u, n, 0, .3)
+        z = f.m.ground(along(a, u, n, s, .5)) if grade else 0
         for v, w in ((p, c), (c, d), (d, q)):
-            f.wall(v, w, BASE, 3.0, frame)
-        f.flat([(c, 3.0), (d, 3.0), (q, 3.0), (p, 3.0)], frame)
-        f.doors(along(a, u, n, s, .3), u, n, z=.03, width=2.0, out=.04, height=2.45)
+            f.wall(v, w, BASE, z + 3.0, frame)
+        f.flat([(c, z + 3.0), (d, z + 3.0), (q, z + 3.0), (p, z + 3.0)], frame)
+        f.doors(along(a, u, n, s, .3), u, n, z=z + .03, width=2.0, out=.04, height=2.45)
 
 
 def dark_glass(f, a, b, z0, z1, columns, rows=1, out=0.0, gap=.07, tile="curtain"):
@@ -501,7 +505,174 @@ def davidson(m):
     f.ramps()
 
 
+# ---------------------------------------------------------------------- Bioengineering and Sciences Building
+def bioengineering(m):
+    """White ruled stone frames round blue laboratory glazing, under a thin projecting roof.
+
+    Blocks and roof heights are from the 2018 scan. Openings are measured from photos of both front
+    corners, with the cameras solved from the scan. The north sides and courtyard repeat them.
+    """
+    f = Forms(m)
+    F = .7 - m.site.base  # the scan's 212.0 m, the ground along the front
+    STONE, GLASS = "ruled", "lab"
+    TOP, LOW, ROOF = F + 21.5, F + 16.6, F + 25.3
+    LAB = [18.05, 17.3, 13.2, 12.3, 8.25, 7.5]
+    blocks = {
+        "body": ([(-36.7, 618.9), (57, 618.9), (57, 636.5), (48, 636.5), (48, 640), (-36.7, 640)], TOP),
+        "attic": ([(-34, 614.9), (64.1, 614.9), (64.1, 635), (-34, 635)], ROOF - .6),
+        "hall": ([(50.3, 613), (64.1, 613), (64.1, 616), (50.3, 616)], ROOF - .6),
+        "front": ([(-19, 609.7), (50.3, 609.7), (50.3, 614.9), (-19, 614.9)], TOP),
+        "pier": ([(44.7, 604.6), (50.3, 604.6), (50.3, 609.7), (44.7, 609.7)], F + 18.6),
+        "east": ([(64.1, 608.6), (86.4, 608.6), (83.4, 634.5), (57, 634.5), (57, 616), (64.1, 616)], TOP),
+        "podium": ([(67.1, 602.8), (91.9, 602.8), (89.3, 626.3), (84.4, 626.3), (86.4, 608.6), (67.1, 608.6)], F + 6.1),
+        "ne": ([(84.4, 626.3), (88.4, 626.3), (84.93, 657.47), (79.94, 657.05), (79.48, 660.26), (63.01, 658.37),
+                (58.5, 657.8), (53.88, 657.38), (55.9, 634.5), (83.4, 634.5)], LOW),
+        "stair": ([(58.57, 657.0), (63.1, 657.6), (62.42, 665.87), (57.74, 665.27)], TOP),
+        "ne plant": ([(61, 640), (80.5, 640), (80.5, 655.5), (61, 655.5)], TOP),
+        "nw": ([(-41.1, 634), (-36.7, 634), (-9.6, 634), (-9.6, 664.85), (-40.4, 665.08)], LOW),
+        "nw plant": ([(-35.3, 640), (-12.6, 640), (-12.6, 663.6), (-35.3, 663.6)], TOP),
+    }
+    blocks = {k: (ccw(r), top) for k, (r, top) in blocks.items()}
+
+    def panes(a, b, levels, bay=3.3):
+        for z0, z1 in zip(levels, levels[1:]):
+            f.glass(a, b, z0, z1, GLASS, bay)
+
+    def plate(a, b, z, depth, thick=.12, tile="rail", back=0.0):
+        """A sunshade: a long thin shelf standing out from a wall."""
+        _, u, n = side(a, b)
+        p, q, c, d = (along(v, u, n, 0, o) for v, o in ((a, back), (b, back), (a, depth), (b, depth)))
+        f.flat([(c, z), (d, z), (d, z + thick), (c, z + thick)], tile)
+        f.flat([(c, z + thick), (d, z + thick), (q, z + thick), (p, z + thick)], tile)
+        f.flat([(p, z), (q, z), (d, z), (c, z)], tile)
+
+    def fin(a, b, t, z0, z1, depth, thick=.16, tile="trim"):
+        _, u, n = side(a, b)
+        at = lambda s, o: along(a, u, n, t + s * thick / 2, o)
+        for p, q in ((at(-1, 0), at(-1, depth)), (at(-1, depth), at(1, depth)), (at(1, depth), at(1, 0))):
+            f.flat([(p, z0), (q, z0), (q, z1), (p, z1)], tile)
+
+    def cut(a, b, foot, top, s, e, z0, z1, levels, bay=3.3, depth=.4):
+        """Stone wall with one large glazed opening. Returns the ends of the opening on the wall."""
+        length, u, n = side(a, b)
+        p, q = along(a, u, n, s), along(a, u, n, e)
+        f.wall(a, b, foot, z0, STONE)
+        f.wall(a, p, z0, z1, STONE)
+        f.wall(q, b, z0, z1, STONE)
+        f.wall(a, b, z1, top, STONE)
+        c, d = f.niche(p, q, z0, z1, depth, tile="trim", floor="trim", ceiling="trim")
+        panes(c, d, [z0] + [z for z in levels if z0 < z < z1] + [z1], bay)
+        return p, q
+
+    def grid(p, q, heights, count, z0, z1, depth=.85):
+        """The projecting frame of shelves and blades in front of the laboratory windows."""
+        for z in heights:
+            plate(p, q, F + z, depth)
+        for k in range(count + 1):
+            fin(p, q, math.dist(p, q) * k / count, F + z0, F + z1, depth)
+
+    def louvres(a, b, foot, top):
+        length, u, n = side(a, b)
+        p, q = cut(a, b, foot, top, 6.0, 14.3, F + 7.65, F + 18.65, [F + 10.8, F + 15.7], 2.1)
+        for z in (18.4, 17.5, 16.65, 15.8, 13.35, 12.5, 11.65, 10.8, 8.4):
+            plate(p, q, F + z, .9)
+
+    def laboratory(a, b, foot, top, blades=True):
+        """Two storeys of windows in a stone frame, as on the east end."""
+        length, u, n = side(a, b)
+        count = max(2, round((length - 6.6) / 2.9))
+        s = (length - count * 2.9) / 2
+        p, q = cut(a, b, foot, top, s, length - s, F + 1.35, F + 14.1, [F + 3.3, F + 8.1, F + 12.9], 2.9)
+        if blades:
+            grid(p, q, (13.2, 12.5, 8.4, 7.7, 3.6, 2.9), count, 2.9, 13.3)
+
+    def walls(name, a, b, foot, top):
+        length, u, n = side(a, b)
+        south, east, west = n[1] < -.9, n[0] > .9, n[0] < -.9
+        at = lambda t, d=0: along(a, u, n, t, d)
+        if name in ("attic", "hall"):
+            panes(a, b, [foot] + [F + z for z in (3.0, 8.0, 13.0, 18.0, 21.5) if F + z > foot + .5] + [top], 3.3)
+            shelves = ()
+            if south and a[1] < 614:  # behind and beside the entrance portal
+                shelves = [9.8 + .9 * k for k in range(16)]
+            elif south and foot == BASE:
+                shelves = (18.1, 17.3, 16.5, 15.65, 13.0, 12.15, 11.35, 10.5, 7.8, 7.0, 6.15, 5.3, 2.85)
+            for z in shelves:
+                plate(a, b, F + z, .7)
+            return
+        if name == "front" and south and length > 50:
+            # Three storeys of laboratory windows, with open balconies at the west end.
+            p, q = cut(a, b, foot, top, 2.0, 57.4, F + .55, F + 18.4, [F + z for z in (2.6, 7.0, 11.8, 17.2)], 3.3)
+            c, d = along(p, u, n, 0), along(p, u, n, 4.6)
+            for z in (7.0, 11.8):
+                f.box(c[0], c[1] - .02, d[0], c[1] + .4, F + z - .45, F + z, "trim", roof="trim", bottom=True,
+                      soffit="trim", collide=False)
+                plate(c, d, F + z + 1.05, .06, .08, back=.0)
+            grid(along(p, u, n, 5.0), q, (18.1, 17.2, 12.4, 11.3, 7.4, 6.7, 3.1), 15, 2.3, 18.2)
+            return
+        if name == "east" and south:
+            s, e = 2.2, length - 1.0
+            f.wall(a, at(s), foot, top, STONE)
+            f.wall(at(e), b, foot, top, STONE)
+            if e - s > 5:
+                panes(at(s), at(e), [foot] + [F + z for z in (7.5, 12.4, 17.4)] + [top], 3.2)
+                grid(at(s + .4), at(e), LAB, 6, 7.5, 18.15)
+            return
+        if name == "east" and east and length > 15 or name == "body" and west and length > 14:
+            return louvres(a, b, foot, top)
+        if name == "ne" and south and length < 6:
+            return panes(a, b, [foot, F + 9.5, F + 13, top], 2.1)
+        if name in ("nw", "body") and south and length < 6:  # stone edge, then glass into the corner
+            f.wall(a, at(.65), foot, top, STONE)
+            levels = [F + z for z in (3, 8, 13, 17.5) if F + z < top - 1]
+            return panes(at(.65), b, [foot] + levels + [top], 2.1)
+        if name == "podium" and south:
+            s, e = 2.5, length - .5
+            f.wall(a, at(s), foot, top, STONE)
+            f.wall(at(e), b, foot, top, STONE)
+            panes(at(s), at(e), [foot, F + 1.1, F + 3.9, top], 3.3)
+            for z in (2.45, 3.35):
+                plate(at(s + .2), at(e), F + z, .7, .09, "trim")
+            for k in range(8):
+                fin(at(s + .2), at(e), (e - s - .2) * k / 7, F + 2.45, F + 3.4, .7, .1)
+            return
+        if name == "podium" and east:
+            p, q = cut(a, b, foot, top, 5.3, 19.5, F + 1.1, F + 3.85, [], 3.5)
+            for z in (2.6, 3.4):
+                plate(p, q, F + z, .7, .09, "trim")
+            for k in range(6):
+                fin(p, q, math.dist(p, q) * k / 5, F + 2.6, F + 3.45, .7, .1)
+            return
+        if name in ("ne", "nw") and length > 20:
+            return laboratory(a, b, foot, top, blades=name == "ne" and east or name == "nw" and west)
+        if name == "body" and n[1] > .9 and length > 20:  # courtyard
+            p, q = cut(a, b, foot, top, 3, length - 3, F + 1.3, F + 18.4, [F + 3.3, F + 8.1, F + 13], 3.3)
+            for z in (17.2, 12.4, 7.4):
+                plate(p, q, F + z, .6)
+            return
+        f.wall(a, b, foot, top, STONE)
+
+    shown = massing(f, blocks, walls, parapet=1.4, cope="trim")
+    entrances(f, shown, "trim", own=((-18.98, 613.06),), grade=True)
+    z = m.ground((-20.6, 614))
+    f.doors((-20.6, 614.9), (1, 0), (0, -1), z=z + .03, width=2.0, out=.06, height=2.45)
+
+    # Thin roof standing out over the top storey, and the metal blade that carries its west end.
+    f.box(-34.35, 612.9, 66.5, 636.6, ROOF - .6, ROOF, "rail", roof="roof", bottom=True, soffit="rail", collide=False)
+    f.box(-34.4, 612.9, -33.6, 618.9, BASE, ROOF - .6, "trim", roof=None)
+
+    # Entrance portal: lintel and jamb of the front frame, open to the sky behind.
+    f.box(50.3, 609.7, 61, 611.5, F + 18.95, TOP, STONE, roof="trim", bottom=True, soffit="trim")
+    f.box(58.1, 609.7, 61, 611.5, BASE, F + 18.95, STONE, roof=None)
+    f.box(49.9, 603.9, 60.2, 611.6, F + 8.0, F + 8.6, "rail", roof="rail", bottom=True, soffit="rail")
+
+    # Plant screens on the main roof.
+    f.box(-22.5, 621.5, -15.8, 632, ROOF, F + 27.2, "rail", collide=False)
+    f.ramps()
+
+
 FORMS = {
+    "bioengineering_science_building": bioengineering,
     "charles_and_nancy_davidson_building": davidson,
     "naveen_jindal_school_of_management": jindal,
 }

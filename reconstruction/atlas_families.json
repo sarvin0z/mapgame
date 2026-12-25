@@ -899,6 +899,38 @@
         "paving": "b3aea3",
         "cap": "8b8172"
       }
+    },
+    "ruled": {
+      "pattern": "cast",
+      "color": "e8e3d9",
+      "ties": false,
+      "joints": false,
+      "streaks": 0,
+      "reveals": 7
+    },
+    "lab": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "18253a",
+      "courses": [
+        3,
+        2
+      ],
+      "unit": [
+        3.3,
+        5.0
+      ],
+      "frame": [
+        34,
+        42,
+        54
+      ],
+      "sky": [
+        78,
+        106,
+        142
+      ],
+      "bar": 0.06
     }
   },
   "research_service": {

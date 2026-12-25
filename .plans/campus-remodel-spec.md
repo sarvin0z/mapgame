@@ -105,6 +105,14 @@ to the Jindal School (a cart fits under it). About 3,100 triangles, no added dra
 owner said "I think so" when asked if it was this building. Unverified: north and east sides, courtyard,
 north-east block, the link's width and depth, and how the finished building differs from the photo.
 
+**Bioengineering and Sciences Building (web photo 12).** Rebuilt from the scan's roof blocks, with openings
+measured from photo 12 (south-east corner) and the owner's photo 04 (south-west corner); both cameras were
+solved from scan corners to about 0.3 m. White ruled stone frames, blue laboratory glazing with sunshade
+grids, louvred windows, entrance portal and canopy, low front wing, thin projecting roof. Two finishes went
+into empty slots of the `canyon_creek` sheet, still 1024 px. About 3,800 triangles (was 11,154), 4 to 6 fewer
+draw calls in views of it. The canopy OSM maps separately is no longer drawn twice. Unverified: courtyard,
+north ends, west side; the west balconies are drawn as shelves in front of glass, not as real recesses.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.
