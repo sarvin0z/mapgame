@@ -128,6 +128,13 @@ The ground floor is an open parking hall, reached from the south and east. Unver
 sides, the south stair tower, which doors belong to Taco Bell. Not modelled: the Taco Bell bell logo, the
 roof ramp. The old Visitor Center drum (`data/refs/40_Visitor_Center.jpg`) is the Activity Center, not PS3.
 
+**Jindal School detail pass, 2026-12-25.** The owner noticed it was plainer than the first buildings and set
+speed first. From the same confirmed photos: stone piers with one deep bay between each pair, white panels
+between floors, window posts and sills, separate top windows between white piers, a bracketed sunshade,
+proud stone bands, caps on the east bays and rainwater heads. 14,034 triangles (9,814 before, 27,190 in the
+original game; cap 15,000), no added draw calls or textures, collision unchanged. Every measured view stays at or
+below the original game. The west, north and courtyard sides repeat the photographed bays and are unverified.
+
 ## Known fault: the ground is stretched north to south
 
 The elevation server widened the requested area to keep its pixels square, and `scripts/process-rasters.ts` assumes the area that was asked for. Heights are therefore up to about 87 m out of place at the north and south edges. Against the laser scan at 18,000 road points the median error is 0.235 m; read with the area the server really used (latitude 32.986 plus or minus 0.01228) it is 0.021 m. Fixing it moves the ground under every building, so it needs the owner's go-ahead, a rebuild of the models that follow the ground, and a check of the owner's own terrain notes.

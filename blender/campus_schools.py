@@ -151,19 +151,65 @@ def jindal(m):
         if name == "lobby":
             f.wall(a, b, foot, .1, "concrete")
             return dark_glass(f, a, b, .1, 4.9, max(1, round(length / 1.9)), 2, tile="storefront")
-        rows = []
-        if length > 5:
-            rows = [(z0, z1, bays(length, 3.5, 1.35, 1.0), "curtain", 3.5, .35) for z0, z1 in floors[top]]
-            if top > 7:
-                rows.append((top - 4.8, top - 2.2, [(.9, length - .9)], "curtain", 2.4, .35))
-        rows = [r for r in rows if r[0] > foot + .3 and r[2]]
-        f.facade(a, b, top, rows, "stone", foot)
-        if length > 8 and rows and top > 7:  # thin white sunshade over the top windows
-            z = top - 1.95
-            p, q, c, d = (along(a, u, n, t, o) for t, o in ((.5, 0), (length - .5, 0), (.5, 1.25), (length - .5, 1.25)))
-            f.flat([(c, z), (d, z), (d, z + .16), (c, z + .16)], "white")
-            f.flat([(c, z + .16), (d, z + .16), (q, z + .16), (p, z + .16)], "white")
-            f.flat([(p, z), (q, z), (d, z), (c, z)], "white")
+        levels = [z for z in floors[top] if z[0] > foot + .3]
+        spans = bays(length, 3.5, 1.35, 1.0) if length > 5 else []
+        high = (top - 4.8, top - 2.2) if spans and top > 7 and top - 4.8 > foot + .3 else None
+        if not spans or not levels and not high:
+            return f.wall(a, b, foot, top, "stone")
+        z = foot
+        if levels:  # stone piers with one deep bay between each pair, white panels between its windows
+            z0, z = levels[0][0], levels[-1][1]
+            f.wall(a, b, foot, z0, "stone")
+            t = 0
+            for s, e in spans:
+                f.wall(along(a, u, n, t), along(a, u, n, s), z0, z, "stone")
+                f.niche(along(a, u, n, s), along(a, u, n, e), z0, z, .5, tile="soffit", floor="white")
+                for k, (lo, hi) in enumerate(levels):
+                    window(a, u, n, s, e, lo, hi, .5)
+                    if k:
+                        ledge(a, u, n, s, e, levels[k - 1][1], lo, -.5, -.2)
+                ledge(a, u, n, s - .1, e + .1, z0 - .2, z0, 0, .12)
+                t = e
+            f.wall(along(a, u, n, t), b, z0, z, "stone")
+        if not high:
+            return f.wall(a, b, z, top, "stone")
+        # Top floor: windows between white piers, under a thin white sunshade on brackets.
+        z0, z1 = high
+        first, last = spans[0][0], spans[-1][1]
+        f.wall(a, b, z, z0, "stone")
+        f.wall(a, along(a, u, n, first), z0, z1, "stone")
+        f.wall(along(a, u, n, last), b, z0, z1, "stone")
+        f.wall(a, b, z1, top, "stone")
+        for k, (s, e) in enumerate(spans):
+            f.niche(along(a, u, n, s), along(a, u, n, e), z0, z1, .4, tile="white", floor="white", ceiling="white")
+            window(a, u, n, s, e, z0, z1, .4, rows=1)
+            if k:
+                c, d = along(a, u, n, spans[k - 1][1]), along(a, u, n, s)
+                f.flat([(c, z0), (d, z0), (d, z1), (c, z1)], "white")
+        z = z1 + .25
+        p, q, c, d = (along(a, u, n, t, o) for t, o in ((.5, 0), (length - .5, 0), (.5, 1.25), (length - .5, 1.25)))
+        f.flat([(c, z), (d, z), (d, z + .16), (c, z + .16)], "white")
+        f.flat([(c, z + .16), (d, z + .16), (q, z + .16), (p, z + .16)], "white")
+        f.flat([(p, z), (q, z), (d, z), (c, z)], "white")
+        for t in [first - .4] + [(x[1] + y[0]) / 2 for x, y in zip(spans, spans[1:])] + [last + .4]:
+            f.plate(along(a, u, n, t), u, n, z - .12, z, 1.15, .1, "white", cut=-.3)
+
+    def ledge(a, u, n, s, e, z0, z1, back, front, tile="white"):
+        """A panel or sill standing out from `back` to `front`, with its top and underside."""
+        p, q = along(a, u, n, s, back), along(a, u, n, e, back)
+        c, d = along(a, u, n, s, front), along(a, u, n, e, front)
+        f.flat([(c, z0), (d, z0), (d, z1), (c, z1)], tile)
+        f.flat([(c, z1), (d, z1), (q, z1), (p, z1)], tile)
+        f.flat([(p, z0), (q, z0), (d, z0), (c, z0)], tile)
+
+    def window(a, u, n, s, e, z0, z1, depth, rows=2):
+        """Two panes wide, with a real post between them. Uses part of the painted glazing."""
+        p, q = along(a, u, n, s, -depth), along(a, u, n, e, -depth)
+        f.m.quad("curtain", [(p, z0), (q, z0), (q, z1), (p, z1)], ((0, 0), (.5, 0), (.5, rows / 3), (0, rows / 3)))
+        t = (s + e) / 2
+        ring = [along(a, u, n, *k) for k in ((t - .06, -depth), (t - .06, .14 - depth), (t + .06, .14 - depth), (t + .06, -depth))]
+        for c, d in zip(ring, ring[1:]):
+            f.flat([(c, z0), (d, z0), (d, z1), (c, z1)], "white")
 
     def hall(a, b, foot, top):
         """One bay: tall glass at the ground and a slatted window above, or the pier between two."""
@@ -220,8 +266,13 @@ def jindal(m):
         low = low if whole else 3
         for z0, z1 in zip([4.6, 8.7, 13.1, 17.1], [5.5, 9.8, 13.9, top]):
             for t0, t1 in pieces if STOREYS[low][1] <= z0 < 17 else [(0, length)]:
-                if z1 > foot:
-                    flat(t0, t1, max(z0, foot), z1, "paving")
+                if z1 > foot and t1 - t0 > .1:
+                    lo = max(z0, foot)
+                    s, e = t0 - (.08 if t0 == 0 else 0), t1 + (.08 if t1 == length else 0)  # corners meet
+                    ledge(a, u, n, s, e, lo, z1, 0, .08, "paving")
+                    for t, (d0, d1) in ((s, (0, .08)), (e, (.08, 0))):
+                        p, q = along(a, u, n, t, d0), along(a, u, n, t, d1)
+                        f.flat([(p, lo), (q, lo), (q, z1), (p, z1)], "paving")
         for k, (z0, z1) in enumerate(STOREYS):
             if z0 < foot:
                 continue
@@ -273,7 +324,8 @@ def jindal(m):
         for p, q in ((a, c), (c, d), (d, b)):
             f.wall(p, q, .7, 9.5, "stucco")
             f.wall(p, q, BASE, .7, "taupe", scale=9)
-        f.flat([(c, 9.5), (d, 9.5), (b, 9.5), (a, 9.5)], "paving")
+        f.prism(ccw([face(s - .12), face(s - .12, 1.24), face(e + .12, 1.24), face(e + .12)]), 9.2, 9.5, "paving",
+                roof="paving", collide=False, bottom=True, soffit="paving")
         f.solid(ccw([a, c, d, b]), BASE + .4, 9.5)
         for z0, z1 in ((.9, 4.4), (5.5, 8.6)):
             dark_glass(f, along(c, u, n, 5.3), along(c, u, n, 6.4), z0, z1, 1, 1, out=.02)
@@ -284,6 +336,8 @@ def jindal(m):
         ring = [face(t, .02), face(t, .22), face(t + .2, .22), face(t + .2, .02)]
         for a, b in list(zip(ring, ring[1:])):
             f.flat([(a, .1), (b, .1), (b, 17.4), (a, 17.4)][::-1], "white")
+        f.prism(ccw([face(t - .3), face(t - .3, .5), face(t + .5, .5), face(t + .5)]), 17.4, 18.0, "white",
+                roof="white", collide=False, bottom=True, soffit="white")
     # Side door under a thin canopy, and the doors at the foot of the south stair window.
     ring = ccw([face(23.2), face(23.2, 1.7), face(27.1, 1.7), face(27.1)])
     f.prism(ring, 3.55, 3.75, "white", roof="white", collide=False, bottom=True, soffit="white")
