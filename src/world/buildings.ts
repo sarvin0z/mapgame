@@ -281,8 +281,10 @@ function pitched(b: Building, outer: Pt[], s: Seat, style: FacadeStyle, tint: nu
   } else addWalls(kit.walls(b.style), outer, s.base - 0.3, wallTop, tint, false, style.bay, style.storey, s.base);
   if (floors > 1 && b.style !== 'house') for (let k = 1; k < floors; k++) ledge(kit.white, outer, s.base + k * style.storey - 0.1, 0.06, 0.2, [0.95, 0.94, 0.9]);
   const rc = lin(style.roof).map((c, i) => c * (0.85 + 0.3 * hash(b.id + i)));
-  addWalls(kit.roofs, eave, wallTop - 0.25, wallTop, [0.9, 0.9, 0.88], false);
-  addFlatPolygon(kit.roofs, eave, [], wallTop - 0.25, [0.6, 0.6, 0.6], 1, -1);
+  // The village's eaves go with its white floor bands: one batch fewer in every one of its chunks.
+  const trim = b.style === 'villageStone' ? kit.white : kit.roofs;
+  addWalls(trim, eave, wallTop - 0.25, wallTop, [0.9, 0.9, 0.88], false);
+  addFlatPolygon(trim, eave, [], wallTop - 0.25, [0.6, 0.6, 0.6], 1, -1);
   const n = ring.length, ridgeTop = wallTop + rise;
   for (let i = 0; i < n; i++) {
     const a = eave[i], bb = eave[(i + 1) % n], ia = ins.inner[i], ib = ins.inner[(i + 1) % n];
@@ -401,7 +403,8 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
           box(kit.concrete, [c[0], yb + (k + 0.5) * rise, -c[1]], [fw, rise + 0.02, run + 0.02], yaw, slab);
         }
         const outerA = side * (fw + 0.12);
-        beam(kit.metal, P(outerA, from), P(outerA, from + sgn * L), yb - 0.15, yb + fh / 2 - 0.15, 0.06, 0.25, dark);
+        // Stringers and planter walls share a batch with the rails and the trim: fewer draw calls.
+        beam(kit.rail, P(outerA, from), P(outerA, from + sgn * L), yb - 0.15, yb + fh / 2 - 0.15, 0.06, 0.25, dark);
         railing(kit.rail, P(outerA, from), P(outerA, from + sgn * L), yb, yb + fh / 2, 0.95, dark);
       }
       const half = P(0, dS + L + 0.7), land = P(0, dS - 0.8);
@@ -427,7 +430,7 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
         railing(kit.rail, p3, p4, y, y, 1.0, dark);
       }
       const g = at(along, 1.55);
-      box(kit.stone, [g[0], s.base + 0.6, -g[1]], [2.8, 1.2, 0.2], yaw, lin([0.8, 0.7, 0.55]));
+      box(kit.white, [g[0], s.base + 0.6, -g[1]], [2.8, 1.2, 0.2], yaw, lin([0.8, 0.7, 0.55]));
     }
   });
   // Building number plaques, large, on the walls that face the driving streets (the ones a
@@ -467,7 +470,7 @@ function villageExtras(b: Building, outer: Pt[], s: Seat, kit: BuildingKit) {
 
 /** Number atlas layout (see textures.numberAtlas): 9 columns x 8 rows, numbers 1..72. */
 const NUMBER_COLS = 9, NUMBER_ROWS = 8, NUMBER_CELLS = NUMBER_COLS * NUMBER_ROWS;
-function numberPlaque(mb: MeshBuilder, e: { a: Pt; u: Pt; n: Pt }, along: number, y: number, num: number, size = 1.6) {
+export function numberPlaque(mb: MeshBuilder, e: { a: Pt; u: Pt; n: Pt }, along: number, y: number, num: number, size = 1.6) {
   // Stood 12 cm proud of the wall: far enough that the depth buffer never mixes the two (flicker).
   const out = 0.12;
   const c: Pt = [e.a[0] + e.u[0] * along + e.n[0] * out, e.a[1] + e.u[1] * along + e.n[1] * out];

@@ -246,6 +246,9 @@ def paint_surface(tile, rng, x, y):
         row = (y * down).astype(int)
         u = (x * across + .5 * (row % 2)) % across
         tone += rng.uniform(-15, 13, (down, across))[row, u.astype(int)]
+        if tones := tile.get("tones"):  # bricks of several colours
+            shades = np.asarray([list(bytes.fromhex(c)) for c in tones], dtype=float)
+            rgb = shades[rng.integers(0, len(shades), (down, across))[row, u.astype(int)]]
         joint = (u % 1 < .06) | (y * down % 1 < .16)
         rgb = np.where(joint[..., None], np.array(list(bytes.fromhex(tile.get("mortar", "a59a8c"))), dtype=float), rgb)
         tone = np.where(joint, .4 * tone, tone)

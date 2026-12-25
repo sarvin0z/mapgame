@@ -17,7 +17,7 @@ import type { Terrain } from './terrain.ts';
 import * as tex from './textures.ts';
 import { photoTexture, leafSprays } from './photos.ts';
 import { buildExtras, type CarTemplate } from './extras.ts';
-import { buildBuilding, railing, beam, baseLevel, type BuildingKit } from './buildings.ts';
+import { buildBuilding, railing, beam, baseLevel, numberPlaque, type BuildingKit } from './buildings.ts';
 import { hasModel, slugOf } from './buildingModels.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { pointInRing, distToRing } from './spatial.ts';
@@ -651,6 +651,12 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       const lv = baseLevel(ring, T);
       m.position.set(cx, lv.base, -cy);
       base.add(m);
+      // Building-number plaques: six values each (map point, outward direction, height, size).
+      const signs: number[] = m.children[0]?.userData.numberSigns ?? [];
+      for (let i = 0; i < signs.length; i += 6) {
+        const [x, y, nx, ny, h, size] = signs.slice(i, i + 6);
+        numberPlaque(kit.numbers, { a: [x, y], u: [-ny, nx], n: [nx, ny] }, 0, lv.base + h, Number(b.name), size);
+      }
       if (m.children[0]?.userData.ownBase) continue; // walls reach below the ground, floors are modelled
       // Foundation from the lowest ground to the ground floor, so no model ever floats on a slope.
       // (left open under any canopy drawn over the footprint: an arcade the cart drives through).

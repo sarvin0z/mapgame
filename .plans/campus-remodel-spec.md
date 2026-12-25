@@ -144,6 +144,15 @@ The elevation server widened the requested area to keep its pixels square, and `
 - The owner's note 11 (dip across the road by the Science Learning Center) was this fault: the creek belongs 35 m further north. Its terrain edit is gone.
 - Unverified: floor levels of the three lifted buildings are judged from the mapped doors and the scan's roofs, not from photos.
 
+## University Village Phase 2, modelled 2026-12-25
+
+One design (`blender/campus_village.py`) on buildings 15, 16, 19, 20, 21 and 23. Roof and outline are the average of the six in the laser scan (they agree to about 10 cm); openings and finishes come from web photo 15 of building 19. Buildings stand on the map outline, so the mapped footpaths meet the four stairs.
+
+- 3,860 triangles each, one mesh, shared `university_village` sheet (1024 px). To pay for the extra batch, stringers, planter walls and eaves of the older-style village buildings joined batches that were already drawn.
+- `numberSigns` in a model draws the building-number plaques, larger than life so a driver can read them.
+- Unverified: the end walls, and that the far long side matches the photographed one (the scan shows the same roof there).
+- Buildings 14, 17, 18, 22 and the Phase 2 clubhouse have different roofs in the scan and no photo yet. Phases 1, 3, 4 and 8 also still need photos.
+
 ## How the models are made
 
 - Blender 5.2, headless, from scripts in `blender/`, so every model can be rebuilt. `reconstruction/observations.json` holds what the photos show; `specs.json` is generated from it.

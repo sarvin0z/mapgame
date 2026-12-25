@@ -748,8 +748,10 @@ class Model:
             import campus_halls
             import campus_landmarks
             import campus_schools
+            import campus_village
 
-            forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS}
+            forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS,
+                     **campus_village.FORMS}
             forms[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             solids = self.solids
@@ -761,6 +763,8 @@ class Model:
                 volume["height"] = fit(volume["height"])
             solids["paving"] = [[[x, y, self.level(z)] for x, y, z in surface] for surface in solids["paving"]]
             root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
+            if signs := solids.pop("numberSigns", None):  # also read there: building-number plaques
+                root["numberSigns"] = [v for sign in signs for v in sign]
             return root, self.solids
         for volume in self.recipe["volumes"]:
             self.volume(volume)

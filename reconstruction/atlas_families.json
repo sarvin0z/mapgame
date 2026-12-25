@@ -420,61 +420,6 @@
         8
       ]
     },
-    "panel": {
-      "color": "c7b89b",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 3
-    },
-    "masonry": {
-      "color": "c7b89b",
-      "pattern": "brick",
-      "material": "facade",
-      "courses": [
-        4,
-        15
-      ]
-    },
-    "concrete": {
-      "color": "b5afa1",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 2
-    },
-    "white": {
-      "color": "e7e5dc",
-      "pattern": "panels",
-      "material": "facade",
-      "divisions": 3,
-      "rows": 2
-    },
-    "glass": {
-      "color": "536675",
-      "pattern": "glass",
-      "material": "glass",
-      "divisions": 2
-    },
-    "entry": {
-      "color": "536675",
-      "pattern": "doors",
-      "material": "glass",
-      "divisions": 2
-    },
-    "metal": {
-      "color": "77756b",
-      "pattern": "panels",
-      "material": "metal",
-      "divisions": 5,
-      "rows": 2
-    },
-    "shade": {
-      "color": "5e5e53",
-      "pattern": "ribs",
-      "material": "metal",
-      "divisions": 12
-    },
     "roof": {
       "color": "5c6268",
       "pattern": "panels",
@@ -502,6 +447,103 @@
         158,
         145
       ]
+    },
+    "brick": {
+      "color": "b99c7c",
+      "pattern": "masonry",
+      "metres": 2.9,
+      "courses": [
+        14,
+        38
+      ],
+      "mortar": "b3a68f",
+      "tones": [
+        "c2a684",
+        "b58f72",
+        "cdb594",
+        "a98568",
+        "bf9d86",
+        "b8a07c"
+      ]
+    },
+    "stucco": {
+      "color": "ac9b74",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 0
+    },
+    "shingle": {
+      "color": "55524f",
+      "pattern": "shingle"
+    },
+    "window": {
+      "color": "27323a",
+      "pattern": "darkGlass",
+      "courses": [
+        3,
+        4
+      ],
+      "unit": [
+        1.2,
+        1.42
+      ],
+      "frame": [
+        214,
+        212,
+        202
+      ],
+      "sky": [
+        104,
+        128,
+        146
+      ],
+      "bar": 0.035
+    },
+    "slider": {
+      "color": "747770",
+      "pattern": "darkGlass",
+      "courses": [
+        2,
+        1
+      ],
+      "unit": [
+        1.9,
+        2.06
+      ],
+      "frame": [
+        120,
+        104,
+        84
+      ],
+      "sky": [
+        196,
+        194,
+        184
+      ],
+      "bar": 0.09
+    },
+    "palette": {
+      "pattern": "palette",
+      "finishes": {
+        "trim": "bfae8c",
+        "soffit": "a59470",
+        "deck": "9c917e",
+        "shade": "7d7058",
+        "rail": "4b3d33",
+        "step": "6b5a48",
+        "door": "6a5741",
+        "ring": "b09f79"
+      }
+    },
+    "louvre": {
+      "color": "8d7f62",
+      "pattern": "cast",
+      "ties": false,
+      "joints": false,
+      "streaks": 0,
+      "metres": 0.8,
+      "reveals": 10
     }
   },
   "northside": {
