@@ -1,15 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { PRESETS, ORDER, AdaptiveQuality, isIntegratedGpu } from '../src/graphics/quality.ts';
+import { PRESETS, ORDER, isIntegratedGpu } from '../src/graphics/quality.ts';
 
 describe('graphics presets', () => {
-  it('never renders above the window resolution', () => {
-    for (const name of ORDER) expect(PRESETS[name].pixelRatioCap).toBeLessThanOrEqual(1);
-  });
-
   it('get cheaper down the order', () => {
     for (let i = 1; i < ORDER.length; i++) {
       const lo = PRESETS[ORDER[i - 1]], hi = PRESETS[ORDER[i]];
-      expect(lo.pixelRatioCap).toBeLessThanOrEqual(hi.pixelRatioCap);
       expect(lo.viewDistance).toBeLessThanOrEqual(hi.viewDistance);
       expect(lo.shadowMapSize).toBeLessThanOrEqual(hi.shadowMapSize);
       expect(lo.treeFullDistance).toBeLessThanOrEqual(hi.treeFullDistance);
@@ -21,40 +16,6 @@ describe('graphics presets', () => {
     expect(ORDER[0]).toBe('performance');
     expect(PRESETS.performance.shadowMapSize).toBe(1024);
     expect(PRESETS.performance.viewDistance).toBeLessThanOrEqual(PRESETS.medium.viewDistance / 2);
-  });
-});
-
-describe('automatic quality', () => {
-  const run = (q: AdaptiveQuality, fps: number, secs: number) => {
-    const changes: string[] = [];
-    for (let t = 0; t < secs; t += 0.5) { const c = q.sample(fps, 0.5, 20); if (c) changes.push(c); }
-    return changes;
-  };
-
-  it('steps down when the frame rate stays low', () => {
-    const q = new AdaptiveQuality('medium');
-    expect(run(q, 35, 12)[0]).toBe('low');
-  });
-
-  it('never steps back up, however long the frame rate stays high', () => {
-    const q = new AdaptiveQuality('medium');
-    run(q, 35, 12);
-    const after = q.current;
-    expect(run(q, 144, 600)).toEqual([]);
-    expect(q.current).toBe(after);
-  });
-
-  it('stops at the lowest preset', () => {
-    const q = new AdaptiveQuality('medium');
-    run(q, 20, 120);
-    expect(q.current).toBe('performance');
-  });
-
-  it('does not treat a 30 Hz display cap as a slow game', () => {
-    const q = new AdaptiveQuality('medium');
-    const changes: string[] = [];
-    for (let t = 0; t < 60; t += 0.5) { const c = q.sample(30, 0.5, 4); if (c) changes.push(c); }
-    expect(changes).toEqual([]);
   });
 });
 

@@ -50,6 +50,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px 2px; border-radiu
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 30px; background: radial-gradient(circle at 50% 40%, #1d1712, #0b0a09 70%);
   transition: opacity 400ms ease-out; }
 #loading.done { opacity: 0; pointer-events: none; }
+#graphics-lost { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; background: #0b0a09; color: #fff; font-size: 18px; }
 .load-meter { display: grid; justify-items: center; gap: 12px; width: min(300px, 80vw); }
 /* The percentage counts up smoothly (eased in script); tabular figures keep it from jittering. */
 #load-pct { font: 700 54px/1 var(--display); color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }

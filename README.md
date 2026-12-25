@@ -22,8 +22,8 @@ Open http://localhost:5173. Press **F1** in the game to see the controls.
 
 URL options for the game:
 
-- `?quality=performance|low|medium` picks a graphics preset and turns the automatic one off. Without it the game starts on Medium (Low on an integrated GPU) and steps down, never back up, if the frame rate stays low. The same presets are in Settings.
-- `?aa=1` or `?aa=0` forces multisample anti-aliasing on or off. By default it is off on integrated GPUs.
+- `?quality=performance|low|medium` picks a detail level (Low, Medium and High in Settings) and fixes the resolution, for measurements. Without it the game picks a level by graphics chip and tunes the resolution once a second to hold 60 fps, then the distance of detailed models. What it settles on is kept for the next visit. If a start crashes the tab, the next one runs a level lower.
+- `?aa=0` turns multisample anti-aliasing off, for measurements. It is always on otherwise.
 - `?spawn=<building name>` (for example `?spawn=Eugene%20McDermott%20Library`; the default is `11`, University Village Building 11).
 
 ## Build and deploy

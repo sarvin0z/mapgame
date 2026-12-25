@@ -48,6 +48,10 @@ export class PhysicsWorld {
     this.canopies = [...chunks.values()].flatMap(c => c.buildings.filter(b => b.style === 'canopy'));
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 120;
+    // After every step Rapier looks through all bodies and colliders for ones that a tearing
+    // soft body created or removed: 4 ms a frame on a laptop with a campus of colliders. There
+    // are no soft bodies here, and everything else is registered as it is created or removed.
+    this.world.mapNewSoftBodies = () => {};
     const ground = this.world.createRigidBody(R.RigidBodyDesc.fixed());
     this.world.createCollider(heightfieldDesc(R, terrain).setFriction(1.0), ground);
     // Far below the terrain, a slab catches anything that leaves the heightfield.

@@ -33,7 +33,7 @@ const GROUPS: { name: string; items: Control[] }[] = [
     { label: 'Menu', keys: ['Escape'], pad: 'MENU', desc: 'Opens this menu and stops the game; again to resume. In the menu a controller moves with the left stick or the D-pad, A chooses and B goes back.' },
     { label: 'Controls', keys: ['F1'], desc: 'Opens this page.' },
     { label: 'Performance figures', keys: ['KeyP'], desc: 'Shows frame rate, draw calls and triangles.' },
-    { label: 'Graphics quality', keys: ['KeyG'], desc: 'Steps to the next graphics preset.' },
+    { label: 'Detail level', keys: ['KeyG'], desc: 'Steps to the next detail level.' },
   ] },
 ];
 const INTRO = 'Point at an action to see where it is on the keyboard and on an Xbox controller. Any controller the browser sees as a standard gamepad works the same way.';

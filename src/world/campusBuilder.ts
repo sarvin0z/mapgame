@@ -24,8 +24,12 @@ import { pointInRing, distToRing } from './spatial.ts';
 import { basinLevel, buildBasin, toward, facing, groundsPart, stamp, onMall, mallBed } from './grounds.ts';
 import { occlusionMaterial, lampPoolMaterial, nightUniform, wallSkirt, blob as aoBlob } from './occlusion.ts';
 
-/** Draw order of the depth-less ground layers (later = on top). */
-export const LAYER = { terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
+/**
+ * Draw order of the depth-less ground layers (later = on top). `tall` comes before all of them:
+ * ground hidden behind a wall, tree or car then fails the depth test instead of being shaded
+ * and painted over (about a sixth of the frame's GPU time). See `tallFirst`.
+ */
+export const LAYER = { tall: -21, terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
 export const LIFT = { grass: 0.02, pitch: 0.025, parking: 0.03, plaza: 0.035, water: 0.03, path: 0.04, road: 0.045, marking: 0.055 };
 
 export interface WorldContext {
@@ -698,7 +702,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       c.trees.forEach((t, i) => { const v = hash(`${t[0]}c${t[1]}`); blob.setColorAt(i, (v < 0.78 ? col.setHSL(0.22 + v * 0.05, 0.42, 0.33 + v * 0.06) : v < 0.93 ? col.setHSL(0.13 + (v - 0.78), 0.45, 0.36) : col.setHSL(0.07, 0.3, 0.3)).multiplyScalar(0.55)); });
       farOnly.add(blob);
     }
-    for (const g of Object.values(groups)) yield* batchByMaterial(g);
+    for (const g of Object.values(groups)) { tallFirst(g, mats); yield* batchByMaterial(g); }
     return groups;
   }
 
@@ -1045,8 +1049,21 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   buildProbe.stage = 'landmarks';
   buildLandmarks(c, ctx, mats, { base, detail, near }, ctx.buildings);
   buildProbe.stage = 'batch';
-  for (const g of Object.values(groups)) yield* batchByMaterial(g);
+  for (const g of Object.values(groups)) { tallFirst(g, mats); yield* batchByMaterial(g); }
   return groups;
+}
+
+/**
+ * Puts walls, roofs, trees and cars ahead of the ground in the draw order. Low things (curbs,
+ * steps, slabs, bumps) stay after it: the ground layers lie a few centimetres above the
+ * terrain and would cover their feet.
+ */
+function tallFirst(g: THREE.Group, mats: CampusMaterials) {
+  const tall = new Set<THREE.Material>([
+    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber,
+    mats.bark, mats.leaves, mats.leavesFar, mats.blob, mats.carBody, mats.carBodyFar,
+  ]);
+  g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && tall.has(m.material as THREE.Material)) m.renderOrder = LAYER.tall; });
 }
 
 /**
