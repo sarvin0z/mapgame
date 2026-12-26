@@ -347,7 +347,7 @@ def arts_technology(m):
     f.flat([((x0, y), z0), ((x1, y), z0), ((x1, y), z1), ((x0, y), z1)], "banner")
     for k, word in enumerate(("EDITH O'DONNELL", "ARTS AND", "TECHNOLOGY", "BUILDING")):
         width = .40 * len(word)
-        f.letters(word, (x0 + 1.6 + width / 2, y - .02), (0, -1), 17.9 - k * .85, .5, width, "white")
+        f.letters(word, (x0 + 1.6 + width / 2, y - .02), (0, -1), 17.9 - k * .85, .5, width, "white", sign=True)
     for i in range(15):         # field of coloured dots cut by a diagonal
         for j in range(16):
             x, z = x0 + .35 + i * .5, z0 + .35 + j * .5
@@ -538,11 +538,236 @@ def nserl(m):
 
 
 # ---------------------------------------------------------------------- Student Union
+def union_seat(f, x, y, z, tile, wood=False):
+    """Table with four seats on single posts, or a wooden one with a chair at each end (photo 18)."""
+    f.slab(rect(x - .42, y - .42, x + .42, y + .42), z + .74, tile)
+    for turn in (((x - .05, y - .05), (x + .05, y + .05)), ((x - .05, y + .05), (x + .05, y - .05)))[:2 if wood else 1]:
+        a, b = turn
+        quad = [(a, z), (b, z), (b, z + .7), (a, z + .7)]
+        f.flat(quad, tile)
+        f.flat(quad[::-1], tile)
+    for dx, dy in ((0, -.85), (0, .85)) if wood else ((-.85, 0), (.85, 0), (0, -.85), (0, .85)):
+        cx, cy, k = x + dx, y + dy, .22
+        f.slab(rect(cx - k, cy - k, cx + k, cy + k), z + .44, tile)
+        ox, oy = math.copysign(k, dx) if dx else 0, math.copysign(k, dy) if dy else 0
+        a, b = ((cx + ox, cy - k), (cx + ox, cy + k)) if dx else ((cx - k, cy + oy), (cx + k, cy + oy))
+        legs = ((0, .14, 0, .44), (.86, 1, 0, .44)) if wood else ((.42, .58, 0, .44),)
+        for k0, k1, z0, z1 in ((0, 1, .44, .88), *legs):
+            p, q = lerp(a, b, k0), lerp(a, b, k1)
+            quad = [(p, z + z0), (q, z + z0), (q, z + z1), (p, z + z1)]
+            f.flat(quad, tile)
+            f.flat(quad[::-1], tile)
+
+
+def union_rail(f, p, q, zp, zq, step=3.2, collide=True):
+    """Steel guard with two bars, seen from both sides."""
+    for h in (.55, 1.02):
+        quad = [(p, zp + h), (q, zq + h), (q, zq + h + .055), (p, zp + h + .055)]
+        f.flat(quad, "zinc")
+        f.flat(quad[::-1], "zinc")
+    length, u, n = side(p, q)
+    count = max(1, round(length / step))
+    for i in range(count + 1):
+        t, z = length * i / count, zp + (zq - zp) * i / count
+        a, b = along(p, u, u, t - .03), along(p, u, u, t + .03)
+        quad = [(a, z), (b, z), (b, z + 1.05), (a, z + 1.05)]
+        f.flat(quad, "zinc")
+        f.flat(quad[::-1], "zinc")
+    if collide:
+        ends = [(along(e, u, n, 0, d), z) for e, z in ((p, zp), (q, zq)) for d in (-.05, .05)]
+        f.m.solids["hulls"].append([[*e, f.m.level(z + h)] for e, z in ends for h in (0, 1.05)])
+
+
+UNION_FLOOR = -1.15   # the arcade floor above the Union's seat: -4.1 m, levelled in sceneEdits.ts (owner, 2026-12-26)
+
+
+def union_arcade(f):
+    """Covered walk along the mall side: pillars, a sloping timber ceiling on rafters, and a glazed shopfront.
+
+    Owner's photo 18, looking south. The scan gives both roofs: one slope falls from 8.65 m to 4.8 m over the hall,
+    a second from 3.55 m to 1.9 m over the arcade (above the building's seat; the mall lies 1.2 m below it).
+    Ten bays, counted from the photo.
+    """
+    m = f.m
+    X0, X1, OUT, Y0, Y1 = 149.6, 165.1, 171.35, 97.25, 146.35
+    HEAD = 3.0
+    high = lambda x: 8.65 - (x - X0) * .2465
+    low = lambda x: 3.55 - (x - X1) * .264
+    # the hall under the long roof
+    f.flat([((X0, Y0), high(X0)), ((X1, Y0), high(X1)), ((X1, Y1), high(X1)), ((X0, Y1), high(X0))], "roof")
+    for y, a, b in ((Y0, X0, X1), (Y1, X1, X0)):
+        for p, q in ((a, (a + b) / 2), ((a + b) / 2, b)):
+            f.flat([((p, y), BASE), ((q, y), BASE), ((q, y), high(q)), ((p, y), high(p))], "ochre")
+        o = .04 if y == Y1 else -.04
+        f.flat([((a, y + o), high(a) - .2), ((b, y + o), high(b) - .2), ((b, y + o), high(b)), ((a, y + o), high(a))],
+               "bronze")
+    f.wall((X0, Y1), (X0, Y0), 6.6, high(X0), "ochre")
+    for a, b in ((164.3, 160.8), (160.8, 157.4)):            # raked window beside the steps (photo 91)
+        f.flat([((a, Y1 + .05), 2.75), ((b, Y1 + .05), 2.75), ((b, Y1 + .05), high(b) - 1.0), ((a, Y1 + .05), high(a) - 1.0)],
+               "pane")
+    f.solid(rect(X0, Y0, X1, Y1), BASE, high(X1))
+    f.solid(rect(X0, Y0, 157.4, Y1), high(X1), high(157.4))
+    # shopfront between ochre pilasters
+    count = 10
+    bay = (Y1 - Y0) / count
+    line = [Y0 + bay * i for i in range(count + 1)]
+    f.wall((X1, Y0), (X1, Y1), HEAD, high(X1) - .2, "ochre")
+    f.flat([((X1 + .04, Y0), high(X1) - .2), ((X1 + .04, Y1), high(X1) - .2), ((X1 + .04, Y1), high(X1)),
+            ((X1 + .04, Y0), high(X1))], "bronze")
+    for i, (y, w) in enumerate(zip(line, line[1:])):
+        sill = UNION_FLOOR + .4
+        f.flat([((X1, y), BASE - .4), ((X1, w), BASE - .4), ((X1, w), sill), ((X1, y), sill)], "bronze")
+        f.glass((X1, y), (X1, w), sill, HEAD, "pane", 2.5)
+        if i in (1, 6):
+            t = (y + w) / 2
+            f.doors((X1, t), (0, 1), (1, 0), z=UNION_FLOOR + .08, out=.07)
+    for y in line:
+        a, b = max(Y0, y - .32), min(Y1, y + .32)
+        for p, q in (((X1, a), (X1 + .28, a)), ((X1 + .28, a), (X1 + .28, b)), ((X1 + .28, b), (X1, b))):
+            f.flat([(p, BASE), (q, BASE), (q, HEAD), (p, HEAD)], "ochre")
+    # pillars and the beam they carry
+    EDGE = low(OUT)
+    SOFFIT = EDGE - .55
+    for y in line:
+        f.box(OUT - .85, max(Y0, y - .38), OUT - .05, min(Y1, y + .38), BASE, SOFFIT, "ochre", roof=None)
+    f.box(OUT - .7, Y0, OUT, Y1, SOFFIT, EDGE, "ochre", roof=None, collide=False, bottom=True, soffit="soffit")
+    # roof, ceiling boards and rafters
+    c, d = X1, OUT - .7
+    f.flat([((c, Y0), low(c)), ((OUT, Y0), EDGE), ((OUT, Y1), EDGE), ((c, Y1), low(c))], "roof")
+    for y, w in zip(line, line[1:]):
+        f.flat([((c, w), low(c) - .2), ((d, w), low(d) - .2), ((d, y), low(d) - .2), ((c, y), low(c) - .2)], "timber")
+        for k in range(3):
+            t = y + bay * (k + .5) / 3
+            foot, top = -.5, -.2
+            f.flat([((c, t + .09), low(c) + foot), ((d, t + .09), low(d) + foot), ((d, t - .09), low(d) + foot),
+                    ((c, t - .09), low(c) + foot)], "timber")
+            for s, p, q in ((-.09, c, d), (.09, d, c)):
+                f.flat([((p, t + s), low(p) + foot), ((q, t + s), low(q) + foot), ((q, t + s), low(q) + top),
+                        ((p, t + s), low(p) + top)], "timber")
+    # the roof runs on to a point at the south end, over the turn in the walk
+    tip = (170.9, 89.3)
+    f.tri(((c, Y0), low(c)), (tip, EDGE), ((OUT, Y0), EDGE), "roof")
+    f.tri(((c, Y0), low(c) - .22), ((OUT, Y0), EDGE - .22), (tip, EDGE - .22), "timber")
+    for a, b in (((c, Y0), tip), (tip, (OUT, Y0))):
+        f.flat([(a, low(a[0]) - .3), (b, low(b[0]) - .3), (b, low(b[0])), (a, low(a[0]))], "bronze")
+    end = Y1 + .05                                           # clear of the beam's end, which would flicker through it
+    f.flat([((OUT, end), EDGE - .25), ((c, end), low(c) - .25), ((c, end), low(c)), ((OUT, end), EDGE)], "bronze")
+    f.flat([((c, Y1), low(c)), ((OUT, Y1), EDGE), ((OUT, end), EDGE), ((c, end), low(c))], "roof")
+    f.box(tip[0] - .5, tip[1] + .6, tip[0] - .1, tip[1] + 1.0, BASE, EDGE - .25, "ochre", roof=None)
+    for a, b in ((X1, 168.2), (168.2, OUT)):
+        f.solid(rect(a, Y0, b, Y1), low(b) - .2, low(a))
+    # The floor, brick with a strip of pebble concrete at each pillar, is the game's own paving (landmarks.ts).
+    # dark metal tables between the pillars, wooden ones along the glass
+    for i, (y, w) in enumerate(zip(line, line[1:])):
+        t = (y + w) / 2
+        union_seat(f, OUT - 1.05, t, UNION_FLOOR + .05, "charcoal")
+        if i % 5 not in (1, 4):
+            union_seat(f, X1 + 1.25, t, UNION_FLOOR + .05, "timber", wood=True)
+
+
+def union_platform(f):
+    """Concrete platform in front of the Starbucks and Comets LANding, its railed walk, bank and stairs.
+
+    Owner's photos 24-29 and description. The platform's height (0.5 m below the campus datum) is from the scan,
+    which shows it dead level; the game's 2 m ground sags beneath it.
+    """
+    m = f.m
+    TOP, FACE, EDGE, FOOT = 2.45, 158.72, 165.2, 168.6
+    S0, S1 = 120.4, 126.4                                   # stairs, centred on Comets LANding's main door
+    WEST, LEVEL, EAST = 101.0, 111.0, 157.0
+
+    def floor(points, tile="stucco"):
+        f.flat(points, tile)
+        m.solids["paving"].append([[*p, z] for p, z in points])
+
+    def top(x, y):                                           # meets the lawn at the west end
+        t = min(1, (x - WEST) / (LEVEL - WEST))
+        return m.ground((x, y)) * (1 - t) + TOP * t + .05 * (1 - t)
+
+    xs = [WEST, 104.3, 107.6, LEVEL, 115.7, S0, S1, 131.5, 136.6, 141.7, 146.8, 151.9, EAST]
+    for x, w in zip(xs, xs[1:]):
+        floor([((x, FACE), top(x, FACE)), ((w, FACE), top(w, FACE)), ((w, EDGE), top(w, EDGE)), ((x, EDGE), top(x, EDGE))])
+        if x == S0:
+            continue
+        lawn = lambda e: m.ground((e, FOOT)) + .02          # planted bank down to the lawn
+        floor([((x, EDGE), top(x, EDGE)), ((w, EDGE), top(w, EDGE)), ((w, FOOT), lawn(w)), ((x, FOOT), lawn(x))], "hedge")
+        union_rail(f, (x, EDGE - .15), (w, EDGE - .15), top(x, EDGE), top(w, EDGE))
+    for x, w in ((143.4, 150.2), (150.2, EAST)):            # under the loggia
+        for y, v in ((146.4, 152.5), (152.5, FACE)):
+            floor([((x, y), TOP), ((w, y), TOP), ((w, v), TOP), ((x, v), TOP)])
+    # east side: a wall down to the slope, open where the timber steps begin
+    for y, w in ((146.4, 149.8), (149.8, 155.8), (155.8, 161.8), (161.8, EDGE)):
+        foot = min(m.ground((EAST, y)), m.ground((EAST, w))) - 1.4   # the plaza beside it is levelled lower
+        f.flat([((EAST, y), foot), ((EAST, w), foot), ((EAST, w), TOP), ((EAST, y), TOP)], "stucco")
+        if y == 161.8:
+            union_rail(f, (EAST - .12, y), (EAST - .12, w), TOP, TOP, 1.7)
+    low = m.ground((EAST, FOOT))
+    f.flat([((EAST, EDGE), low - .5), ((EAST, FOOT), low - .5), ((EAST, FOOT), low + .02), ((EAST, EDGE), TOP)], "stucco")
+
+    # two flights with a landing between, three steel rails
+    foot = 169.6
+    ground = m.ground(((S0 + S1) / 2, foot)) + .05
+    count = max(4, round((TOP - ground) / .14))
+    rise, first = (TOP - ground) / count, count // 2
+    run, y, z = .34, EDGE, TOP
+    path = [(y, z)]
+    for i in range(count):
+        z -= rise
+        f.flat([((S1, y), z), ((S0, y), z), ((S0, y), z + rise), ((S1, y), z + rise)], "soffit")
+        deep = foot - EDGE - run * (count - 2) if i == first - 1 else run
+        if i < count - 1:
+            f.flat([((S0, y), z), ((S1, y), z), ((S1, y + deep), z), ((S0, y + deep), z)], "stucco")
+            if i == first - 1:
+                path += [(y, z), (y + deep, z)]
+            y += deep
+    path.append((y, z))
+    for (y, z), (w, v) in zip(path, path[1:]):
+        m.solids["paving"].append([[*p, h] for p, h in (((S0, y), z), ((S1, y), z), ((S1, w), v), ((S0, w), v))])
+        for x in (S0 + .1, 124.6, S1 - .1):
+            union_rail(f, (x, y), (x, w), z, v, 2.0, collide=x != 124.6)
+    for x, order in ((S0, 1), (S1, -1)):                     # side walls, seen above and below the bank
+        for (y, z), (w, v) in zip(path, path[1:]):
+            wall = [((x, y), z - 1.0), ((x, w), v - 1.0), ((x, w), v + .06), ((x, y), z + .06)]
+            f.flat(wall, "stucco")
+            f.flat(wall[::-1], "stucco")
+
+    # concrete stairs down to the arcade, between the Union's wall and the timber seating (mapped, with 24 steps)
+    A0, A1, END, risers = 146.4, 149.8, 165.0, 24
+    ground = UNION_FLOOR + .05
+    rise, run = (TOP - ground) / risers, (END - EAST) / (risers - 1)
+    for i in range(risers):
+        x, z = EAST + run * i, TOP - rise * (i + 1)
+        f.flat([((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)], "soffit")
+        if i == risers - 1:                                  # carried below the ground, which falls away to the plaza
+            f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
+        else:
+            f.flat([((x, A0), z), ((x + run, A0), z), ((x + run, A1), z), ((x, A1), z)], "stucco")
+    f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
+    m.solids["paving"].append([[*p, z] for p, z in
+                               (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
+    for y in (A0 + .12, A1 - .1):
+        union_rail(f, (EAST, y), (END, y), TOP, ground, 2.1)
+
+    # planting against Comets LANding's glass, between its doors
+    for x, w in ((108.4, 113.2), (116.8, 120.9), (125.9, 131.4)):
+        f.box(x, FACE, w, FACE + .9, TOP, TOP + .4, "hedge", roof="hedge", collide=False)
+    # tables outside the Starbucks, three with closed green parasols
+    for x, y, shade in ((146.2, 160.6, True), (150.0, 160.6, True), (153.8, 160.6, True), (153.2, 149.8, False),
+                        (150.6, 155.6, False)):
+        union_seat(f, x, y, TOP, "charcoal")
+        if shade:
+            m.beam((x, y), (x, y), TOP + .7, TOP + 1.3, .05, .05, "zinc")
+            for (dx, dy), (ex, ey) in edges(rect(-.17, -.17, .17, .17)):       # folded: widest low down
+                a, b = (x + dx, y + dy), (x + ex, y + ey)
+                f.tri((a, TOP + 1.55), (b, TOP + 1.55), ((x, y), TOP + 2.75), "green")
+                f.tri((b, TOP + 1.55), (a, TOP + 1.55), ((x, y), TOP + 1.25), "green")
+
+
 def student_union(m):
     """Low ochre precast wings; the north-east corner opens as a timber-ceiled loggia over the steps.
 
-    Photo 91 shows the loggia, its lettering, the wing beside it and the white louvred shade over
-    the timber terraces. The south block has no photograph.
+    Photo 91 shows the loggia, its lettering and the raked wing beside it. The arcade along the mall is from the
+    owner's night photo 18, the platform and stairs north of the building from 24-29. No photo of the south block.
     """
     f = Forms(m)
     row = lambda z0, z1, width=5.6, gap=1.4: (lambda a, b, length:
@@ -556,10 +781,11 @@ def student_union(m):
            lambda a, b, length: two(a, b, length) if length > 20 and a[0] > 155 else [], cope="bronze", band=.2)
     f.mass([(142.9, 75.5), (149.9, 75.5), (149.9, 79.7), (155.4, 79.7), (155.4, 88.1), (142.9, 88.1)], 7.6, "ochre",
            row(3.0, 5.2, 4.8), cope="bronze", band=.2)
-    # Main wing: solid below, dark window band on the east where the terraces climb.
-    main = [(109.7, 88.0), (152.9, 88.0), (152.9, 146.4), (134.8, 146.4), (134.8, 138.2), (109.9, 138.2)]
+    # Main wing. East of x = 149.6 its roof becomes the long slope over the arcade.
+    main = [(109.7, 88.0), (152.8, 88.0), (158.4, 93.0), (152.9, 93.0), (152.9, 97.25), (149.6, 97.25), (149.6, 146.4),
+            (134.8, 146.4), (134.8, 138.2), (109.9, 138.2)]
     f.mass(main, 7.4, "ochre", lambda a, b, length: [(3.3, 5.3, bays(length, 6.4, 1.0), "pane", 2.6, .7)]
-           if length > 30 else [], cope="bronze", band=.2)
+           if length > 30 and a[0] != 149.6 else [], cope="bronze", band=.2)
     # West of here the old wing has given way to the esports center and its patio (campus_esports.py).
     f.mass(rect(100.5, 131.8, 109.9, 138.0), 7.1, "ochre", row(3.4, 5.4, 4.2), cope="bronze", band=.2)
 
@@ -577,7 +803,6 @@ def student_union(m):
     f.slab(roof, top - .4, "roof")
     f.slab(rect(inner, y0, x1, y1), z0, "timber", down=True)
     f.solid(roof, z0, top)
-    f.pave(inner, y0, x1, y1, "soffit")
     for a, b in (((inner, y0), (inner, y1)), ((x1, y0 + .06), (inner, y0 + .06))):
         length, u, n = side(a, b)
         f.wall(a, b, BASE, floor + .05, "soffit")
@@ -588,19 +813,8 @@ def student_union(m):
     f.letters("Student Union", (x1 + .03, 152.4), (1, 0), 6.0, .62, 4.4, "white")
     f.letters("STARBUCKS COFFEE", (147.2, y0 + .14), (0, 1), 4.4, .42, 5.2, "green")
 
-    # Timber terraces stepping down to the plaza, under the shade.
-    tiers = [(156.6, 1.9), (159.6, 1.15), (162.4, .4), (165.0, -.35), (167.6, -1.6)]
-    f.box(152.9, 98.0, tiers[0][0], 146.0, BASE, tiers[0][1] + .7, "timber", roof="timber")
-    for (x, z), (w, _) in zip(tiers, tiers[1:]):
-        f.box(x, 100.0, w, 146.0, BASE, z, "timber", roof="timber")
-    # White louvred shade: sloping rafters on slim posts carrying rows of slats.
-    zs = lambda x: 8.5 - (x - 151.3) * .235
-    for y in range(100, 147, 9):
-        f.m.beam((151.3, y), (168.4, y), zs(151.3), zs(168.4), .14, .3, "white")
-        f.m.beam((166.4, y), (166.4, y), -1.5, zs(166.4), .16, .16, "white", collide=True)
-    for i in range(24):
-        x = 151.6 + i * .72
-        f.m.beam((x, 97.5), (x, 146.6), zs(x) + .2, zs(x) + .2, .3, .05, "white")
+    union_arcade(f)
+    union_platform(f)
 
 
 # ---------------------------------------------------------------------- Student Union food court wing

@@ -8,7 +8,7 @@ import math
 
 from atlas_buildings import along, side
 from campus_engineering import Levelled, edges
-from campus_forms import BASE, rect
+from campus_forms import BASE, Forms, rect
 
 
 def ccw(ring):
@@ -38,7 +38,7 @@ class Kit(Levelled):
         self.facade(a, b, top, [(z0, z1, [(ends, length - ends)], glass, bay, depth) for z0, z1 in rows],
                     tile or self.stone, base=base, trim=self.trim)
 
-    def openings(self, a, b, z0, z1, tile, width, pitch, out=.03, frame=None, margin=1.0):
+    def openings(self, a, b, z0, z1, tile, width, pitch, out=.03, frame=None, margin=1.0, rows=1.0):
         """Evenly spaced flat windows laid on a wall: two triangles each."""
         length, u, n = side(a, b)
         count = int((length - 2 * margin + pitch - width) // pitch)
@@ -48,7 +48,22 @@ class Kit(Levelled):
                 p, q = (along(a, u, n, t + s * (width / 2 + .1), out - .015) for s in (-1, 1))
                 self.sheet(p, q, z0 - .1, z1 + .1, frame)
             p, q = (along(a, u, n, t + s * width / 2, out) for s in (-1, 1))
-            self.sheet(p, q, z0, z1, tile)
+            self.panes(p, q, z0, z1, tile, 1e9, rows)
+
+    def glass(self, a, b, z0, z1, tile="pane", bay=3.0, out=0.0):
+        """As Forms.glass; a (tile, rows) pair shows only the upper part of the tile."""
+        if isinstance(tile, tuple):
+            self.panes(a, b, z0, z1, tile[0], bay, tile[1])
+        else:
+            super().glass(a, b, z0, z1, tile, bay, out)
+
+    def panes(self, a, b, z0, z1, tile, bay, rows=1.0):
+        """Glazing that shows only the upper `rows` part of a tile with several rows of panes."""
+        length, u, n = side(a, b)
+        count = max(1, round(length / bay))
+        for i in range(count):
+            p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+            self.m.quad(tile, [(p, z0), (q, z0), (q, z1), (p, z1)], ((0, 1 - rows), (1, 1 - rows), (1, 1), (0, 1)))
 
     def band(self, a, b, z0, z1, tile, out=.03):
         _, u, n = side(a, b)
@@ -280,51 +295,82 @@ def energy_plant(m):
 
 # ---------------------------------------------------------------------- Student Services Building
 def student_services(m):
-    """Four glass storeys; louvred sunshades stand off the lower three on the east, south and west.
+    """Four storeys of dark green glass between pale green panels, with a deep white pergola on the mall side.
 
-    Glass, white frames and louvres: photo 27. The scan puts the top of the frames at 11.4 m, 4 m out on the
-    east and 1.5 to 2 m on the south and west.
+    Photo 27 is taken from the north-east. The scan gives the pergola's three tiers (3.5, 7.4 and 11.4 m), its
+    6 m reach on the east, shallow shades about 1 m deep along the south and west, and on the north only near
+    the east corner. South and west are in no photo and repeat the shades seen on the north.
     """
-    f = Kit(m, "panel", "letters_white")
+    f = Kit(m, "silver", "white")
     TOP, W, E, S, N = 16.5, 107.95, 164.4, -6.1, 28.7
     ring = rect(W, S, E, N)
-    LEVELS = (.45, 4.2, 8.2, 12.1)
+    TIERS = (3.5, 7.4, 11.4)
     for a, b in edges(ring):
-        f.wall(a, b, BASE, LEVELS[0], "cast_plain")
-        for z0, z1 in zip(LEVELS, (*LEVELS[1:], 15.3)):
-            f.glass(a, b, z0 if z0 < 1 else z0 + .35, z1, "curtain", 5.0)
-            if z0 > 1:
-                f.sheet(a, b, z0, z0 + .35, "letters_white")
-        f.wall(a, b, 15.3, TOP - .15, "panel")
-    f.lid(ring, TOP, edge=.15, tile="letters_white", drop=.3)
-    f.solid(ring, -1.2, TOP)
-    f.block(rect(119.4, 4.8, 151.4, 16.6), TOP - .3, 20.3, "panel", edge="letters_white")
-    # sunshades: posts, three long beams and thin louvres that run the length of each side
-    HEAD, LOW = 11.4, 3.7
-    shades = (((W + 2, S), (E, S), 2.0, 6), ((E, S), (E, N), 4.0, 4), ((W, N), (W, S), 1.6, 4))
-    for a, b, out, count in shades:
+        f.sheet(a, b, BASE, .45, "concrete")
+        for z0, z1 in ((.45, 3.3), (4.1, 7.2), (8.0, 11.1), (12.0, 13.8)):
+            f.panes(a, b, z0, z1, "dusk", 3.2, rows=3 / 6)
+        for z0, z1, tile in ((3.3, 4.1, "silver"), (7.2, 8.0, "silver"), (11.1, 12.0, "fin"), (13.8, 15.0, "fin"),
+                             (15.0, TOP - .15, "silver")):
+            f.sheet(a, b, z0, z1, tile)
         length, u, n = side(a, b)
-        ext = 4.0 if n[1] < 0 else 0
-        p, q = along(a, u, n, 0, out), along(b, u, n, ext, out)
-        long = math.dist(p, q)
-        for i in range(count + 1):
-            t = .12 + (long - .24) * i / count
-            post = along(p, u, n, t)
-            m.beam(post, post, m.ground(post) - .1, HEAD, .22, .22, "letters_white", collide=True)
-            back = along(post, u, n, 0, -out)
-            if W - .1 <= back[0] <= E + .1 and S - .1 <= back[1] <= N + .1:
-                for z in (LOW, HEAD - .2):
-                    f.sheet(back, post, z, z + .2, "letters_white")
-                    f.sheet(post, back, z, z + .2, "letters_white")
-        z, k = LOW, 0
-        while z < HEAD - .05:
-            deep = .42 if k % 8 == 0 else .2
-            c, d = along(p, u, n, 0, .12), along(q, u, n, 0, .12)
-            e, g = along(p, u, n, 0, .12 - deep), along(q, u, n, 0, .12 - deep)
-            f.sheet(c, d, z, z + .1, "letters_white")
-            f.flat([(c, z), (e, z), (g, z), (d, z)], "sill")
-            f.flat([(c, z + .1), (d, z + .1), (g, z + .1), (e, z + .1)], "letters_white")
-            z, k = z + .48, k + 1
+        count = round(length / 4.8)
+        for i in range(count * 3 + 1):                      # mullions between the pale panels
+            t = min(length - .05, max(.05, length * i / count / 3))
+            for z0, z1 in ((11.1, 12.0), (13.8, 15.0)):
+                f.sheet(along(a, u, n, t - .04, .02), along(a, u, n, t + .04, .02), z0, z1, "white")
+        for i in range(1, count):                           # joints of the metal panels
+            t = length * i / count
+            f.sheet(along(a, u, n, t - .02, .02), along(a, u, n, t + .02, .02), 15.0, TOP - .15, "zinc")
+        for z in (12.0, 13.8, 15.0):
+            f.sheet(along(a, u, n, 0, .05), along(b, u, n, 0, .05), z - .06, z + .06, "white")
+    f.lid(ring, TOP, edge=.15, tile="silver", drop=.4)
+    f.solid(ring, -1.2, TOP)
+    f.block(rect(119.4, 4.8, 151.4, 16.6), TOP - .4, 20.3, "silver", edge="white")
+
+    def bar(p, q, z, high, deep, n, back=False):
+        """Long rail seen from outside and below; `back` closes the side towards the building."""
+        r, s = (tuple(v[k] - n[k] * deep for k in range(2)) for v in (p, q))
+        f.sheet(p, q, z, z + high, "white")
+        f.flat([(r, z), (s, z), (q, z), (p, z)], "white")
+        f.flat([(p, z + high), (q, z + high), (s, z + high), (r, z + high)], "white")
+        if back:
+            f.sheet(s, r, z, z + high, "white")
+
+    def shade(a, b, reach, pitch, rods, tiers=TIERS):
+        """Beams that stand out from the wall at each tier, carrying thin rods between the tiers."""
+        length, u, n = side(a, b)
+        count = max(1, round(length / pitch))
+        rail = reach - (1.1 if reach > 3 else .35)
+        for z in tiers:
+            for i in range(count + 1):
+                p = along(a, u, n, .1 + (length - .2) * i / count)
+                Forms.plate(f, p, u, n, z - .3, z, reach, .14, "white")
+            bar(along(a, u, n, 0, rail), along(b, u, n, 0, rail), z - .42, .34, .14, n, back=reach > 3)
+        for low, high in zip(tiers, tiers[1:]):
+            for i in range(rods):
+                z = low + .3 + (high - low - .75) * i / (rods - 1)
+                f.sheet(along(a, u, n, 0, rail), along(b, u, n, 0, rail), z, z + .09, "white")
+                if reach > 3:
+                    f.sheet(along(b, u, n, 0, rail - .03), along(a, u, n, 0, rail - .03), z, z + .09, "white")
+
+    y0, y1, REACH = S + .1, N - .1, 6.1
+    shade((E, y0), (E, y1), REACH, 1.72, 8)
+    for k in range(6):                                      # slats across the top of the pergola
+        x = E + .7 + k * .72
+        bar((x + .1, y0), (x + .1, y1), TIERS[2], .07, .2, (1, 0))
+    for y, n in ((y0, (0, -1)), (y1, (0, 1))):              # the rods turn the corner at both ends
+        a, b = ((E, y), (E + REACH - 1.1, y)) if n[1] < 0 else ((E + REACH - 1.1, y), (E, y))
+        for low, high in zip(TIERS, TIERS[1:]):
+            for i in range(8):
+                z = low + .3 + (high - low - .75) * i / 7
+                f.sheet(a, b, z, z + .09, "white")
+                f.sheet(b, a, z, z + .09, "white")
+    for i in range(6):
+        p = (E + REACH - 1.25, y0 + .2 + (y1 - y0 - .4) * i / 5)
+        m.post(p, TIERS[2] - .3, .21, "white", sides=8)
+    shade((E, N), (E - 10.5, N), 1.3, 1.75, 8)
+    shade((W, S), (E, S), 1.1, 2.4, 8)
+    shade((W, 12.4), (W, S), 1.1, 2.4, 8)
     f.entries()
 
 
@@ -335,20 +381,21 @@ def student_services_addition(m):
     South front: photo 28. The other sides are not in a photo and get plain metal with ribbon windows.
     """
     f = Kit(m, "cladding", "frame")
+    DUSK = ("dusk", 1 / 6)                      # one row of panes: near-black glass, like the main building
     TOP, W, E, N = 15.45, 65.85, 98.35, 59.65
     S, INNER = -9.0, -4.15                      # south front, and the wall behind the open corner
     ROWS = ((1.2, 3.1), (4.9, 6.8), (8.6, 10.5), (12.2, 14.1))
     a, b, c, d = (W, 3.95), (68.98, 3.95), (68.95, INNER), (76.75, INNER)
-    f.ribbon((E, S), (E, 5.5), TOP - .15, ROWS[1:], "ribbon", 5.0)
-    f.ribbon((E, 17.55), (E, N), TOP - .15, ROWS, "ribbon", 5.0)
-    f.ribbon((E, N), (W, N), TOP - .15, ROWS, "ribbon", 5.0)
-    f.ribbon((W, N), a, TOP - .15, ROWS, "ribbon", 5.0)
+    f.ribbon((E, S), (E, 5.5), TOP - .15, ROWS[1:], DUSK, 5.0)
+    f.ribbon((E, 17.55), (E, N), TOP - .15, ROWS, DUSK, 5.0)
+    f.ribbon((E, N), (W, N), TOP - .15, ROWS, DUSK, 5.0)
+    f.ribbon((W, N), a, TOP - .15, ROWS, DUSK, 5.0)
     # ground and first floors under the overhanging corner
     HANG = 8.1
-    f.glass(a, b, .05, HANG, "curtain", 3.2)
-    f.glass(b, c, .05, HANG, "curtain", 4)
-    f.glass(c, d, .05, HANG, "curtain", 3.9)
-    f.glass(d, (76.75, S), 4.2, HANG, "curtain", 4.8)
+    f.glass(a, b, .05, HANG, ("dusk", 4 / 6), 3.2)
+    f.glass(b, c, .05, HANG, ("dusk", 4 / 6), 4)
+    f.glass(c, d, .05, HANG, ("dusk", 4 / 6), 3.9)
+    f.glass(d, (76.75, S), 4.2, HANG, ("dusk", 4 / 6), 4.8)
     for p, q in ((a, b), (b, c), (c, d)):
         f.wall(p, q, BASE, .05, "concrete")
     f.wall(d, (76.75, S), BASE, 4.2, "concrete")
@@ -372,9 +419,9 @@ def student_services_addition(m):
     f.flat([((x0 + .7, y), HANG + .6), ((76.75, y), HANG + .6), ((76.75, back), HANG + .6), ((x0 + .7, back), HANG + .6)],
            "frame")
     f.flat([((76.75, y), 4.2), ((x1 - 1.1, y), 4.2), ((x1 - 1.1, back), 4.2), ((76.75, back), 4.2)], "concrete")
-    f.glass((x0 + .7, back), (76.75, back), HANG + .6, FT - .9, "ribbon", 3.4)
+    f.glass((x0 + .7, back), (76.75, back), HANG + .6, FT - .9, DUSK, 3.4)
     for z0, z1 in ((4.2, 6.9), (6.9, 9.6), (9.6, 12.35), (12.35, FT - .9)):
-        f.glass((76.75, back), (x1 - 1.1, back), z0, z1, "ribbon", 5.1)
+        f.glass((76.75, back), (x1 - 1.1, back), z0, z1, DUSK, 5.1)
     f.wall((76.75, y), (x1 - 1.1, y), 3.55, 4.2, "concrete", scale=8)
     f.wall((76.75, y), (x1 - 1.1, y), BASE, 3.55, "cladding")
     under = [(W, y), (76.75, y), (76.75, INNER), (68.95, INNER), (68.95, 3.95), (W, 3.95)]
@@ -396,7 +443,7 @@ def student_services_addition(m):
         f.wall(p, q, BASE, 19.0, "cladding")
     f.sheet(tower[3], tower[0], TOP, 19.0, "cladding")
     f.slab(tower, 19.0, "roof")
-    f.glass((104.05, 9.5), (104.05, 13.5), 4.2, 18.0, "slotglass", 2)
+    f.glass((104.05, 9.5), (104.05, 13.5), 4.2, 18.0, "dusk", 4)
     f.block(rect(82, 4.5, 90, 19), TOP, 18.6, "screen")
     f.block(rect(75, 6, 78.5, 14), TOP, 18.6, "screen")
     f.solid(tower, -1.2, 19.0)

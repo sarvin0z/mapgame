@@ -14,6 +14,11 @@ CAMPUS_ENTRANCES = json.loads(
 )["entrances"]
 
 
+# The owner wants no lettering fixed straight to a building (2026-12-26). Signs, screens and banners keep theirs
+# (`sign=True` in Forms.letters). The names stay recorded in the specs and forms.
+LETTERING = False
+
+
 class Site:
     """Sample the game's 2 m terrain triangles and use its ground-floor level."""
 
@@ -525,6 +530,8 @@ class Model:
                 self.beam(p, p, z, z + 1.02, .045, .045, rail, collide=True)
 
     def sign(self, cfg):
+        if not LETTERING and not cfg.get("onSign"):
+            return
         if "lettering" in cfg:
             self.lettering(cfg)
             return
@@ -568,6 +575,8 @@ class Model:
 
     def lettering(self, cfg):
         """Combine filled glyphs and an optional outlined word with the facade batch."""
+        if not LETTERING and not cfg.get("onSign"):
+            return
         normal = Vector(cfg["normal"]).normalized()
         tangent = Vector((-normal.y, normal.x))
         center = Vector(cfg["point"])

@@ -169,8 +169,9 @@ class Forms:
         self.flat([(R, z0), (r, low), (r, z1), (R, z1)], tile)
         self.flat([(l, low), (r, low), (R, z0), (L, z0)], tile)
 
-    def letters(self, text, point, normal, height, size, width, tile="letters"):
-        self.m.lettering({"normal": normal, "point": point, "height": height, "size": size, "tile": tile,
+    def letters(self, text, point, normal, height, size, width, tile="letters", sign=False):
+        """A name. Drawn only on a sign, screen or banner: see LETTERING in atlas_buildings.py."""
+        self.m.lettering({"normal": normal, "point": point, "height": height, "size": size, "tile": tile, "onSign": sign,
                           "lettering": [{"text": text, "span": [-width / 2, width / 2]}]})
 
     def doors(self, p, u, n, z=.03, width=1.9, out=.05, height=2.3):

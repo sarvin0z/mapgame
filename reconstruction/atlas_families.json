@@ -1052,14 +1052,24 @@
       "pattern": "plain",
       "material": "facade"
     },
-    "precast": {
-      "color": "c8c2b7",
-      "pattern": "stone",
-      "material": "facade",
+    "black": {
+      "pattern": "darkGlass",
+      "material": "glass",
+      "color": "1c2023",
       "courses": [
         3,
-        8
-      ]
+        1
+      ],
+      "unit": [
+        4.0,
+        2.9
+      ],
+      "frame": [
+        40,
+        42,
+        44
+      ],
+      "bar": 0.05
     },
     "lightmetal": {
       "color": "acaeaa",
@@ -1081,21 +1091,15 @@
       "divisions": 3,
       "rows": 4
     },
-    "room": {
-      "color": "b7b5a9",
-      "pattern": "punched",
-      "material": "facade",
-      "gap": 0.53,
-      "glass": [
-        66,
-        79,
-        82
-      ],
-      "frame": [
-        153,
-        153,
-        146
-      ]
+    "finishes": {
+      "pattern": "palette",
+      "finishes": {
+        "stucco": "e6e4de",
+        "stucco_low": "c9c8c4",
+        "copper": "945a42",
+        "brass": "b28f4c",
+        "soot": "2b2a2a"
+      }
     }
   },
   "concrete_core": {
@@ -1569,32 +1573,24 @@
       ],
       "bar": 0.07
     },
-    "slotglass": {
-      "pattern": "teal",
+    "dusk": {
+      "pattern": "darkGlass",
       "material": "glass",
-      "color": "66797f",
+      "color": "1c2023",
       "courses": [
-        1,
-        1
+        2,
+        6
       ],
       "unit": [
-        2.0,
-        4.9
+        3.4,
+        5.5
       ],
       "frame": [
-        38,
-        42,
-        43
-      ],
-      "sky": [
-        154,
         172,
-        180
+        176,
+        176
       ],
-      "bar": 0.09,
-      "lines": [
-        0.76
-      ]
+      "bar": 0.06
     },
     "screen": {
       "color": "6d6a6f",
@@ -1617,7 +1613,10 @@
         "silver": "b9bcc2",
         "lime_plain": "cbb794",
         "rock": "d3c19c",
-        "letters": "86745a"
+        "letters": "86745a",
+        "bronze": "453b33",
+        "timber": "8c5c38",
+        "hedge": "44562e"
       }
     },
     "doors": {

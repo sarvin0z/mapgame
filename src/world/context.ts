@@ -87,9 +87,9 @@ export function buildWorldContext(data: CampusData, terrain: Terrain, models: Wo
  * in a carriageway, bike racks far from any pavement, and stunted canopy peaks.
  */
 export function cleanChunks(chunks: Map<string, ChunkContent>, data: CampusData, ctx: WorldContext) {
-  // The Student Union's arcade promenade is open paving the cart can use (no trees standing in it).
+  // No trees in the Student Union's arcade, nor so close that their crowns would grow through its roof.
   const suBuilding = data.buildings.find(b => b.name === 'Student Union');
-  const promenade = suBuilding ? suPromenade(suBuilding) : null;
+  const promenade = suBuilding ? suPromenade(suBuilding).map(([x, y]): Pt => [x > 170 ? x + 3.2 : x, y]) : null;
   for (const c of chunks.values()) {
     if (promenade) c.trees = c.trees.filter(t => !pointInRing([t[0], t[1]], promenade));
     // Lamps mapped on a parking structure's deck would stand inside it at ground level.

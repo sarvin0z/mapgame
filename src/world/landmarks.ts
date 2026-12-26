@@ -109,22 +109,24 @@ function buildSigns(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials, g
   }
 }
 
-/**
- * Student Union (reference photos): a stone-paved promenade along the long
- * arcade.
- */
-/** The Student Union's arcade promenade: a 10 m band along its longest wall. */
-export function suPromenade(b: Building): Pt[] {
-  const e = edgeList(b.outer).sort((x, y) => y.len - x.len)[0];
-  const at = (along: number, out: number): Pt => [e.a[0] + e.u[0] * along + e.n[0] * out, e.a[1] + e.u[1] * along + e.n[1] * out];
-  return [at(0, 0.2), at(e.len, 0.2), at(e.len, 10), at(0, 10)];
+/** The brick floor of the Student Union's arcade, between the shopfront and the pillars (blender/campus_landmarks.py). */
+export function suPromenade(_: Building): Pt[] {
+  return [[165.1, 97.25], [171.35, 97.25], [171.35, 146.35], [165.1, 146.35]];
 }
 
 function studentUnion(b: Building, ctx: WorldContext, mats: CampusMaterials, g: LandmarkGroups, all: Building[]) {
   const T = ctx.terrain;
   const stone = new MeshBuilder();
-  addDrapedPolygon(stone, suPromenade(b), [], T, LIFT.plaza + 0.004, [0.98, 0.93, 0.84], 2.5);
-  addMesh(g.base, stone, mats.layers.plaza, { order: LAYER.plaza + 1 });
+  // Brick between strips of pale concrete, one strip at each pillar. Laid side by side, so nothing floats or overlaps.
+  const [[x0, y0], , [x1, y1]] = suPromenade(b), bays = 10, half = 0.4;
+  const lay = (a: number, z: number, color: number[]) =>
+    addDrapedPolygon(stone, [[x0, a], [x1, a], [x1, z], [x0, z]], [], T, LIFT.path + 0.006, color, 1.6);
+  for (let i = 0; i <= bays; i++) {
+    const y = y0 + (y1 - y0) * i / bays, next = y0 + (y1 - y0) * (i + 1) / bays;
+    lay(Math.max(y0, y - half), Math.min(y1, y + half), [0.78, 0.77, 0.74]);
+    if (i < bays) lay(y + half, next - half, [0.5, 0.29, 0.22]);
+  }
+  addMesh(g.base, stone, mats.layers.plaza, { order: LAYER.road + 1 });
 
   void all; // the Union steps are built with Comets LANding, the Union's north wing
 }
@@ -141,8 +143,7 @@ function plinthSteps(ctx: WorldContext, mats: CampusMaterials, g: LandmarkGroups
   const at = (across: number, out: number): Pt => [S.top[0] + u[0] * across + S.face[0] * out, S.top[1] + u[1] * across + S.face[1] * out];
   const yaw = Math.atan2(u[1], u[0]);
   const n = S.treads, L = S.width, landing = S.landing, tread = S.tread;
-  // The landing meets the ground behind it (sampled across its back edge).
-  const deckY = Math.max(...[-0.5, 0, 0.5].map(t => { const q = at(L * t, -0.5); return T.heightAt(q[0], q[1]); }));
+  const deckY = S.deck; // level with the concrete platform behind it
   const ground = S.ground;
   const rise = (deckY - ground) / (n + 1);
   const steps = new MeshBuilder();

@@ -35,6 +35,9 @@ by 180 degrees, meet at an open passage where the mapped footpath crosses. No ph
 Buildings 2, 5, 10 and 11 (`square`): their average in the scan, the same in all four quarters. Two storeys; a long
 ridge whose ends stand above the wings as plain gabled boxes, a wide gabled wing at each corner and a smaller gabled
 bay before it. The village aerial (reference 21, right edge) shows one end; the long sides have no photo.
+Building 11 has its north side from the owner's photos 1 and 2: open balconies
+under the front gables, and between them two walkway bays either side of a stair. Its south side repeats that,
+turned by 180 degrees, and is unverified. So do 2, 5 and 10, whose mapped outlines match it to 93-97 %.
 
 Clubhouses (`club_...`): one storey, each drawn on its own from its photo and the scan.
 
@@ -1470,27 +1473,15 @@ def offset(m):
 
 
 def square_quarter(q):
-    storey, top, side = 2.65, 5.2, 2.1
+    storey, top = 2.65, 5.2
     main = lambda y: 10.2 - .577 * y
-    q.pickets = .48
-    brick = lambda a, b: q.wall(a, b, BASE, top, "brick", 2.9)
-    stucco = lambda a, b: q.wall(a, b, BASE, top, "stucco", 5.4)
+    q.pickets = .6
     sunk = dict(size=2.9, sill=.7, head=2.25, storey=storey, floors=2)
 
-    def plain(a, b, *spots):
-        for t in spots:
-            for floor in range(2):
-                q.plain_window(a, b, t, 1.0, floor * storey + .75, height=1.5)
-
-    # Front: stucco beside the passage, a brick bay, balconies and a brick corner
-    stucco((4.3, 7.85), (side, 7.85))
-    plain((4.3, 7.85), (side, 7.85), 1.1)
-    brick((4.3, 9.45), (4.3, 7.85))
-    q.windows((9.3, 9.45), (4.3, 9.45), BASE, top, "brick", [(.9, 2.0), (3.0, 4.1)], **sunk)
-    brick((9.3, 6.5), (9.3, 9.45))
-    balconies(q, 9.3, 11.3, 8.08, 6.5, 10.3, storey=storey, top=top, floors=2)
-    brick((11.3, 8.1), (11.3, 6.5))
-    brick((12.2, 8.1), (11.3, 8.1))
+    square_wing(q, storey, top)
+    q.wall((12.2, 8.1), (9.3, 8.1), BASE, top, "brick", 2.9)
+    for floor in range(2):
+        q.plain_window((12.2, 8.1), (9.3, 8.1), 1.45, 1.0, floor * storey + .73, height=1.5)
     # End: brick with two columns of windows towards each corner, as in an aerial photo
     q.windows((12.2, 0), (12.2, 8.1), BASE, top, "brick", [(3.55, 4.55), (6.7, 7.7)], **sunk)
 
@@ -1505,7 +1496,7 @@ def square_quarter(q):
     q.face("stucco", [(11.4, 2.45, low), (8.87, 2.45, main(2.5)), (11.4, 2.45, main(2.5))], [(0, 0), (.47, .44), (0, .44)])
     rake(q, main, 11.7, 0, 2.5, 1)
     q.eave(v(11.7, 2.5), v(8.87, 2.5), (0, -.05), drop=.15)
-    q.eave(v(4.15, 8.4), v(0, 8.4), (0, -.55))
+    q.eave(v(4.15, 8.4), v(0, 8.4), (0, -2.3))      # the ceiling of the walkway
 
     # Wing and bay
     gable(q, 8.3, 4.4, 9.3, .95, 0, 8.4, "stucco", .3, size=5.4, top=top, roof=False)
@@ -1522,9 +1513,93 @@ def square_quarter(q):
     q.eave((4.1, 9.75, 5.25), (4.1, 8.1, 5.25), (.35, 0))
 
     foot = BASE + .4
-    block_solid(q, side, 4.3, 0, 7.85, foot, top)
+    block_solid(q, 0, 4.3, 0, 6.1, foot, top)
+    block_solid(q, .95, 1.55, 7.5, 8.1, foot, top)
     block_solid(q, 4.3, 12.2, 0, 8.1, foot, top)
     block_solid(q, 4.3, 9.3, 8.1, 9.45, foot, top)
+
+
+def square_wing(q, storey, top):
+    """Front of a corner wing (photos 1 and 2): a balcony on each floor, open to the front and to the walkway,
+    between a slim corner post and the broad pier that carries the building's sign."""
+    inner, post, pier, outer, back, front = 4.3, 4.85, 7.9, 9.3, 7.35, 9.45
+    beam = top - .5
+    stucco = lambda a, b, z0=BASE, z1=top: q.wall(a, b, z0, z1, "stucco", 5.4)
+    stucco((outer, front), (pier, front))
+    stucco((outer, 8.1), (outer, front))
+    stucco((pier, front), (pier, back))
+    stucco((pier, back), (inner, back))
+    stucco((inner, back), (inner, 6.1))
+    corner = [(post, front), (inner, front), (inner, front - .55), (post, front - .55)]
+    for a, b in zip(corner, corner[1:] + corner[:1]):
+        stucco(a, b, BASE, beam)
+    stucco((pier, front), (inner, front), beam)
+    stucco((inner, front), (inner, back), beam)
+    q.face("soffit", [(inner, front, beam), (pier, front, beam), (pier, back, beam), (inner, back, beam)])
+    for floor in range(2):
+        z = floor * storey
+        q.plain_window((pier, back), (inner, back), 1.75, 2.0, z + .06, "slider", 2.05)
+        q.deck(inner, pier, back, front - .04, z, thick=.42 if floor else 1.4, under=bool(floor))
+        low = z - .4 if floor else BASE
+        q.face("trim", [(inner, front - .55, low), (inner, back, low), (inner, back, z + .02), (inner, front - .55, z + .02)])
+        q.rail((pier, front - .08), (post, front - .08), z)
+        q.rail((inner + .06, front - .55), (inner + .06, back), z)
+
+
+def square_stairs(q, storey, top):
+    """Middle of a long side (photos 1 and 2), left to right as seen from the lawn: a bay with a wide window
+    and a flat's door, a brick pier, the stair, a second pier and a matching bay."""
+    back, line, edge = 6.1, 8.1, 4.3
+    q.wall((edge, back), (-edge, back), BASE, top, "stucco", 5.4)
+    for x0, x1 in ((.95, 1.55), (-1.55, -.95)):
+        ring = [(x1, line), (x0, line), (x0, line - .6), (x1, line - .6)]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            q.wall(a, b, BASE, top + .2, "brick", 2.9)
+    q.deck(-edge, edge, back, line - .04, 0, thick=1.4, under=False)
+    for x in (edge, -4.15):                                  # ceiling out to the wings, past the end of the long eave
+        q.face("soffit", [(x - .15, line, 5.15), (x, line, 5.15), (x, back, 5.15), (x - .15, back, 5.15)])
+    q.deck(1.55, edge, back, line, storey, thick=.42)
+    q.deck(-edge, -1.55, back, line, storey, thick=.42)
+    for x in (1.55, 1.45):                                   # wall between the window bay and the stair
+        a, b = (x, line - .6), (x, back)
+        q.wall(*((b, a) if x > 1.5 else (a, b)), BASE, top, "stucco", 5.4)
+    for floor in range(2):
+        z = floor * storey
+        for x in (2.95, -2.95):
+            q.plain_window((edge, back), (-edge, back), edge - x, 2.0, z + .75)
+        # each bay has a flat's door in the side of the wing, next to its balcony (owner, 2026-12-26)
+        q.plain_window((edge, 7.35), (edge, back), .62, .92, z + .04, "door", 2.08)
+        q.plain_window((-edge, back), (-edge, 7.35), .63, .92, z + .04, "door", 2.08)
+    q.plain_window((edge, back), (-edge, back), edge + .3, .9, storey + .85, height=1.25)
+    q.rail((edge, line - .05), (1.55, line - .05), storey)
+    q.rail((-1.55, line - .05), (-edge, line - .05), storey)
+    # Up from the lawn to a landing, then three more steps to the doors
+    count, short = 14, 3
+    rise = storey / count
+    land, y1, foot = storey - short * rise, 7.1, 9.85
+    q.flight(-.9, .3, foot, y1, 0, land)
+    q.deck(-.95, .95, back, y1, land, thick=.25)
+    for i in range(6):                                       # balusters down both sides, the first a post
+        y, wide = foot - .05 + (y1 - foot + .1) * i / 5, .035 if i in (0, 5) else .014
+        z = land * (foot - y) / (foot - y1)
+        for x, out in ((-.9, -1), (.3, 1)):
+            post = [(x, y + wide, z), (x, y - wide, z), (x, y - wide, z + .9), (x, y + wide, z + .9)]
+            q.face("rail", post if out > 0 else post[::-1])
+    q.rail((.95, y1 - .03), (.3, y1 - .03), land)
+    x, run = -.7, .28
+    for i in range(short):
+        z, X = land + rise * i, x - run
+        q.face("step", [(x, y1, z), (x, back, z), (x, back, z + rise), (x, y1, z + rise)])
+        q.face("deck", [(X, back, z + rise), (x, back, z + rise), (x, y1, z + rise), (X, y1, z + rise)])
+        x = X
+    x0, z0 = -.7, land
+    q.face("rail", [(x0, y1, z0 - .22), (x, y1, storey - .22), (x, y1, storey + .02), (x0, y1, z0 + .02)][::-1])
+    q.face("rail", [(x0, y1, z0 + .86), (x, y1, storey + .86), (x, y1, storey + .94), (x0, y1, z0 + .94)][::-1])
+    q.face("shade", [(x0, back, z0 - .22), (x0, y1, z0 - .22), (x, y1, storey - .22), (x, back, storey - .22)][::-1])
+    q.face("deck", [(-1.0, foot, .12), (.4, foot, .12), (.4, foot + .3, .12), (-1.0, foot + .3, .12)])       # foot block
+    for a, b in (((.4, foot + .3), (-1.0, foot + .3)), ((-1.0, foot + .3), (-1.0, foot)), ((.4, foot), (.4, foot + .3))):
+        q.wall(a, b, BASE, .12, "stucco", 5.4)
+    block_solid(q, -.9, .3, y1, foot - .3, BASE + .4, 1.6)
 
 
 def square(m):
@@ -1534,10 +1609,13 @@ def square(m):
         for sy in (1, -1):
             q = Quarter(m, place, sx, sy)
             square_quarter(q)
-            for p, out in [((6.8, 9.45), (6.8, 10.45))] + ([((12.2, 5.2), (13.2, 5.2))] if sx == sy else []):
+            for p, out in [((8.6, 9.45), (8.6, 10.45))] + ([((12.2, 5.2), (13.2, 5.2))] if sx == sy else []):
                 p, out = q.at(*p), q.at(*out)
-                signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(2.9), .9)])
-    offset_passage(Quarter(m, place, 1, 1), Quarter(m, place, 1, -1), 2.1, 7.85, 2.7, 6.7, -.6)
+                signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(3.6), .9)])
+    for turn in (1, -1):
+        q = Quarter(m, place, turn, turn)
+        q.pickets = .6
+        square_stairs(q, 2.65, 5.2)
 
 
 def dutch(q, x, half, crown, pitch, inner=None):

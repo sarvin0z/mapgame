@@ -323,3 +323,15 @@ Berkner rough concrete; Green Hall and Library concrete; Founders panels; Scienc
 19. Anything marked unverified by then
 
 Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so originals are never published.
+
+## 2026-12-26: lettering, Student Union, village buildings 2, 5, 10 and 11
+
+**Lettering.** The owner wants no lettering fixed straight to a building; this replaces the earlier "signs as in life" decision. `LETTERING` in `blender/atlas_buildings.py` is off. Signs, screens and banners keep theirs (`sign=True` in `Forms.letters`): the engineering complex sign, the Jindal name wall, the Facilities Management sign wall, the ESPORTS screen and the O'Donnell banner. Lawn name signs and village building numbers stay.
+
+**Student Union.** `union_arcade` and `union_platform` in `blender/campus_landmarks.py`: the covered arcade on the mall side (owner's photo 18), the platform outside the Starbucks and Comets LANding, its railed walk, and stairs on both sides. The arcade floor is level at -4.1 m (`TERRAIN_EDITS` in `sceneEdits.ts`; keep `UNION_FLOOR` in step with it). Unverified: arcade door positions, table counts, the roof's south tip and stair riser counts.
+
+**Glass and the four quick rebuilds.** Student Services Building and its addition, Davidson-Gundy Alumni Center, Recreation Center West and Synergy Park North have dark glass like the Activity Center. Unverified: the sides without photos.
+
+**Village 2, 5, 10 and 11.** `square_wing` and `square_stairs` in `blender/campus_village.py`, from the owner's photos 1 and 2 of Building 11's north side. Both bays beside the stair have a wide window, and a door in the side of the wing next to the balcony (owner). Unverified: the south side of 11 and all of 2, 5 and 10 (their outlines match 11 to 93-97 %). Hedges are left out.
+
+**Photo locations.** The owner is filling in the Google Doc "Photo locations to confirm". Confirmed so far: photos 20 to 23 are the stairs beside Founders at (155, 180) to (155, 194); photos 35 and 36 are the tower and bent skybridge the owner marked in a screenshot. Neither is modelled yet.

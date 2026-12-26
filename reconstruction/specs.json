@@ -6372,6 +6372,21 @@
               "stairs": false,
               "finish": 0.06,
               "tile": "concrete"
+            },
+            {
+              "point": [
+                372.7,
+                27.75
+              ],
+              "normal": [
+                1,
+                0
+              ],
+              "width": 2.0,
+              "run": 3.0,
+              "stairs": false,
+              "finish": 0.06,
+              "tile": "concrete"
             }
           ]
         }
@@ -8042,7 +8057,7 @@
             {
               "point": [
                 -455.22,
-                481.6
+                482.7
               ],
               "normal": [
                 0,
@@ -9010,7 +9025,7 @@
       "recipe": {
         "atlasModel": {
           "form": "student_services",
-          "atlasFamily": "concrete_core",
+          "atlasFamily": "engineering",
           "atlasSize": 2048,
           "access": [
             {
@@ -9026,7 +9041,7 @@
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
-              "tile": "paving"
+              "tile": "concrete"
             },
             {
               "point": [
@@ -9041,7 +9056,7 @@
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
-              "tile": "paving"
+              "tile": "concrete"
             },
             {
               "point": [
@@ -9056,7 +9071,7 @@
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
-              "tile": "paving"
+              "tile": "concrete"
             },
             {
               "point": [
@@ -9071,7 +9086,7 @@
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
-              "tile": "paving"
+              "tile": "concrete"
             }
           ]
         }
