@@ -32,7 +32,8 @@ Buildings 14 and 22 (`offset`): their average in the scan. Two storeys; two equa
 by 180 degrees, meet at an open passage where the mapped footpath crosses. No photo is known.
 
 Buildings 2, 5, 10 and 11 (`square`): their average in the scan, the same in all four quarters. Two storeys; a long
-ridge with gabled ends, a wide gabled wing at each corner and a smaller gabled bay before it. No photo is known.
+ridge whose ends stand above the wings as plain gabled boxes, a wide gabled wing at each corner and a smaller gabled
+bay before it. The village aerial (reference 21, right edge) shows one end; the long sides have no photo.
 
 One quarter is drawn in building coordinates (x along the ridge, y towards the front, metres from
 the centre) and mirrored. Heights are above the ground floor.
@@ -146,6 +147,39 @@ class Quarter:
             for j in range(rows):
                 self.face("shingle", [mix(mix(a, b, s / columns), mix(d, c, s / columns), t / rows)
                                       for s, t in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))])
+
+    def shingles(self, axis, points, along=4.6, up=4.4):
+        """Flat roof piece with shingles at real scale. `axis` is the one its eave runs on (0 = x, 1 = y)."""
+        run = max(points, key=lambda p: p[2]), min(points, key=lambda p: p[2])
+        across = run[1][1 - axis] - run[0][1 - axis]
+        steep = math.hypot(1, (run[0][2] - run[1][2]) / across) * (1 if across < 0 else -1)
+        flat = [(p[axis] / along, p[1 - axis] * steep / up, p) for p in points]
+
+        def cut(shape, k, at, sign):                         # the part of a polygon on one side of a line
+            out = []
+            for i, b in enumerate(shape):
+                a = shape[i - 1]
+                da, db = (a[k] - at) * sign, (b[k] - at) * sign
+                if da * db < 0:
+                    t = da / (da - db)
+                    out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+                                tuple(m + (n - m) * t for m, n in zip(a[2], b[2]))))
+                if db >= 0:
+                    out.append(b)
+            return out
+
+        lo = [min(f[k] for f in flat) for k in (0, 1)]
+        count = [max(1, math.ceil(max(f[k] for f in flat) - lo[k] - .02)) for k in (0, 1)]
+        for i in range(count[0]):
+            for j in range(count[1]):
+                piece = flat
+                for k, n in ((0, i), (1, j)):
+                    piece = cut(piece, k, lo[k] + n, 1)
+                    if n < count[k] - 1:
+                        piece = cut(piece, k, lo[k] + n + 1, -1)
+                if len(piece) > 2:
+                    self.face("shingle", [f[2] for f in piece],
+                              [(min(1, max(0, f[0] - lo[0] - i)), min(1, max(0, f[1] - lo[1] - j))) for f in piece])
 
     def eave(self, a, b, inward, drop=.2):
         """Fascia below an eave, and the soffit back to the wall."""
@@ -582,11 +616,12 @@ def balconies(q, x0, x1, front, back, door, window=None, storey=3.0, top=9.15, o
         q.wall((x1 - .35, front + .02), (x1 - .35, front - .35), BASE, beam, "stucco", 12)
 
 
-def gable(q, x, half, z, slope, y0, y1, tile, vent=0, base=None, size=4.0, both=True, top=9.15):
+def gable(q, x, half, z, slope, y0, y1, tile, vent=0, base=None, size=4.0, both=True, top=9.15, roof=True):
     """Roof with its ridge along y at x, a gable face 30 cm behind y1, and rake boards."""
     low, face = z - slope * half, y1 - .3
-    q.roof((x + half, y1, low), (x + half, y0, low), (x, y0, z), (x, y1, z), 1, 2)
-    if both:
+    if roof:
+        q.roof((x + half, y1, low), (x + half, y0, low), (x, y0, z), (x, y1, z), 1, 2)
+    if both and roof:
         q.roof((x - half, y0, low), (x - half, y1, low), (x, y1, z), (x, y0, z), 1, 2)
     inner = half - .35 if base is None else (z - base) / slope
     foot = z - slope * inner
@@ -1443,32 +1478,33 @@ def square_quarter(q):
     balconies(q, 9.3, 11.3, 8.08, 6.5, 10.3, storey=storey, top=top, floors=2)
     brick((11.3, 8.1), (11.3, 6.5))
     brick((12.2, 8.1), (11.3, 8.1))
-    # End
-    stucco((12.2, 0), (12.2, 2.6))
-    plain((12.2, 0), (12.2, 2.6), 1.3)
-    q.windows((12.2, 2.6), (12.2, 8.1), BASE, top, "brick", [(.8, 1.9), (3.4, 4.5)], **sunk)
+    # End: brick with two columns of windows towards each corner, as in an aerial photo
+    q.windows((12.2, 0), (12.2, 8.1), BASE, top, "brick", [(3.55, 4.55), (6.7, 7.7)], **sunk)
 
     # Long roof: its end stands above the wings as a gable
     wing = lambda x: 9.3 - .95 * abs(x - 8.3)
     v = lambda x, y: (x, y, main(y))
-    q.roof(v(4.15, 8.4), v(0, 8.4), v(0, 0), v(4.15, 0), 1, 2)
-    q.roof(v(4.15, 8.4), v(4.15, 0), v(8.3, 0), v(8.3, 1.56))
-    q.face("shingle", [v(8.87, 2.5), v(8.3, 1.56), v(8.3, 0), v(8.87, 0)], [(.15, 0), (0, .35), (0, 1), (.15, 1)])
-    q.face("shingle", [v(11.7, 2.5), v(8.87, 2.5), v(8.87, 0), v(11.7, 0)], [(0, 0), (.7, 0), (.7, .75), (0, .75)])
+    q.shingles(0, [v(4.15, 8.4), v(0, 8.4), v(0, 0), v(8.3, 0), v(8.3, 1.56)])
+    q.shingles(0, [v(11.7, 2.5), v(8.87, 2.5), v(8.3, 1.56), v(8.3, 0), v(11.7, 0)])
     low = wing(11.4)
     q.face("stucco", [(11.4, 0, low), (11.4, 2.45, low), (11.4, 2.45, main(2.45) - .05), (11.4, 0, main(0) - .05)],
            [(0, 0), (.45, 0), (.45, .44), (0, .71)])
     q.face("stucco", [(11.4, 2.45, low), (8.87, 2.45, main(2.5)), (11.4, 2.45, main(2.5))], [(0, 0), (.47, .44), (0, .44)])
     rake(q, main, 11.7, 0, 2.5, 1)
-    if q.sy > 0:                                         # attic vent in the end gable
-        q.plain_window((11.4, -1), (11.4, 1), 1, .8, 7.6, "louvre", height=.8)
     q.eave(v(11.7, 2.5), v(8.87, 2.5), (0, -.05), drop=.15)
     q.eave(v(4.15, 8.4), v(0, 8.4), (0, -.55))
 
     # Wing and bay
-    gable(q, 8.3, 4.4, 9.3, .95, 0, 8.4, "stucco", .3, size=5.4, top=top)
+    gable(q, 8.3, 4.4, 9.3, .95, 0, 8.4, "stucco", .3, size=5.4, top=top, roof=False)
+    w = lambda x, y: (x, y, wing(x))
+    q.shingles(1, [w(12.7, 8.4), w(12.7, 0), w(11.4, 0), w(11.4, 2.45), w(8.87, 2.45), w(8.3, 1.56), w(8.3, 8.4)])
+    q.shingles(1, [w(4.15, 8.4), w(8.3, 8.4), w(8.3, 1.56)])
     q.eave((12.7, 0, wing(12.7)), (12.7, 8.4, wing(12.7)), (-.5, 0))
-    gable(q, 6.8, 2.7, 7.95, 1.0, 8.0, 9.75, "stucco", .26, size=5.4, top=top)
+    gable(q, 6.8, 2.7, 7.95, 1.0, 8.0, 9.75, "stucco", .26, size=5.4, top=top, roof=False)
+    for x in (9.5, 4.1):
+        a, b = (x, 9.75, 5.25), (x, 8.05, 5.25)
+        c, d = (6.8, 8.05, 7.95), (6.8, 9.75, 7.95)
+        q.shingles(1, [a, b, c, d] if x > 6.8 else [b, a, d, c])
     q.eave((9.5, 8.1, 5.25), (9.5, 9.75, 5.25), (-.35, 0))
     q.eave((4.1, 9.75, 5.25), (4.1, 8.1, 5.25), (.35, 0))
 
