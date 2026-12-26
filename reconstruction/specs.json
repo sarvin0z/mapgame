@@ -29354,24 +29354,24 @@
         ]
       ],
       "holes": [],
-      "h": 5.8,
+      "h": 6.29,
       "levels": 1,
       "recipe": {
         "atlasModel": {
-          "form": "village_clubhouse",
+          "form": "village_club",
           "atlasFamily": "university_village",
           "atlasSize": 1024,
           "access": [
             {
               "point": [
-                -472.93,
-                54.18
+                -470.67,
+                53.58
               ],
               "normal": [
-                0.85939,
-                -0.511321
+                0.854459,
+                -0.519519
               ],
-              "width": 1.95,
+              "width": 3.4,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29394,8 +29394,12 @@
             }
           ],
           "lift": 0.08,
-          "eave": 3.0,
-          "ridge": 5.8
+          "club": "phase_4",
+          "place": [
+            -478.5,
+            61.5,
+            -31.3
+          ]
         }
       },
       "priority": 80

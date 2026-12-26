@@ -36,6 +36,8 @@ Buildings 2, 5, 10 and 11 (`square`): their average in the scan, the same in all
 ridge whose ends stand above the wings as plain gabled boxes, a wide gabled wing at each corner and a smaller gabled
 bay before it. The village aerial (reference 21, right edge) shows one end; the long sides have no photo.
 
+Clubhouses (`club_...`): one storey, each drawn on its own from its photo and the scan.
+
 One quarter is drawn in building coordinates (x along the ridge, y towards the front, metres from
 the centre) and mirrored. Heights are above the ground floor.
 """
@@ -1694,7 +1696,208 @@ def twin(m):
                 signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(2.9), .9)])
 
 
+def club_frame(q, a, b):
+    """Point t metres along the wall a to b and `out` metres in front of it."""
+    length = math.dist(a, b)
+    u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+    return lambda t, out=0: (a[0] + u[0] * t + u[1] * out, a[1] + u[1] * t - u[0] * out)
+
+
+def club_gable(q, a, b, low, peak, tile, foot, vent=.3, over=.4, reach=.4):
+    """Gable end over the wall a to b, centred on it, with rake boards. `low` is the roof height `reach` beyond the wall."""
+    length = math.dist(a, b)
+    at, mid = club_frame(q, a, b), length / 2
+    slope = (peak - low) / (mid + reach)
+    z = lambda t: peak - slope * abs(t - mid) - .04
+    size = 2.9 if tile == "brick" else 5.4
+    cuts = sorted({0, mid, length, *(size * i for i in range(1, math.ceil(length / size)))})
+    for t0, t1 in zip(cuts, cuts[1:]):                       # one piece per tile width, at the wall's own scale
+        n = math.floor((t0 + t1) / 2 / size)
+        piece = [p for p in ((t0, foot), (t1, foot), (t1, z(t1)), (t0, z(t0))) if p[1] >= foot]
+        q.face(tile, [(*at(t), h) for t, h in piece], [(t / size - n, min(1, (h - foot) / size)) for t, h in piece])
+    for t0, t1, h0, h1 in ((-reach, mid, low, peak), (mid, length + reach, peak, low)):
+        p, r = at(t0, over), at(t1, over)
+        q.face("trim", [(*p, h0 - .24), (*r, h1 - .24), (*r, h1), (*p, h0)])
+        q.face("soffit", [(*at(t0), h0 - .24), (*at(t1), h1 - .24), (*r, h1 - .24), (*p, h0 - .24)])
+    if vent:
+        ring = [(math.cos(i * math.tau / 10), math.sin(i * math.tau / 10)) for i in range(10)]
+        for finish, r, out in (("ring", vent * 1.3, .05), ("louvre", vent, .07)):
+            q.face(finish, [(*at(mid + r * c, out), peak - 2.9 * vent + r * s) for c, s in ring],
+                   [(.5 + .5 * c, .5 + .5 * s) for c, s in ring])
+
+
+def club_post(q, a, b, t, z0, z1, wide=.09, out=.09):
+    """Downpipe on the wall a to b."""
+    at = club_frame(q, a, b)
+    for (t0, d0), (t1, d1) in (((-wide, 0), (-wide, out)), ((-wide, out), (wide, out)), ((wide, out), (wide, 0))):
+        p, r = at(t + t0 / 2, d0), at(t + t1 / 2, d1)
+        q.face("trim", [(*p, z0), (*r, z0), (*r, z1), (*p, z1)])
+
+
+def club_door(q, a, b, t, width, tile="door", height=2.15):
+    """Door in a raised frame."""
+    at = club_frame(q, a, b)
+    for grow, out, finish in ((.11, .04, "trim"), (0, .07, tile)):
+        p, r = at(t - width / 2 - grow, out), at(t + width / 2 + grow, out)
+        q.face(finish, [(*p, .03), (*r, .03), (*r, height + grow), (*p, height + grow)])
+
+
+def club_lamp(q, a, b, t, z=2.2):
+    """Small wall lamp, as beside the doors in the photo."""
+    at = club_frame(q, a, b)
+    l, r, L, R = at(t - .09), at(t + .09), at(t - .09, .16), at(t + .09, .16)
+    for p, s in ((L, R), (l, L), (R, r)):
+        q.face("rail", [(*p, z), (*s, z), (*s, z + .26), (*p, z + .26)])
+    q.face("rail", [(*L, z + .26), (*R, z + .26), (*r, z + .26), (*l, z + .26)])
+
+
+def club_phase_4(m):
+    """Phase 4 Clubhouse. The pool side is web photo 103, confirmed by the owner; the roof is the laser scan's.
+
+    x runs across the building and y along it; the pool lies at -x. A hipped main roof has gables to the east
+    and south, a lower gabled wing to the north, and on the pool side a brick gable (north) and an open
+    gabled porch on brick piers. The north, east and south walls are in no photo: their doors are the mapped
+    entrances and their windows are unverified.
+    """
+    q = Quarter(m, m.recipe["place"], 1, 1)
+    q.pickets = .16
+    top, low = 2.62, 2.6                                     # wall top and roof edge
+    brick = lambda a, b, z0=BASE, z1=top, **k: q.wall(a, b, z0, z1, "brick", 2.9, **k)
+    glazed = lambda a, b, *spans: q.windows(a, b, BASE, top, "brick", spans, size=2.9, sill=.72, head=2.2, storey=3, floors=1)
+
+    # Main roof: one long west slope, the raised middle with its hips, and the east and south wings
+    N, C, X, S = (-1.06, 4.745), (1.75, .3, 6.29), (3.4, -1.15, 5.4), (3.4, -5.56, 5.4)
+    hip, end, west = (1.75, -3.94, 6.29), (-1.06, 2.81, N[1]), -4.96
+    q.shingles(1, [(west, 11.75, low), (west, -10.65, low), hip, C, end, (N[0], 11.75, N[1])])
+    q.shingles(1, [(2.84, 6.3, low), (2.84, 11.75, low), (N[0], 11.75, N[1]), end])
+    q.shingles(0, [(8.96, 6.3, low), (2.84, 6.3, low), end, C, (8.96, .3, C[2])])
+    q.shingles(0, [(7.77, -5.7, low), (8.96, -5.7, low), (8.96, .3, C[2]), C, X])
+    q.shingles(1, [X, C, hip, S])
+    q.shingles(0, [(west, -10.65, low), (-.97, -10.65, low), S, hip])
+    q.shingles(1, [(7.77, -10.65, low), (7.77, -5.7, low), X, (3.4, -10.65, X[2])])
+    q.shingles(1, [(-.97, -10.65, low), (3.4, -10.65, X[2]), S])
+
+    # Roofs of the two gables on the pool side, running back into the west slope
+    def wing(x, y, half, peak, front=None):
+        back = west + (peak - low) / .55
+        q.shingles(0, [(west, y + half, low), (x, y + half, low), (x, y, peak), (back, y, peak)])
+        q.shingles(0, [(x, y - half, low), (west, y - half, low), (back, y, peak), (x, y, peak)])
+        q.eave((west, y + half, low), (x, y + half, low), (0, -.35))
+        q.eave((x, y - half, low), (west, y - half, low), (0, .35))
+    wing(-7.5, 8.46, 3.29, 4.3)
+    wing(-6.2, -6.5, 2.2, 4.12)
+
+    # Eaves with their gutters
+    for a, b, inward in (((west, 5.17), (west, -4.3), (.39, 0)), ((west, -8.7), (west, -10.65), (.39, 0)),
+                         ((2.84, 6.3), (2.84, 11.75), (-.41, 0)), ((8.96, 6.3), (2.84, 6.3), (0, -.4)),
+                         ((7.77, -5.7), (8.96, -5.7), (0, .37)), ((7.77, -10.65), (7.77, -5.7), (-.4, 0)),
+                         ((west, -10.65), (-.97, -10.65), (0, .4))):
+        q.eave((*a, low), (*b, low), inward)
+
+    # Pool side, north to south
+    door, side = (-7.1, 11.35), (-7.1, 5.58)
+    brick(door, side)
+    club_gable(q, door, side, low, 4.3, "brick", top, vent=0)
+    club_door(q, door, side, 2.3, 1.05, "shade")
+    club_lamp(q, door, side, 3.35, 1.62)
+    club_lamp(q, door, side, 2.3, 2.42)
+    brick(side, (-4.57, 5.58))
+    long = (-4.57, 5.58), (-4.57, -4.4)
+    glazed(*long, (2.6, 3.8))
+    club_door(q, *long, 8.55, 1.0, "slider")
+    club_post(q, *long, .16, 0, 2.45)
+
+    # Porch: brick piers under a stucco gable, open to the front and the north
+    def pier(x0, x1, y0, y1):
+        for a, b in (((x0, y1), (x0, y0)), ((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1))):
+            brick(a, b, z1=2.4)
+        block_solid(q, x0, x1, y0, y1, BASE + .4, top)
+    front, inner, l, r = -5.8, -3.3, -8.65, -4.35
+    pier(front, front + .7, -5.25, r)
+    pier(front, front + .7, l, l + .9)
+    brick((-4.57, l), (-4.57, -10.25))
+    brick((front + .7, l), (-4.57, l))
+    brick((-4.57, r), (inner, r))
+    brick((inner, r), (inner, l))
+    brick((inner, l), (-4.57, l))
+    brick((-4.57, l), (front + .7, l), z1=2.38)
+    club_door(q, (inner, r), (inner, l), 1.5, 1.7, "slider")
+    club_gable(q, (front, r), (front, l), low, 4.12, "stucco", 2.38, vent=.27, reach=.05)
+    q.face("trim", [(front - .03, r, 2.34), (front - .03, l, 2.34), (front - .03, l, 2.5), (front - .03, r, 2.5)])
+    q.face("soffit", [(front, l, 2.38), (front, r, 2.38), (inner, r, 2.38), (inner, l, 2.38)])
+    q.wall((-4.57, r), (front, r), 2.38, top, "stucco", 5.4)
+    q.deck(front, inner, l, r, 0, thick=1.4, under=False)
+    q.face("trim", [(front, r, -1.4), (front, l, -1.4), (front, l, .02), (front, r, .02)])
+    q.rail((front + .3, -5.25), (front + .3, l + .9), 0, 1.25)
+    club_lamp(q, (front, r), (front, l), .45, 1.95)
+    club_lamp(q, (front, r), (front, l), 3.85, 1.95)
+
+    # South: the hip corner and the south gable
+    south = (-4.57, -10.25), (7.37, -10.25)
+    glazed(*south, (1.4, 2.6), (5.9, 7.3), (8.7, 10.1))
+    club_gable(q, (-.57, -10.25), (7.37, -10.25), low, X[2], "stucco", top)
+    club_post(q, *south, .16, 0, 2.45)
+
+    # East: the entrance under the main gable
+    glazed((7.37, -10.25), (7.37, -5.33), (1.7, 3.1))
+    brick((7.37, -5.33), (8.56, -5.33))
+    east = (8.56, -5.33), (8.56, 5.93)
+    glazed(*east, (4.9, 6.3), (7.6, 9.0))
+    club_door(q, *east, 1.97, 1.8, "slider")
+    club_gable(q, *east, low, C[2], "stucco", top, vent=.36)
+    club_post(q, *east, 11.1, 0, 2.45)
+    glazed((8.56, 5.93), (2.43, 5.93), (1.3, 2.5), (3.9, 5.1))
+
+    # East porch: the scan's gable over the mapped canopy; its piers repeat the pool porch
+    edge, y, half, peak = 10.8, -2.7, 2.6, 4.4
+    for y0, y1 in ((y - half, y - half + .8), (y + half - .8, y + half)):
+        pier(edge - .8, edge, y0, y1)
+    q.shingles(0, [(edge + .4, y + half + .35, low), (8.5, y + half + .35, low), (8.5, y, peak), (edge + .4, y, peak)])
+    q.shingles(0, [(8.5, y - half - .35, low), (edge + .4, y - half - .35, low), (edge + .4, y, peak), (8.5, y, peak)])
+    q.eave((edge + .4, y + half + .35, low), (8.56, y + half + .35, low), (0, -.35))
+    q.eave((8.56, y - half - .35, low), (edge + .4, y - half - .35, low), (0, .35))
+    club_gable(q, (edge, y - half), (edge, y + half), low, peak, "stucco", 2.38, reach=.35)
+    for a, b in (((8.56, y - half), (edge, y - half)), ((edge, y + half), (8.56, y + half))):
+        q.wall(a, b, 2.38, top, "stucco", 5.4)
+    q.face("soffit", [(8.56, y + half, 2.38), (edge, y + half, 2.38), (edge, y - half, 2.38), (8.56, y - half, 2.38)])
+    q.deck(8.56, edge, y - half, y + half, .03, thick=1.4, under=False, ends=(1,))
+    q.face("trim", [(8.56, y - half, -1.4), (edge, y - half, -1.4), (edge, y - half, .05), (8.56, y - half, .05)])
+    m.solids["paving"].append([[*q.at(*p), .05] for p in ((8.56, y - half), (edge, y - half), (edge, y + half), (8.56, y + half))])
+    club_lamp(q, (edge, y - half), (edge, y + half), .4, 1.95)
+    club_lamp(q, (edge, y - half), (edge, y + half), 4.8, 1.95)
+
+    # North wing
+    glazed((2.43, 5.93), (2.43, 11.35), (2.1, 3.3))
+    north = (2.43, 11.35), (-4.57, 11.35)
+    glazed(*north, (1.0, 2.2), (5.5, 6.7))
+    club_door(q, *north, 4.15, 1.8, "slider")
+    club_gable(q, *north, low, N[1], "stucco", top)
+    brick(north[1], door)
+
+    # Vents and pipes on the west slope, as in the photo
+    slope = lambda x: low + .55 * (x - west)
+    for x, y, r, h in ((-1.2, 1.6, .06, .5), (-2.3, 3.4, .06, .4), (.4, -1.2, .17, .22), (-1.6, -2.6, .06, .4)):
+        z0, z1 = slope(x - r) - .02, slope(x + r) + h
+        ring = [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            q.face("rail", [(*a, z0), (*b, z0), (*b, z1), (*a, z1)])
+        q.face("rail", [(*p, z1) for p in ring])
+
+    for cfg in m.recipe.get("access", []):
+        m.access(cfg)
+    foot = BASE + .4
+    for box in ((-4.57, 2.43, 5.93, 11.35), (-7.1, -4.57, 5.58, 11.35), (-4.57, 8.56, r, 5.93), (inner, 7.37, l, r),
+                (-4.57, 7.37, -10.25, l), (7.37, 8.56, -5.33, r)):
+        block_solid(q, *box, foot, top)
+    block_solid(q, front + .25, front + .35, l + .9, -5.25, foot, 1.25)
+
+
+def clubhouse(m):
+    {"phase_4": club_phase_4}[m.recipe["club"]](m)
+
+
 FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions,
          "village_gabled": gabled, "village_steep": steep,
          "village_tall": tall, "village_compact": compact,
-         "village_offset": offset, "village_square": square, "village_twin": twin}
+         "village_offset": offset, "village_square": square, "village_twin": twin,
+         "village_club": clubhouse}
