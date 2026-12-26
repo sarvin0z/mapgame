@@ -536,7 +536,8 @@ export function signTexture(kind: 'stop' | 'yield') {
 
 /**
  * Rutford Avenue's promenade paving (reference photo of Sirius Hall): 2.4 m bands of warm
- * concrete and grey concrete straight across the walk. One repeat is 4.8 m along it.
+ * concrete and grey concrete straight across the walk. One repeat is 4.8 m along it. No joints
+ * run along it (owner).
  */
 export function promenadeTexture() {
   seed = 53;
@@ -545,7 +546,6 @@ export function promenadeTexture() {
     g.fillStyle = 'rgba(128,124,116,0.72)'; g.fillRect(0, h / 2, w, h / 2);
     g.fillStyle = 'rgba(70,62,52,0.3)';
     for (const y of [0, h / 2]) g.fillRect(0, y, w, 1);
-    for (const x of [0, w / 2]) g.fillRect(x, 0, 1, h);
   });
 }
 

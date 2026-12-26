@@ -1098,10 +1098,19 @@ export function* batchByMaterial(g: THREE.Group): Generator<void, void, void> {
   });
   const parts: THREE.Mesh[][] = [];
   for (const list of buckets.values()) {
+    // Village models go into smaller meshes, split by place and not by list order, so that each
+    // covers one part of the chunk: it leaves the view, and drops its thin parts, sooner.
+    const thinned = list.some(m => m.userData.thin !== undefined), limit = thinned ? 12000 : 24000;
+    if (thinned) {
+      const at = (m: THREE.Mesh, k: 12 | 14) => m.matrixWorld.elements[k];
+      const spread = (k: 12 | 14) => Math.max(...list.map(m => at(m, k))) - Math.min(...list.map(m => at(m, k)));
+      const axis = spread(12) > spread(14) ? 12 : 14;
+      list.sort((a, b) => at(a, axis) - at(b, axis));
+    }
     let cur: THREE.Mesh[] = [], verts = 0;
     for (const m of list) {
       const n = m.geometry.attributes.position.count;
-      if (cur.length && verts + n > 24000) { parts.push(cur); cur = []; verts = 0; }
+      if (cur.length && verts + n > limit) { parts.push(cur); cur = []; verts = 0; }
       cur.push(m); verts += n;
     }
     if (cur.length) parts.push(cur);

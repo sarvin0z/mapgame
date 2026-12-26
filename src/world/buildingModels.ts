@@ -36,7 +36,7 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
         if (!m.isMesh || Array.isArray(m.material)) return;
         m.castShadow = m.receiveShadow = true;
         m.userData.shared = true;
-        if (slug.startsWith('university_village_')) thinPartsLast(m);
+        if (/^(university_village|phase_\d)_/.test(slug)) thinPartsLast(m);
         const mat = m.material as THREE.MeshStandardMaterial;
         const atlas = mat.name.startsWith('CampusAtlas_');
         const glazing = mat.name.startsWith('CampusAtlas_glass');
@@ -103,15 +103,19 @@ export function thinPartsLast(m: THREE.Mesh) {
   m.userData.thin = [parts[0].length, parts[0].length + parts[1].length];
 }
 
-/** Draws the buildings under `g` (a chunk's), `d` metres away, without the parts too thin to see from there. */
-export function showThinParts(g: THREE.Group, d: number) {
-  const level = THIN.filter(t => d < t.range).length;
+/** Draws the buildings under `g` (a chunk's) without the parts too thin to see from map point (fx, fy). */
+export function showThinParts(g: THREE.Group, fx: number, fy: number) {
   if (!g.userData.thinMeshes) {
     const list: THREE.Mesh[] = [];
     g.traverse(o => { if (o.userData.thin !== undefined) list.push(o as THREE.Mesh); });
     g.userData.thinMeshes = list;
   }
-  for (const m of g.userData.thinMeshes as THREE.Mesh[]) m.geometry.setDrawRange(0, m.userData.thin[level] ?? Infinity);
+  for (const m of g.userData.thinMeshes as THREE.Mesh[]) {
+    // Measured to the buildings themselves: a chunk is 200 m wide, so its own distance says little.
+    const box: THREE.Box3 = m.userData.reachBox ??= new THREE.Box3().setFromObject(m);
+    const d = Math.hypot(Math.max(box.min.x - fx, 0, fx - box.max.x), Math.max(box.min.z + fy, 0, -fy - box.max.z));
+    m.geometry.setDrawRange(0, m.userData.thin[THIN.filter(t => d < t.range).length] ?? Infinity);
+  }
 }
 
 function campusMaterial(material: THREE.MeshStandardMaterial): THREE.Material {
