@@ -72,6 +72,9 @@ export class PhysicsWorld {
     }
   }
 
+  /** True while some chunks in range do not have all their colliders yet. */
+  get busy() { return this.pending.length > 0; }
+
   /** Adds/removes chunk colliders so only chunks near `x, z` (world coords) are simulated. */
   stream(x: number, z: number) {
     const fx = x, fy = -z;

@@ -254,6 +254,32 @@ export class RouteChallenge {
     return { pts: [...r.pts, q], length: r.length + Math.hypot(q[0] - end[0], q[1] - end[1]) };
   }
 
+  /**
+   * Places a cart teleported to `d` could be put, nearest the destination's reference point
+   * first: every 2 m along the walks and roads around it, lined up with that way and facing
+   * whichever end leads more toward the destination. The caller takes the first that is clear.
+   */
+  arrivalPoses(d: Destination, reach = 80): { p: Pt; dir: Pt }[] {
+    const at = d.target, ring = d.outlines[0];
+    const mid: Pt = [ring.reduce((t, a) => t + a[0], 0) / ring.length, ring.reduce((t, a) => t + a[1], 0) / ring.length];
+    const near = (p: Pt) => Math.hypot(p[0] - at[0], p[1] - at[1]);
+    const out: { p: Pt; dir: Pt; far: number }[] = [];
+    for (const i of this.graph.nodesNear([at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach], p => near(p) <= reach)) {
+      const a = this.graph.pts[i];
+      for (const e of this.graph.adj[i]) {
+        const b = this.graph.pts[e.to], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (!L) continue;
+        for (let s = 0; s < L; s += 2) {
+          const p: Pt = [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L];
+          if (this.graph.solidAt(p)) continue;
+          const sign = (b[0] - a[0]) * (mid[0] - p[0]) + (b[1] - a[1]) * (mid[1] - p[1]) < 0 ? -1 : 1;
+          out.push({ p, dir: [sign * (b[0] - a[0]) / L, sign * (b[1] - a[1]) / L], far: near(p) });
+        }
+      }
+    }
+    return out.sort((a, b) => a.far - b.far).map(({ p, dir }) => ({ p, dir }));
+  }
+
   /** Where the straight pull-up from network point p enters the arrival zone (null when p is already in it). */
   private approachPoint(d: Destination, p: Pt): Pt | null {
     if (this.distanceTo(d, p) <= ARRIVAL_M - 1) return null;

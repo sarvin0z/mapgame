@@ -27,6 +27,14 @@ describe('navigation graph', () => {
     const r = g.route(g.nearest([0, 0]), g.nearest([100, 100]))!;
     expect(r.length).toBeCloseTo(200, 3); // around the L; the stairs are not used
   });
+  it('puts a teleported cart on the destination reference point, lined up with the way there', () => {
+    const rc = new RouteChallenge(campus(true), [0, 0], () => true);
+    const d = rc.destinations.find(x => x.name === 'Target Hall')!;
+    const poses = rc.arrivalPoses(d);
+    expect(poses[0].p).toEqual(d.target);
+    expect(Math.hypot(...poses[0].dir)).toBeCloseTo(1, 6);
+    expect(poses.every(q => !rc.graph.solidAt(q.p))).toBe(true);
+  });
   it('never routes a walk through a solid building, and ends routes inside the arrival zone', () => {
     const data = campus(true);
     // A building straddling the diagonal walk: the route must go around by road instead.

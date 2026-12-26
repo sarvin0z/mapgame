@@ -14,6 +14,7 @@ import { buildLandmarks, prepareNameSigns } from './world/landmarks.ts';
 import { buildWorldContext, cleanChunks, findSpawn } from './world/context.ts';
 import { destinationPhotos } from './graphics/destinationPhoto.ts';
 import { loader, loading, setLoading } from './ui/loader.ts';
+import { TravelScreen } from './ui/travelScreen.ts';
 import { distToPolyline as distToLine } from './world/spatial.ts';
 import { WorldStreamer } from './world/worldStreamer.ts';
 import type { Pt } from './world/campusData.ts';
@@ -212,27 +213,70 @@ async function main() {
   const lastVel = new THREE.Vector3(), lastPos = new THREE.Vector3();
   let bumpCooldown = 0;
   let settingsRestored = false;
+  const travel = new TravelScreen();
+  /**
+   * Moves the cart with `place`. Where the campus around (x, z) is not built yet, a loading
+   * screen covers the move and stays until it is.
+   */
+  function jump(label: string, x: number, z: number, place: () => void) {
+    const reach = Math.min(streamer.settings.detailDistance, 250);
+    travel.go(label, () => streamer.missing(x, -z, reach) + (physics.busy ? 1 : 0), place);
+    if (travel.active) muteVehicle(true);
+  }
+  /** The chosen deploy point. */
+  const deploy = () => starts[menus.startKey as keyof typeof starts] ?? starts.uv11;
+  /** The room a teleported cart needs: itself, and a few metres ahead to drive off into. */
+  const cartRoom = new R.Cuboid(0.9, 0.55, 3);
+  /** The clear spot nearest a destination's reference point: nothing solid where the cart goes. */
+  function clearPose(d: (typeof rc.destinations)[number]) {
+    const poses = rc.arrivalPoses(d).map(({ p, dir }) => ({ pos: new THREE.Vector3(p[0], terrain.heightAt(p[0], p[1]), -p[1]), heading: Math.atan2(dir[0], -dir[1]) }));
+    // Colliders around the destination, and a step so that queries see the new ones.
+    physics.stream(d.target[0], -d.target[1]);
+    while (physics.busy) physics.work(Infinity);
+    physics.step();
+    const free = poses.find(({ pos, heading }) => !physics.world.intersectionWithShape(
+      { x: pos.x + Math.sin(heading) * 1.5, y: pos.y + 1, z: pos.z + Math.cos(heading) * 1.5 },
+      { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) },
+      cartRoom, undefined, undefined, undefined, cart.body));
+    return free ?? poses[0] ?? starts.uv11;
+  }
   const menus = new Menus(rc, {
     free: () => {
       rc.cancel(); hud.overlay = {}; beacon.visible = false; peds.stop();
-      const sp = starts[menus.startKey as keyof typeof starts] ?? starts.uv11;
-      spawn.pos = sp.pos; spawn.heading = sp.heading;
-      cart.reset(spawn.pos, spawn.heading);
-      physics.stream(spawn.pos.x, spawn.pos.z);
+      const sp = deploy();
+      jump('Returning to the deploy point', sp.pos.x, sp.pos.z, () => {
+        spawn.pos = sp.pos; spawn.heading = sp.heading;
+        cart.reset(spawn.pos, spawn.heading);
+        physics.stream(spawn.pos.x, spawn.pos.z);
+      });
     },
     start: (dest?: string | string[], stops = 1) => {
-      const sp = starts[menus.startKey as keyof typeof starts] ?? starts.uv11;
-      spawn.pos = sp.pos; spawn.heading = sp.heading;
-      rc.startPoint = [sp.pos.x, -sp.pos.z];
-      cart.reset(spawn.pos, spawn.heading);
-      physics.stream(spawn.pos.x, spawn.pos.z);
-      rig.setMode(cameraSelect.value === 'cockpit' ? 'cockpit' : 'chase');
-      if (!rc.start(dest, { route: menus.assisted, beam: menus.showBeam }, stops)) { hud.toast('No route found to that destination'); return; }
-      shownResult = false;
-      legDest = null;
-      peds.start(rc.startPoint);
-      const si = rc.stopIndex;
-      hud.toast(si.of > 1 ? `Gauntlet: ${si.of} stops · first ${rc.dest!.name}` : `Respond to ${rc.dest!.name}`);
+      const sp = deploy();
+      jump('Returning to the deploy point', sp.pos.x, sp.pos.z, () => {
+        spawn.pos = sp.pos; spawn.heading = sp.heading;
+        rc.startPoint = [sp.pos.x, -sp.pos.z];
+        cart.reset(spawn.pos, spawn.heading);
+        physics.stream(spawn.pos.x, spawn.pos.z);
+        rig.setMode(cameraSelect.value === 'cockpit' ? 'cockpit' : 'chase');
+        if (!rc.start(dest, { route: menus.assisted, beam: menus.showBeam }, stops)) { hud.toast('No route found to that destination'); return; }
+        shownResult = false;
+        legDest = null;
+        peds.start(rc.startPoint);
+        const si = rc.stopIndex;
+        hud.toast(si.of > 1 ? `Gauntlet: ${si.of} stops · first ${rc.dest!.name}` : `Respond to ${rc.dest!.name}`);
+      });
+    },
+    teleport: name => {
+      const d = rc.destinations.find(x => x.name === name);
+      if (!d) return;
+      rc.cancel(); hud.overlay = {}; beacon.visible = false; peds.stop();
+      // `spawn` stays the deploy point, so Backspace takes the cart back there.
+      jump(`Teleporting to ${name}`, d.target[0], -d.target[1], () => {
+        const { pos, heading } = clearPose(d);
+        cart.reset(pos, heading);
+        rig.setMode(cameraSelect.value === 'cockpit' ? 'cockpit' : 'chase');
+        hud.toast(`At ${name}`);
+      });
     },
     quality: q => {
       if (settingsRestored || !fixed) applyQuality(q === 'auto' ? autoLevel : q as QualityName);
@@ -264,7 +308,7 @@ async function main() {
     if (el && !el.closest('#touch')) cue(el.matches('label.switch') ? 'toggle' : 'tap');
   }, { capture: true });
   /** Speed bumps and kerbs: a sharp rise in vertical speed; a short cooldown per bump. */
-  let lastVy = 0, bumpFeel = 0, lastGear = '';
+  let lastVy = 0, bumpFeel = 0;
   /** Where and when the last collision was counted, and the route re-plan timer. */
   const lastHit = new THREE.Vector3(Infinity, 0, 0);
   let lastHitT = -Infinity, replanT = 0;
@@ -356,7 +400,7 @@ async function main() {
   // The camera is a setting (and C while driving); the two stay in step.
   cameraSelect.addEventListener('change', () => rig.setMode(cameraSelect.value as CameraMode));
   input.onAction = a => {
-    if (title.active) return;
+    if (title.active || travel.active) return;
     switch (a) {
       case 'camera': rig.cycle(); cameraSelect.value = rig.mode; cameraSelect.dispatchEvent(new Event('change', { bubbles: true })); break;
       case 'lights': cart.lightsOn = !cart.lightsOn; cartAudio.click(true); break;
@@ -368,7 +412,7 @@ async function main() {
       case 'reset': {
         if ((rc.phase === 'running' || rc.phase === 'countdown') && rc.dest) {
           menus.restart([...rc.legs.map(l => l.name), rc.dest.name, ...rc.queue.map(d => d.name)]);
-        } else cart.reset(spawn.pos, spawn.heading);
+        } else jump('Returning to the deploy point', spawn.pos.x, spawn.pos.z, () => { cart.reset(spawn.pos, spawn.heading); physics.stream(spawn.pos.x, spawn.pos.z); });
         break;
       }
       case 'help': menus.showControls(); break;
@@ -516,7 +560,7 @@ async function main() {
     last = now;
     const t0 = performance.now();
 
-    const driving = !marking && rig.mode !== 'free' && !menuOpen && rc.phase !== 'countdown' && rc.phase !== 'finished';
+    const driving = !marking && !travel.active && rig.mode !== 'free' && !menuOpen && rc.phase !== 'countdown' && rc.phase !== 'finished';
     const k = input.keys;
     // The controller: driving, or (behind a menu, the map, the title or photo mode) moving through the screen.
     input.pollPad(dt, menuOpen || title.active || photo.active);
@@ -551,9 +595,12 @@ async function main() {
     if (title.active && rig.mode !== 'free') { input.consumeMouse(); title.update(dt, cart.model.root); }
     else rig.update(cart, dt, now / 1000);
     camPos.copy(camera.position);
+    // Behind the loading screen no frame has to be smooth: build and upload far more of each.
+    streamer.buildBudgetMs = travel.active ? 40 : 4;
     streamer.update(camPos);
-    streamer.prepare(renderer, camera, scene);
-    physics.work();
+    for (let i = travel.active ? 6 : 1; i > 0; i--) streamer.prepare(renderer, camera, scene);
+    physics.work(travel.active ? 20 : undefined);
+    if (travel.update()) muteVehicle(menuOpen);
     // Baked sun shadows: the cart and pedestrians cast none (they have contact shadows),
     // so the map only changes when the area around the player does. It is re-rendered
     // when the player has moved a third of its width from where it was baked, or the
@@ -582,7 +629,7 @@ async function main() {
     {
       const fw = cart.forward(tmp2);
       // The call's clock and the pedestrians stand still behind a menu and in photo mode.
-      if (!menuOpen && !photo.active && !(rc.phase === 'countdown' && menus.tipOpen)) {
+      if (!menuOpen && !travel.active && !photo.active && !(rc.phase === 'countdown' && menus.tipOpen)) {
         rc.update(dt, [cp.x, -cp.z], cart.speed, [fw.x, -fw.z]);
         const hits = peds.update(dt, [cp.x, -cp.z], [fw.x, -fw.z], Math.abs(cart.speed), horn.on || siren.on);
         for (let k = 0; k < hits; k++) rc.pedestrianHit();
@@ -650,7 +697,6 @@ async function main() {
       // Motor whirr follows road speed and pedal; ducks under the siren and horn.
       cartAudio.update(menuOpen ? 0 : cart.speed, driving ? di.throttle : 0, onNetwork([cp.x, -cp.z]) ? 0 : 1, driving ? di.brake : 0);
       duckVehicle(siren.on || horn.on);
-      if (cart.gear !== lastGear) { if (lastGear) cartAudio.click(); lastGear = cart.gear; }
     }
     menus.update([cp.x, -cp.z]);
     photo.update();
@@ -669,12 +715,12 @@ async function main() {
     hud.update({
       speedMS: cart.speed, gear: cart.gear, x: cp.x, z: cp.z, heading: -Math.atan2(f.x, -f.z),
       lights: cart.lightsOn, siren: siren.on, horn: horn.on, headlights: cart.headlightsOn, camera: rig.mode, lat: ll.lat, lon: ll.lon,
-    }, dt);
+    }, travel.active ? 0 : dt); // a toast waits for the loading screen to lift
 
     frameMs = performance.now() - t0;
     // Tuned only while driving: on the menu the horizon is still streaming in.
     gpuTimer.collect(ms => auto.addGpu(ms));
-    if (menuOpen || title.active) auto.restart();
+    if (menuOpen || title.active || travel.active) auto.restart();
     else if (auto.frame(sinceLast, frameMs)) {
       applyDetail();
       if (store) remember(store, { level: recall(store).level, pixels: Math.round(auto.pixels), detail: +auto.detail.toFixed(2) });

@@ -69,6 +69,14 @@ export class WorldStreamer {
   /** Bumped whenever chunk content near the focus changes (for re-baking the sun shadows). */
   version = 0;
 
+  /** Chunks within `reach` m of map point (x, y) that are not yet shown in full detail. */
+  missing(x: number, y: number, reach: number) {
+    let n = 0;
+    for (const [key, c] of this.chunks)
+      if (Math.hypot(c.center[0] - x, c.center[1] - y) - CHUNK_SIZE * 0.7 < reach && this.far.get(key) !== false) n++;
+    return n;
+  }
+
   update(focus: THREE.Vector3, buildBudget = 2) {
     const fx = focus.x, fy = -focus.z;
     this.lastFocus = [fx, fy];

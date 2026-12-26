@@ -13,6 +13,8 @@ export interface MenuHooks {
   free(): void;
   /** One destination, an ordered list of stops, or random (`stops` random stops). */
   start(dest?: string | string[], stops?: number): void;
+  /** Free roam, with the cart moved to the named destination. */
+  teleport(dest: string): void;
   quality(q: string): void;
   time(t: string): void;
   menuOpen(open: boolean): void;
@@ -80,6 +82,7 @@ export class Menus {
       if (a === 'photo') { this.close(); hooks.photo(); }
       if (a === 'start' && this.selected) this.startCall(this.selected);
       if (a === 'reroll') this.newCalls();
+      if (a === 'teleport' && this.selected) { this.close(); hooks.teleport(this.selected.dest.name); }
       // Random destination (Any location tab): a fresh call somewhere not trivially close, selected
       // in the brief panel and scrolled into view in the list.
       if (a === 'random-dest') {
@@ -284,6 +287,7 @@ export class Menus {
     this.selected = c;
     const brief = $('brief');
     $<HTMLButtonElement>('start-btn').disabled = !c;
+    $<HTMLButtonElement>('teleport-btn').disabled = !c;
     if (!c) return;
     $('brief-name').textContent = c.dest.name;
     $('brief-kind').textContent = c.dest.kind === 'lot' ? 'Parking lot' : 'Building';

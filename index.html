@@ -47,6 +47,15 @@
   <div id="app"></div>
   <div id="vignette"></div>
 
+  <!-- The loading screen for a jump across campus (src/ui/travelScreen.ts). -->
+  <div id="travel" hidden>
+    <div class="wordmark"><strong>UTD Cart Simulator</strong></div>
+    <div class="load-meter">
+      <div class="bar" id="travel-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <p id="travel-msg" role="status"></p>
+    </div>
+  </div>
+
   <div id="loading">
     <div class="wordmark"><strong>UTD Cart Simulator</strong></div>
     <div class="load-meter" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -217,9 +226,12 @@
       <div class="assists">
         <label class="switch"><input type="checkbox" id="assist" /><i></i>Show the best route <small>−10% score</small></label>
         <label class="switch"><input type="checkbox" id="show-beam" /><i></i>Destination beam <small>−10% score</small></label>
-        <p class="assist-note" id="assist-note" hidden>The call in progress keeps the assists it started with; changes here apply to the next call.</p>
+        <p class="assist-note" id="assist-note" hidden>The call in progress keeps the assists it started with; changes here apply to the next call. Teleporting ends it.</p>
       </div>
-      <button class="primary" data-action="start" id="start-btn"><svg><use href="#i-play" /></svg><span>Start response</span></button>
+      <div class="brief-actions">
+        <button class="primary" data-action="start" id="start-btn"><svg><use href="#i-play" /></svg><span>Start response</span></button>
+        <button class="ghost" data-action="teleport" id="teleport-btn" title="Move the cart there in free roam"><svg><use href="#i-pin" /></svg>Teleport</button>
+      </div>
     </aside>
 
     <section class="board view" data-view="settings" hidden>
