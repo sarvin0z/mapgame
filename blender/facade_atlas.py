@@ -349,6 +349,23 @@ def paint(tile, seed, size):
         post = across % (width / 4)
         out[(post < .07) | (down % tile.get("cables", .95) < .075)] = [150, 156, 158]
         return np.clip(out, 0, 255).astype(np.uint8)
+    if kind == "spectra":
+        # Small glazed tiles in tall panels of several blues, crossed by short bright bars like emission lines.
+        columns, width, height = tile["columns"], *tile["unit"]
+        blues = np.asarray([list(bytes.fromhex(c)) for c in tile["tones"]], dtype=float)
+        bars = np.asarray([list(bytes.fromhex(c)) for c in tile["bars"]], dtype=float)
+        out = np.empty((*x.shape, 3))
+        for i in range(columns):
+            inside = (x * columns).astype(int) == i
+            cuts = np.sort(rng.uniform(.1, .9, 3))
+            shade = blues[rng.integers(0, len(blues), 4)]
+            out[inside] = shade[np.searchsorted(cuts, y)][inside]
+            for _ in range(tile.get("lines", 11)):
+                at, u = rng.random(), x * columns - i
+                out[inside & (np.abs(y - at) * height < .055) & (u > .08) & (u < .92)] = bars[rng.integers(len(bars))]
+        joint = ((x * width / .2) % 1 < .12) | ((y * height / .2) % 1 < .12)
+        out -= 13 * joint[..., None] + 26 * ((x * columns) % 1 < .03)[..., None]
+        return np.clip(out + detail[..., None], 0, 255).astype(np.uint8)
     if kind == "finScreen":
         height, blade, vertical = fin_screen(tile, x, y)
         glass = np.array(tile.get("glass", [36, 74, 106]))

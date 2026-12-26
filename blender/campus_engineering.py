@@ -67,7 +67,11 @@ def ecs_west(m):
         l, r, out = t - width / 2, t + width / 2, .75
         cuts = [z0, L3 - .5, L4 - .5, z1]
         for lo, hi in zip(cuts, cuts[1:]):
-            f.flat([(at(l, .03), lo), (at(r, .03), lo), (at(r, .03), hi), (at(l, .03), hi)], "slotglass")
+            m.quad("pane", [(at(l, .03), lo), (at(r, .03), lo), (at(r, .03), hi), (at(l, .03), hi)],
+                   ((1 / 3, 0), (2 / 3, 0), (2 / 3, 1), (1 / 3, 1)))           # one of the tile's three lights
+            rail = hi - .76 * (hi - lo)
+            f.flat([(at(l, .04), rail - .04), (at(r, .04), rail - .04), (at(r, .04), rail + .04),
+                    (at(l, .04), rail + .04)], "screen_low")
         for s in (l, r):
             f.plate(at(s), u, n, z0, z1, out, .12, "frame")
         f.flat([(at(l), z1), (at(r), z1), (at(r, out), z1), (at(l, out), z1)][::-1], "frame")
@@ -577,8 +581,8 @@ def ecs_south(m):
     s, e = along(a, u, n, .8, .02), along(b, u, n, -.4, .02)
     f.flat([(s, foot + .45), (e, foot + .45), (e, foot + 1.7), (s, foot + 1.7)], "rock")
     middle = along(a, u, n, length / 2 + .2, .04)
-    f.letters("ENGINEERING", middle, n, foot + 1.2, .32, 2.6, "letters")
-    f.letters("& COMPUTER SCIENCE COMPLEX", middle, n, foot + .65, .32, 5.4, "letters")
+    f.letters("ENGINEERING", middle, n, foot + 1.2, .32, 2.6, "letters", sign=True)
+    f.letters("& COMPUTER SCIENCE COMPLEX", middle, n, foot + .65, .32, 5.4, "letters", sign=True)
     f.ramps()
 
 

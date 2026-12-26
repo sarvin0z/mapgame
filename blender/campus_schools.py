@@ -379,7 +379,7 @@ def jindal(m):
     g = min(m.ground((x, y)) for x in (x0, x1))
     f.box(x0, y - .3, x1, y + .3, g - .4, g + 1.75, "stone", roof="soffit")
     for text, z, width in (("NAVEEN JINDAL", g + 1.02, 4.2), ("SCHOOL OF MANAGEMENT", g + .48, 6.4)):
-        f.letters(text, ((x0 + x1) / 2, y - .32), (0, -1), z, .36, width, "ink")
+        f.letters(text, ((x0 + x1) / 2, y - .32), (0, -1), z, .36, width, "ink", sign=True)
     f.ramps()
 
 

@@ -36,6 +36,7 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
         if (!m.isMesh || Array.isArray(m.material)) return;
         m.castShadow = m.receiveShadow = true;
         m.userData.shared = true;
+        if (/^(university_village|phase_\d)_/.test(slug)) thinPartsLast(m);
         const mat = m.material as THREE.MeshStandardMaterial;
         const atlas = mat.name.startsWith('CampusAtlas_');
         const glazing = mat.name.startsWith('CampusAtlas_glass');
@@ -74,6 +75,47 @@ export async function loadBuildingModels(base = 'models/buildings/', pbrReady: P
   }));
   draco.dispose();
   return out;
+}
+
+/** Parts narrower than `width` metres are drawn only within `range` metres: beyond it they are about a pixel wide or less. */
+const THIN = [{ width: 0.35, range: 180 }, { width: 0.1, range: 70 }];
+
+/**
+ * Sorts a model's index from wide parts to thin ones (stair steps and trim, then balcony pickets and
+ * handrails) and notes in `userData.thin` where each step of THIN starts (see showThinParts). Level
+ * faces join them, as from a distance they are seen edge-on: ceilings the last step, floors the first.
+ */
+export function thinPartsLast(m: THREE.Mesh) {
+  const { index, attributes: { position: p } } = m.geometry;
+  if (!index) return;
+  const parts: number[][] = [[], [], []];
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], cross = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    tri.forEach((k, j) => v[j].fromBufferAttribute(p, k));
+    const doubleArea = cross.crossVectors(ab.subVectors(v[1], v[0]), ac.subVectors(v[2], v[0])).length();
+    const up = cross.y / doubleArea;
+    const longest = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0]));
+    const step = THIN.filter(t => doubleArea < t.width * longest).length;
+    parts[up < -0.7 ? 2 : up > 0.99 ? Math.max(step, 1) : step].push(...tri);
+  }
+  m.geometry.setIndex(parts.flat());
+  m.userData.thin = [parts[0].length, parts[0].length + parts[1].length];
+}
+
+/** Draws the buildings under `g` (a chunk's) without the parts too thin to see from map point (fx, fy). */
+export function showThinParts(g: THREE.Group, fx: number, fy: number) {
+  if (!g.userData.thinMeshes) {
+    const list: THREE.Mesh[] = [];
+    g.traverse(o => { if (o.userData.thin !== undefined) list.push(o as THREE.Mesh); });
+    g.userData.thinMeshes = list;
+  }
+  for (const m of g.userData.thinMeshes as THREE.Mesh[]) {
+    // Measured to the buildings themselves: a chunk is 200 m wide, so its own distance says little.
+    const box: THREE.Box3 = m.userData.reachBox ??= new THREE.Box3().setFromObject(m);
+    const d = Math.hypot(Math.max(box.min.x - fx, 0, fx - box.max.x), Math.max(box.min.z + fy, 0, -fy - box.max.z));
+    m.geometry.setDrawRange(0, m.userData.thin[THIN.filter(t => d < t.range).length] ?? Infinity);
+  }
 }
 
 function campusMaterial(material: THREE.MeshStandardMaterial): THREE.Material {

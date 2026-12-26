@@ -28,6 +28,8 @@ export type TerrainEdit =
 export const TERRAIN_EDITS: TerrainEdit[] = [
   // Note 6: the slope between the two Plinth stair flights, levelled to the plaza for the Ipe steps.
   { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 163.0], [159.5, 163.0]], h: -4.2, edge: 2.5 },
+  // Student Union arcade: one flat floor, level with the mall (UNION_FLOOR in blender/campus_landmarks.py).
+  { kind: 'level', poly: [[163, 95], [173, 95], [173, 149], [163, 149]], h: -4.1, edge: 2.5 },
   // Note 11 (the swale across the road east of the Science Learning Center) needs no edit any more: it was the
   // creek 35 m to the north, put there by stretched elevation data (fixed in process-rasters.ts, 2026-12-25).
 ];
@@ -42,9 +44,9 @@ export const PLINTH_HEIGHT_SCALE = 1.75;
  * between the two Plinth stair flights, facing out over the plaza toward the fountain.
  * A square footprint (width = depth): a 3 m landing at the top, nine 1 m treads down.
  * `top` is the middle of the landing's back edge, `face` the direction the steps face
- * (down and out), `ground` the plaza level at the front.
+ * (down and out), `ground` the plaza level at the front, `deck` the Student Union's platform at the top.
  */
-export const SEATING_STEPS = { top: [157.0, 155.8] as Pt, face: [1, 0] as Pt, width: 12, landing: 3, treads: 9, tread: 1.0, ground: -4.2 };
+export const SEATING_STEPS = { top: [157.0, 155.8] as Pt, face: [1, 0] as Pt, width: 12, landing: 3, treads: 9, tread: 1.0, ground: -4.2, deck: -0.5 };
 
 /** True when map point p lies on the seating steps' footprint (grown by `margin`). */
 export function onSeatingSteps(p: Pt, margin = 0) {
@@ -55,12 +57,26 @@ export function onSeatingSteps(p: Pt, margin = 0) {
   return out > -margin && out < S.landing + S.treads * S.tread + margin && Math.abs(across) < S.width / 2 + margin;
 }
 
+/**
+ * Height of the concrete platform in front of the Student Union's Starbucks and Comets LANding at map point p
+ * (part of the building's model, blender/campus_landmarks.py), or the ground where there is none: for people walking.
+ */
+export function walkHeight(p: Pt, ground: number) {
+  const [x, y] = p;
+  if (x < 101 || x > 157 || y > 165.2 || y < (x < 143.4 ? 158.7 : 146.4)) return ground;
+  const t = Math.min(1, (x - 101) / 10); // meets the lawn at its west end
+  return Math.max(ground, ground * (1 - t) + SEATING_STEPS.deck * t);
+}
+
 /** Applies the site edits to freshly loaded campus data (no-op with ?noedits). */
 export function applySceneEdits(campus: CampusData) {
   if (!EDITS_ON) return;
   const near = (pts: Pt[], p: Pt, r: number) => pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < r);
   // Note 6: the pair of gray stair flights beside the Plinth slope (the Ipe steps replace them).
   campus.steps = campus.steps.filter(s => s.id !== 546844546 && s.id !== 1209670609);
+  // The stairs from Comets LANding to the mall are part of the Student Union's model (owner's photos 24-29).
+  campus.steps = campus.steps.filter(s => s.id !== 1456807925);
+  campus.areas.push({ kind: 'apron', outer: [[120.4, 169.5], [126.4, 169.5], [126.4, 171.2], [120.4, 171.2]] });
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));
   // The Performance Hall is finished (owner, 2026-12-25): the fence round its building site is gone.

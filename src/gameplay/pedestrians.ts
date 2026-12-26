@@ -7,6 +7,7 @@
 // few instanced meshes (legs, torso, head, hair, bicycle, wheels, skateboard).
 // Some of the walkers cross streets on the mapped crosswalks: they wait at the
 // kerb, let an approaching cart pass, cross, and after a while cross back.
+import { walkHeight } from '../world/sceneEdits.ts';
 import * as THREE from 'three';
 import type { CampusData, Pt } from '../world/campusData.ts';
 import type { Terrain } from '../world/terrain.ts';
@@ -249,7 +250,7 @@ export class Pedestrians {
   }
 
   private pose(i: number, w: Walker, pos: Pt, u: Pt) {
-    const y = this.terrain.heightAt(pos[0], pos[1]);
+    const y = walkHeight(pos, this.terrain.heightAt(pos[0], pos[1]));
     const facing: Pt = w.dir === 1 ? u : [-u[0], -u[1]];
     const yaw = Math.atan2(facing[0], -facing[1]) + Math.PI;
     const lift = LIFT[w.mode];

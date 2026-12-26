@@ -1,0 +1,654 @@
+"""Research, service, recreation and alumni buildings.
+
+They use the shared `research_service`, `landmarks` and `engineering` texture sheets, so none adds a texture.
+Roof heights are the 2018 USGS scan less each building's seat, unless a docstring says otherwise.
+"""
+import math
+
+from atlas_buildings import along, side
+from campus_core import Kit, ccw, edges
+from campus_forms import BASE, rect
+
+
+def shed(f, ring, eave, ridge, wall, roof, foot=None, over=.35, fascia="white", solid=True):
+    """Four walls under a gable. ring[0]-ring[1] is a gable end, so the ridge runs from it to ring[2]-ring[3]."""
+    a, b, c, d = ring
+    mid = lambda p, q: tuple((p[k] + q[k]) / 2 for k in range(2))
+    e, g = mid(a, b), mid(c, d)
+    for i, (p, q) in enumerate(edges(ring)):
+        if foot:
+            f.wall(p, q, BASE, foot[1], foot[0])
+        f.wall(p, q, foot[1] if foot else BASE, eave, wall)
+    f.tri((e, ridge), (a, eave), (b, eave), wall)
+    f.tri((g, ridge), (c, eave), (d, eave), wall)
+    _, u, n = side(a, b)                                     # n points out of the first gable
+    rise = (ridge - eave) / (math.dist(a, b) / 2)
+    out = lambda p, s, t: (p[0] + u[0] * s + n[0] * t, p[1] + u[1] * s + n[1] * t)
+    low = eave - over * rise
+    A, B, C, D, E, G = (out(a, -over, over), out(b, over, over), out(c, over, -over), out(d, -over, -over),
+                        out(e, 0, over), out(g, 0, -over))
+    H = .12
+    f.flat([(D, low + H), (A, low + H), (E, ridge + H), (G, ridge + H)], roof)
+    f.flat([(B, low + H), (C, low + H), (G, ridge + H), (E, ridge + H)], roof)
+    for p, q in ((D, A), (B, C)):
+        f.sheet(p, q, low - .12, low + H, fascia)
+    for p, q, r in ((A, B, E), (C, D, G)):
+        f.flat([(p, low - .12), (r, ridge - .12), (r, ridge + H), (p, low + H)], fascia)
+        f.flat([(r, ridge - .12), (q, low - .12), (q, low + H), (r, ridge + H)], fascia)
+    if solid:
+        f.solid(list(ring), -1.2, eave)
+
+
+def quad_ring(f):
+    """The four main corners of the mapped outline."""
+    ring = f.outline()
+    pts = [min(ring, key=lambda p: s * p[0] + t * p[1]) for s, t in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+    return ccw(pts)
+
+
+# ---------------------------------------------------------------------- research buildings, west and north
+def research_operations(m):
+    """Two-storey orange brick block with dark courses near the ground: photo 79 (one corner)."""
+    f = Kit(m, "masonry", "frame", door="entry")
+    TOP, ring = 8.3, quad_ring(Kit(m, "masonry", "frame"))
+    for a, b in edges(ring):
+        f.wall(a, b, BASE, TOP - .2, "masonry", scale=6)
+        for z in (1.0, 2.3, 3.6):
+            f.band(a, b, z, z + .22, "frame", .02)
+        f.openings(a, b, 5.0, 6.6, "glass", 1.9, 7.2, frame="frame")
+        f.openings(a, b, 1.35, 2.25, "glass", 1.9, 14.4, frame="frame")
+    f.lid(ring, TOP, tile="masonry", drop=.3)
+    court = [(-644.5, 42.5), (-644.5, 58.5), (-629.5, 58.5), (-629.5, 42.5)]
+    f.block(ccw(court), TOP - .3, TOP + .5, "shade")            # screen round the sunken roof well
+    f.solid(ring, -1.2, TOP)
+    f.entries()
+
+
+def research_operations_west(m):
+    """Long cream block with staggered terracotta stripes and a grey corrugated north end: photo 80.
+
+    Newer than the scan; 6.4 m is read from the cars beside it in the photo.
+    """
+    f = Kit(m, "ivory", "frame", door="entry")
+    TOP, ring = 6.4, quad_ring(Kit(m, "ivory", "frame"))
+    for a, b in edges(ring):
+        length, u, n = side(a, b)
+        if length < 40:
+            f.wall(a, b, BASE, TOP - .15, "shade" if n[1] > 0 else "ivory")
+            continue
+        f.wall(a, b, BASE, TOP - .15, "ivory", scale=6)
+        bay = length / 12
+        for i in range(12):
+            t = i * bay
+            for z, s, e in ((1.3, .1, .5), (2.4, .45, .92), (3.5, .1, .62), (4.6, .3, .92), (5.4, .1, .42)):
+                if (i + round(z * 3)) % 4:
+                    p, q = along(a, u, n, t + s * bay, .03), along(a, u, n, t + e * bay, .03)
+                    f.sheet(p, q, z, z + .5, "orange")
+            p, q = along(a, u, n, t - .12, .05), along(a, u, n, t + .12, .05)
+            if i:
+                f.sheet(p, q, .1, TOP - .15, "metal")
+    f.lid(ring, TOP, edge=.15, drop=.3)
+    f.solid(ring, -1.2, TOP)
+    f.entries()
+
+
+def waterview_science(m):
+    """Red brick over pale panels, square dark windows; round brick columns stand in the corner entrance.
+
+    Entrance and both finishes: photo 98. The west third was added after the scan and gets the same height.
+    """
+    f = Kit(m, "masonry", "frame", door="entry")
+    TOP = 8.7
+    ring = f.outline()
+    ring = [p for i, p in enumerate(ring) if math.dist(p, ring[i - 1]) > 1.5]
+    corner = min(range(len(ring)), key=lambda i: math.dist(ring[i], (-614, 664.3)))
+    for i, (a, b) in enumerate(edges(ring)):
+        length, u, n = side(a, b)
+        if length < 7 and u[0] > .3 and u[1] > .3:           # the cut corner is the entrance
+            c, d = f.niche(a, b, .05, 7.2, 2.2, tile="panel", floor="concrete", ceiling="white")
+            f.wall(a, b, BASE, .05, "concrete")
+            f.glass(c, d, .05, 3.6, "glass", 3)
+            f.glass(c, d, 3.6, 7.2, "glass", 3)
+            f.wall(a, b, 7.2, TOP - .2, "panel")
+            for t in (.9, length - .9):
+                m.post(along(a, u, n, t, -.5), 7.2, .5, "masonry", sides=10)
+                m.solids["posts"].append([*along(a, u, n, t, -.5), .5])
+            continue
+        f.wall(a, b, BASE, 3.6, "panel")
+        f.wall(a, b, 3.6, TOP - .2, "masonry", scale=5)
+        f.openings(a, b, .9, 2.7, "glass", 2.4, 6.0)
+        f.openings(a, b, 5.1, 6.9, "glass", 2.4, 6.0)
+    f.lid(ring, TOP, tile="white", drop=.3)
+    f.solid(ring, -1.2, TOP)
+    f.entries()
+
+
+def inset(ring, d):
+    """The ring moved `d` metres inwards, with mitred corners."""
+    out = []
+    for i, p in enumerate(ring):
+        _, u, n = side(ring[i - 1], p)
+        _, v, k = side(p, ring[(i + 1) % len(ring)])
+        s = d / (1 + n[0] * k[0] + n[1] * k[1])
+        out.append((p[0] - (n[0] + k[0]) * s, p[1] - (n[1] + k[1]) * s))
+    return out
+
+
+def corners(ring, tolerance=.25):
+    """The ring without points that lie on a straight wall."""
+    ring = list(ring)
+    i = 0
+    while i < len(ring):
+        a, p, b = ring[i - 1], ring[i], ring[(i + 1) % len(ring)]
+        long = math.dist(a, b)
+        off = abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / long if long else 0
+        if off < tolerance or math.dist(a, p) < 1.5:
+            ring.pop(i)
+            i = 0
+        else:
+            i += 1
+    return ring
+
+
+def white_bands(name=None, front=0):
+    """Offices at Synergy Park North: black glass set back under two bevelled white bands (photo 86).
+
+    The photo shows the angled entrance on the south-west, with "3000" over the door between two free-standing
+    copper piers. The other sides are in no photo and repeat the same bands. No scan covers this part of campus.
+    """
+    def build(m):
+        f = Kit(m, "stucco", "soot", door="black")
+        TOP, BACK = 9.0, .5
+        ring = corners(f.outline())
+        wall = inset(ring, BACK)
+        for (a, b), (c, d) in zip(edges(ring), edges(wall)):
+            f.sheet(a, b, BASE, .12, "concrete")
+            f.flat([(a, .12), (b, .12), (d, .12), (c, .12)], "concrete")
+            _, _, n = side(c, d)
+            for z0, z1, rail in ((.12, 3.35, .85), (4.8, 7.5, 5.55)):
+                f.glass(c, d, z0, z1, "black", 4.0)
+                p, q = (tuple(v[k] + n[k] * .06 for k in range(2)) for v in (c, d))
+                f.sheet(p, q, rail, rail + .09, "brass")
+                f.flat([(c, rail + .09), (p, rail + .09), (q, rail + .09), (d, rail + .09)][::1], "brass")
+            for low, crease, high in ((3.35, 4.05, 4.8), (7.5, 8.2, TOP)):
+                f.flat([(c, low), (d, low), (b, crease), (a, crease)], "stucco_low")
+                f.sheet(a, b, crease, high, "stucco")
+            f.flat([(a, 4.8), (b, 4.8), (d, 4.8), (c, 4.8)], "stucco")
+        f.lid(ring, TOP, edge=.07, tile="metal", drop=.35)
+        f.solid(f.outline(), -1.2, TOP)
+        access = m.recipe.get("access", [])
+        for i, cfg in enumerate(access):
+            n = cfg["normal"]
+            u = (-n[1], n[0])
+            wide = 2.5 if name and i == front else 1.45
+            at = lambda x, y: along(cfg["point"], u, n, x, y)
+            for s in (-1, 1):                               # black portal round the doors, out to the band's edge
+                f.sheet(at(s * wide - .2, -.1), at(s * wide + .2, -.1), .12, 3.45, "soot")
+                a, b = at(s * (wide - .2), -BACK), at(s * (wide - .2), -.1)
+                f.sheet(*((a, b) if s < 0 else (b, a)), .12, 3.45, "soot")
+                a, b = at(s * (wide + .2), -BACK), at(s * (wide + .2), -.1)
+                f.sheet(*((b, a) if s < 0 else (a, b)), .12, 3.45, "soot")
+            f.sheet(at(.2 - wide, -.1), at(wide - .2, -.1), 2.75, 3.45, "soot")
+            f.sheet(at(-.97, .07 - BACK), at(.97, .07 - BACK), .12, 2.7, "metal")      # door frame and pull bar
+            f.sheet(at(-.3, .1 - BACK), at(.3, .1 - BACK), 1.1, 1.16, "metal")
+        if name:
+            cfg = access[front]
+            n = cfg["normal"]
+            u = (-n[1], n[0])
+            for s in (-1, 1):
+                at = lambda x, y: along(cfg["point"], u, n, s * 3.5 + x, 3.0 + y)
+                box = lambda h: ccw([at(x, y) for x, y in ((-h, -h), (h, -h), (h, h), (-h, h))])
+                for h, z0, z1, tile in ((.5, BASE, 2.55, "soot"), (.53, 2.55, 2.68, "metal"), (.42, 2.68, 7.3, "copper"),
+                                        (.38, 7.3, 8.5, "stucco"), (.5, 8.5, 8.62, "metal")):
+                    for a, b in edges(box(h)):
+                        f.sheet(a, b, z0, z1, tile)
+                    if h >= .5:
+                        f.slab(box(h), z1, tile)
+                for a, b in edges(box(.425)):               # joints between the copper panels
+                    for z in (4.2, 5.75):
+                        f.sheet(a, b, z, z + .04, "soot")
+                f.solid(box(.5), -1.2, 8.6)
+                m.post(along(cfg["point"], u, n, s * 6.2, -.42), 3.6, .2, "stucco", sides=8)
+            f.letters(name, along(cfg["point"], u, n, 0, .03), n, 4.12, .52, 1.75, "soot")
+        f.entries(out=.08 - BACK, height=2.6)
+    return build
+
+
+# ---------------------------------------------------------------------- service yard and small laboratories
+def north_lab(m):
+    """Grey corrugated shed with roll-up doors: photo 75. The scan shows a taller east part and a low north lean-to."""
+    f = Kit(m, "lightmetal", "white", door="entry")
+    west = [(63.7, 509.9), (63.5, 493.1), (118.5, 493.1), (118.5, 509.9)]
+    east = [(118.5, 509.9), (118.5, 493.6), (139.5, 493.4), (139.8, 509.4)]
+    shed(f, west, 4.95, 5.65, "lightmetal", "lightmetal")
+    shed(f, east, 6.2, 6.75, "lightmetal", "lightmetal")
+    for ring, top in ((rect(63.8, 509.8, 75.8, 512.9), 4.6), (rect(89.5, 509.8, 99.2, 522.1), 3.4)):
+        f.block(ring, BASE, top, "lightmetal", edge="white", collide=False)
+        f.solid(ring, -1.2, top)
+    for a, b, spots in (((95.6, 493.05), (118.5, 493.05), (4, 17)), ((63.5, 493.05), (95, 493.05), (7, 24)),
+                        ((139.55, 493.4), (139.8, 509.4), (4.5, 11.5))):
+        _, u, n = side(a, b)
+        for t in spots:
+            p, q = along(a, u, n, t - 1.6, .04), along(a, u, n, t + 1.6, .04)
+            f.sheet(p, q, .05, 3.5, "white")
+    f.entries()
+
+
+def modular_lab(m):
+    """Cream panel block, louvred windows, grey double doors under a metal canopy: photo 82."""
+    f = Kit(m, "ivory", "frame", door="entry")
+    ring = quad_ring(f)
+    for a, b in edges(ring):
+        f.wall(a, b, BASE, 3.65, "ivory")
+        f.openings(a, b, .7, 2.6, "shade", 1.1, 4.4, frame="white")
+        f.openings(a, b, 2.6, 2.95, "glass", 1.1, 4.4)
+    f.lid(ring, 3.8, edge=.15, drop=0)
+    f.solid(ring, -1.2, 3.8)
+    f.entries()
+
+
+def facilities(m):
+    """Cream wings under low gables, a stone entrance and a charcoal corrugated sign wall: photo 15."""
+    f = Kit(m, "ivory", "frame", door="entry")
+    main = [(270.3, 686.7), (293.4, 686.8), (293.9, 734.0), (270.7, 734.3)]
+    shed(f, main, 3.75, 5.45, "ivory", "metal", foot=("stone", 1.1), fascia="shade")
+    east = [(301.5, 713.0), (301.5, 729.0), (293.5, 729.0), (293.5, 713.0)]
+    shed(f, east, 3.9, 5.4, "ivory", "metal", foot=("stone", 1.1), fascia="shade")
+    f.block(rect(293.5, 729.0, 299.4, 733.9), BASE, 4.2, "ivory", edge="frame")
+    f.solid(rect(293.5, 729.0, 299.4, 733.9), -1.2, 4.2)
+    for a, b in ((main[0], main[1]), (main[3], main[0]), (main[2], main[3])):
+        f.openings(a, b, 1.3, 2.7, "glass", 1.4, 4.4, frame="white")
+    tower = [(267.2, 712.0), (270.35, 711.0), (270.55, 718.3), (268.9, 718.5)]
+    f.block(tower, BASE, 5.3, "stone", edge="frame")
+    f.solid(tower, -1.2, 5.3)
+    a, b = (269.9, 709.6), (264.6, 711.4)                     # the sign wall, across the entrance walk
+    _, u, n = side(b, a)
+    wall = ccw([b, a, along(a, u, n, 0, -.45), along(b, u, n, 0, -.45)])
+    f.block(wall, BASE, 6.6, "shade", edge="frame")
+    f.solid(wall, -1.2, 6.6)
+    f.letters("FACILITIES MANAGEMENT", along(b, u, n, math.dist(a, b) / 2, .04), n, 4.3, .34, 4.8, "white", sign=True)
+    f.entries()
+
+
+def gabled(eave, ridge, wall="lightmetal", roof="lightmetal", foot=None, across=False, bays=0):
+    """Service-yard shed on the four corners of its outline; the ridge follows the long side unless `across`."""
+    def build(m):
+        f = Kit(m, wall, "white", door="entry")
+        ring = quad_ring(f)
+        if (math.dist(ring[0], ring[1]) > math.dist(ring[1], ring[2])) != across:
+            ring = ring[1:] + ring[:1]
+        shed(f, ring, eave, ridge, wall, roof, foot)
+        for a, b in list(edges(ring))[1::2] if bays else ():
+            f.openings(a, b, .05, min(eave - .4, 3.6), "white", 3.4, max(5.5, math.dist(a, b) / bays))
+        f.entries()
+    return build
+
+
+def plain_block(top, wall="panel", rows=(), glass="glass", pitch=4.4, width=1.5, trim="frame", door="entry", cope=None):
+    """Flat-roofed block on the mapped outline with rows of plain windows."""
+    def build(m):
+        f = Kit(m, wall, trim, door=door)
+        ring = f.outline()
+        ring = [p for i, p in enumerate(ring) if math.dist(p, ring[i - 1]) > .6]
+        for a, b in edges(ring):
+            f.wall(a, b, BASE, top - .2, wall)
+            for z0, z1 in rows:
+                f.openings(a, b, z0, z1, glass, width, pitch, frame=trim)
+        f.lid(ring, top, tile=cope or trim, drop=.2)
+        f.solid(ring, -1.2, top)
+        f.entries()
+    return build
+
+
+# ---------------------------------------------------------------------- physics
+def physics(m):
+    """One storey of buff brick with a round glass lobby on the north-west: the owner's photo 54.
+
+    Only the lobby is in a photo. The scan gives four roof levels.
+    """
+    f = Kit(m, "stone", "white", door="entry")
+    TOP, MID, HIGH = 4.7, 3.85, 6.6
+    south = [(-35.7, 380.0), (-13.45, 379.95), (-13.45, 378.7), (3.65, 378.7), (3.7, 383.0), (23.3, 382.7), (22.8, 401.6),
+             (17.7, 401.7), (4.85, 401.5), (-26.45, 401.4), (-26.45, 405.45), (-37.3, 405.4), (-34.4, 392.8)]
+    north = [(4.85, 401.5), (17.7, 401.7), (17.7, 407.3), (23.35, 422.25), (-3.35, 431.5), (-9.2, 415.7), (5.04, 410.65)]
+    for ring, skip in ((south, (7,)), (north, (0,))):
+        for i, (a, b) in enumerate(edges(ring)):
+            if i in skip:
+                continue
+            f.wall(a, b, BASE, TOP - .3, "stone", scale=3)
+            f.openings(a, b, 1.0, 2.7, "glass", 1.3, 4.0, frame="white")
+            f.sheet(a, b, TOP - .3, TOP, "white")
+        f.solid(ring, -1.2, TOP)
+    f.slab(south, TOP, "roof")
+    f.slab(north, TOP, "roof")
+    f.block(rect(-12.6, 379.6, 3.4, 392.4), TOP, HIGH, "stone", edge="white")
+    # north lobby: glass bay under a round concrete hood on two columns
+    c, out = (-8.45, 424.0), (-.937, .349)
+    u = (-out[1], out[0])
+    arc = lambda r, k=8: [(c[0] + r * (math.cos(t) * u[0] + math.sin(t) * out[0]),
+                           c[1] + r * (math.cos(t) * u[1] + math.sin(t) * out[1])) for t in
+                          (math.pi * i / k for i in range(k + 1))]
+    hood, bay = arc(3.7), arc(2.5, 6)
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in edges(hood)) < 0:
+        hood, bay = hood[::-1], bay[::-1]
+    for a, b in zip(hood, hood[1:]):
+        f.sheet(a, b, 3.0, 4.0, "concrete")
+    f.slab(hood, 4.0, "roof")
+    f.slab(hood, 3.0, "white", down=True)
+    for a, b in zip(bay, bay[1:]):
+        f.wall(a, b, BASE, .05, "concrete")
+        f.glass(a, b, .05, 3.0, "glass", 2)
+    a, b = (tuple(c[k] + 2.53 * out[k] + s * .95 * u[k] for k in range(2)) for s in (-1, 1))
+    f.sheet(a, b, .06, 2.4, "entry")
+    f.solid(hood, 3.0, 4.0)
+    f.solid(bay, -1.2, 3.0)
+    for s in (-1, 1):
+        p = tuple(c[k] + s * 2.55 * u[k] + 2.1 * out[k] for k in range(2))
+        m.post(p, 3.0, .32, "concrete", sides=10)
+        m.solids["posts"].append([*p, .32])
+    f.entries()
+
+
+# ---------------------------------------------------------------------- recreation, alumni, activity
+def rec_center_west(m):
+    """Cream panels on split-face block; a glass bay on four round columns shelters the north door: photo 49.
+
+    The photo looks west along the north side, so the name is on the bay's east end. The scan gives the roofs,
+    the bay's outline and its top. The other three sides are in no photo and repeat the base and panels.
+    """
+    f = Kit(m, "lime_plain", "silver")
+    TOP, STONE = 10.0, 3.0
+    W, E, S, N = -498.6, -439.7, 448.0, 481.6
+    x0, x1, y, z0, z1 = -465.45, -447.8, 486.3, 3.5, 7.9     # the glass bay
+    ring = [(W, S), (E, S), (E, N), (W, N)]
+    for i, (a, b) in enumerate(edges(ring)):
+        length, u, n = side(a, b)
+        near = i == 2
+        f.wall(a, b, BASE, STONE, "lime", scale=2.6 if near else 4.6)
+        f.sheet(a, b, STONE, TOP - .2, "lime_plain")
+        g = lambda t, o=.03: along(a, u, n, t, o)
+        f.sheet(g(0), g(length), STONE - .05, STONE + .03, "soffit")
+        f.sheet(g(0, .02), g(length, .02), 6.3, 6.34, "soffit")
+        count = round(length / 4.2)
+        for k in range(1, count):
+            t = length * k / count
+            f.sheet(g(t - .02), g(t + .02), STONE, TOP - .2, "soffit")
+        if i != 1:                                           # block piers at the ends
+            for t in ((0, length) if i != 2 else (0,)):
+                p = g(min(length - 1.3, max(0, t - .65)), .25), g(min(length, max(1.3, t + .65)), .25)
+                f.wall(*p, BASE, TOP - .2, "lime", scale=2.6)
+                q = tuple(tuple(v[k] - n[k] * .25 for k in range(2)) for v in p)
+                f.sheet(p[1], q[1], BASE, TOP - .2, "lime")
+                f.sheet(q[0], p[0], BASE, TOP - .2, "lime")
+                f.flat([(p[0], TOP - .2), (p[1], TOP - .2), (q[1], TOP - .2), (q[0], TOP - .2)], "zinc")
+    for a, b in (((W, S), (E, S)), ((W, N), (W, S)), ((-467, N), (W, N))):
+        f.openings(a, b, 6.7, 8.7, "dusk", 3.6, 8.4, out=.05, frame="silver", rows=1 / 6)
+    f.lid(ring, TOP, tile="zinc", drop=.4)
+    f.solid(ring, -1.2, TOP)
+    for r in (rect(-464, 454, -459.5, 465), rect(-448.5, 465.5, -443.5, 474)):
+        f.block(r, TOP - .4, 11.8, "cladding")
+    # the bay: metal floor band with the name, two rows of glass, and a roof that leans out past it
+    bay = [(x0, N), (x1, N), (x1, y), (x0, y)]
+    for a, b in list(edges(bay))[1:]:
+        _, u, n = side(a, b)
+        f.sheet(a, b, z0, z0 + .85, "silver")
+        for low, high in ((z0 + .85, 6.1), (6.1, z1)):
+            f.panes(a, b, low, high, "dusk", 3.1, rows=1 / 6)
+        length = math.dist(a, b)
+        for k in range(1, round(length / 1.55)):
+            t = length * k / round(length / 1.55)
+            f.sheet(along(a, u, n, t - .02, .02), along(a, u, n, t + .02, .02), z0, z0 + .85, "zinc")
+    f.slab(bay, z0, "silver", down=True)
+    eave = [(x0 - .7, N), (x1 + .7, N), (x1 + .7, y + 1.2), (x0 - .7, y + 1.2)]
+    for (a, b), (c, d) in zip(list(edges(eave))[1:], list(edges(bay))[1:]):
+        f.sheet(a, b, z1 + .25, z1 + .5, "silver")
+        f.flat([(c, z1), (d, z1), (b, z1 + .25), (a, z1 + .25)], "white")
+    f.slab(eave, z1 + .5, "roof")
+    f.solid(bay, z0, z1 + .5)
+    f.letters("REC CENTER WEST", (x1 + .03, (N + y) / 2 + .02), (1, 0), z0 + .2, .44, 4.1, "frame")
+    for i in range(4):
+        x = x0 + 1.0 + (x1 - x0 - 2.0) * i / 3
+        f.block(rect(x - .45, y - 1.35, x + .45, y - .45), BASE, .16, "concrete", roof="concrete")
+        m.post((x, y - .9), z0, .33, "lime_plain", sides=10)
+    # glazed entrance standing forward of the wall, under the bay
+    p0, p1, out = -461.3, -452.6, N + 1.1
+    front = [(p1, N), (p1, out), (p0, out), (p0, N)]
+    for i, (a, b) in enumerate(zip(front, front[1:])):
+        f.panes(a, b, .05, 2.5, "dusk", 2.2, rows=2 / 6)
+        f.panes(a, b, 2.5, z0, "dusk", 2.2, rows=1 / 6)
+        f.sheet(*(along(a, *side(a, b)[1:], t, .04) for t in (0, math.dist(a, b))), 2.42, 2.56, "silver")
+    for x in (p0, p1):
+        f.block(rect(x - .16, out - .16, x + .16, out + .16), 0, z0, "silver")
+    f.solid(ccw(front), -.2, z0)
+    # louvre, service door and lamps between the bay and the east corner
+    lx0, lx1 = -443.6, -441.9
+    f.sheet((lx1, N + .03), (lx0, N + .03), .35, 2.7, "frame")
+    for k in range(9):
+        z = .42 + k * .25
+        f.flat([(((lx1), N + .16), z), ((lx0, N + .16), z), ((lx0, N + .05), z + .2), ((lx1, N + .05), z + .2)], "silver")
+    f.sheet((-444.6, N + .03), (-445.7, N + .03), .05, 2.3, "white")
+    f.sheet((-444.65, N + .05), (-445.65, N + .05), .05, 2.24, "lime_plain")
+    for x in (-444.3, -447.3):
+        f.block(rect(x - .22, N, x + .22, N + .3), 2.55, 2.85, "frame", roof="frame")
+    f.pave(x0, N, x1, y, "concrete", step=3.0, lift=.1)
+    f.entries()
+
+
+def alumni_center(m):
+    """A tall glass hall under one thin bronze-edged roof that runs far out over slim white posts: photo 14.
+
+    The photo is taken from the south-east drive: glass hall in the middle, timber doorway at its corner, the
+    stone wall with the name and a woven metal screen on the right, and the low metal-clad wing on the far left.
+    The scan gives 8.7 m for the big roof and 10.1 m for the hall that rises through it. North and west are in
+    no photo and repeat the same materials.
+    """
+    f = Kit(m, "lime", "white")
+    ROOF, UNDER, HALL = 8.8, 8.2, 10.2
+    plate = [(319.2, .15), (335.3, .0), (335.5, 17.2), (390.8, 16.5), (391.1, 35.3), (377.7, 35.5), (377.8, 49.65),
+             (375.4, 49.7), (375.4, 54.4), (323.5, 55.1), (323.2, 32.2), (315.95, 32.2), (315.75, 18.05), (319.45, 18.0)]
+    f.plate(plate, UNDER, ROOF, "bronze", top="roof", under="white")
+    for x in range(338, 391, 6):                             # joints of the ceiling panels
+        f.flat([((x, 25.4), UNDER - .02), ((x + .07, 25.4), UNDER - .02), ((x + .07, 16.9), UNDER - .02),
+                ((x, 16.9), UNDER - .02)], "zinc")
+    for y in (19.6, 22.4):
+        f.flat([((335.6, y + .07), UNDER - .02), ((390.7, y + .07), UNDER - .02), ((390.7, y), UNDER - .02),
+                ((335.6, y), UNDER - .02)], "zinc")
+    for y in (26, 30, 34):
+        f.flat([((377.2, y + .07), UNDER - .02), ((390.9, y + .07), UNDER - .02), ((390.9, y), UNDER - .02),
+                ((377.2, y), UNDER - .02)], "zinc")
+    hall = [(327.5, 24.0), (373.2, 24.0), (373.2, 51.0), (327.5, 51.0)]
+    for a, b in edges(hall):
+        f.panes(a, b, ROOF, HALL - .35, "dusk", 3.4, rows=1 / 6)
+        f.sheet(a, b, HALL - .35, HALL, "bronze")
+    f.slab(hall, HALL, "roof")
+    f.solid(hall, ROOF, HALL)
+    body = [(321.85, 4.9), (333.0, 4.9), (333.0, 24.1), (361.2, 24.1), (361.2, 25.5), (372.7, 25.5), (372.7, 30.0),
+            (377.0, 30.0), (377.0, 49.0), (374.7, 49.0), (374.7, 53.6), (324.2, 53.6), (324.2, 31.5), (321.85, 31.5)]
+    for i, (a, b) in enumerate(edges(body)):
+        length, u, n = side(a, b)
+        at = lambda t, o=0: along(a, u, n, t, o)
+        f.sheet(a, b, BASE, .05, "concrete")
+        if i in (0, 1, 12, 13):                              # low wing: metal panels over a dark band of glass
+            f.panes(a, b, .05, 3.3, "dusk", 3.4, rows=3 / 6)
+            f.wall(at(0, .12), at(length, .12), 3.3, UNDER, "cladding", scale=4.6)
+            f.flat([(at(0), 3.3), (at(length), 3.3), (at(length, .12), 3.3), (at(0, .12), 3.3)], "frame")
+        elif i in (6, 7, 8, 9):                              # stone walls, the last part metal above
+            f.wall(a, b, .05, UNDER if i == 7 else 3.3, "lime", scale=4.2)
+            if i != 7:
+                f.wall(a, b, 3.3, UNDER, "cladding", scale=4.6)
+        elif i in (4, 5):                                    # timber doorway under the glass
+            s, e = (6.4, length) if i == 4 else (0, length)
+            if s:
+                f.glass(a, at(s), .05, UNDER, "dusk", 3.3)
+            f.panes(at(s), at(e), 3.1, UNDER, "dusk", 3.0, rows=4 / 6)
+            f.sheet(at(s, .3), at(e + (.3 if i == 4 else 0), .3), 0, 3.1, "timber")
+            f.flat([(at(s, .3), 3.1), (at(e + .3, .3), 3.1), (at(e + .3), 3.1), (at(s), 3.1)], "bronze")
+            if s:
+                f.sheet(at(s), at(s, .3), 0, 3.1, "timber")
+            else:
+                f.sheet(at(e, .3), at(e), 0, 3.1, "timber")
+                f.sheet(at(-.3, .3), at(0, .3), 0, 3.1, "timber")
+            for k in range(1, 5 if s else 4):                # joints of the timber boards
+                t = s + (e - s) * k / (5 if s else 4)
+                f.sheet(at(t - .02, .32), at(t + .02, .32), 0, 3.1, "bronze")
+        else:
+            f.glass(a, b, .05, UNDER, "dusk", 3.4)
+    f.solid(body, -1.2, UNDER)
+    # woven metal screen that wraps the corner above the name
+    a, b, c = (372.7, 29.85), (377.15, 29.85), (377.15, 36.0)
+    for p, q in ((a, b), (b, c)):
+        length, u, n = side(p, q)
+        f.sheet(p, q, 3.4, UNDER, "frame")
+        for k in range(12):
+            z = 3.45 + k * .4
+            f.sheet(along(p, u, n, 0, .05), along(p, u, n, length, .05), z, z + .2, "screen")
+        for k in range(round(length / .55) + 1):
+            t = min(length - .04, max(.04, k * .55))
+            f.sheet(along(p, u, n, t - .04, .08), along(p, u, n, t + .04, .08), 3.4, UNDER, "bronze")
+        f.flat([(along(p, u, n, 0, -.15), 3.4), (along(p, u, n, length, -.15), 3.4), (q, 3.4), (p, 3.4)], "frame")
+    f.sheet(c, (377.0, 36.0), 3.4, UNDER, "bronze")
+    f.letters("DAVIDSON-GUNDY", (374.95, 29.97), (0, -1), 2.05, .27, 3.4, "bronze")
+    f.letters("ALUMNI CENTER", (374.7, 29.97), (0, -1), 1.62, .27, 2.9, "bronze")
+    bed = rect(378.2, 32.6, 385.5, 34.6)                     # low planter wall by the drive
+    f.block(bed, BASE, .62, "concrete", roof="concrete")
+    f.slab(rect(378.4, 32.8, 385.3, 34.4), .64, "hedge")
+    f.solid(bed, -1.2, .62)
+    for p in ((320.2, 1.2), (324.3, 1.1), (334.4, .9), (334.6, 9.0), (341.5, 18.2), (352, 18.1), (362.5, 17.9),
+              (373, 17.8), (383.5, 17.7), (389.8, 17.5), (389.9, 26), (390, 34.2), (380.5, 34.9)):
+        m.post(p, UNDER, .15, "white", sides=7)
+    f.entries(out=.34)
+
+
+def activity_bookstore(m):
+    """Low cream blocks either side of a tall glazed spine that ends in a round glass tower ringed with white rails.
+
+    Tower and dark south-east wing: web photo 40, which the owner says is now the Activity Center entrance.
+    West end: photo 90. The remaining sides repeat the cream walls.
+    """
+    f = Kit(m, "cream", "white")
+    LOW, SPINE = 6.5, 9.8
+    north = [(29.35, -118.9), (66.95, -118.9), (67.15, -102.5), (29.5, -102.0)]
+    south = [(28.95, -164.2), (66.9, -164.9), (67.15, -129.6), (29.2, -129.5)]
+    dark = [(67.1, -146.45), (85.4, -146.7), (85.5, -129.6), (67.15, -129.6)]
+    for ring, tile, top, skip in ((north, "cream", LOW, 0), (south, "cream", LOW, 2), (dark, "charcoal", 5.9, 2)):
+        for i, (a, b) in enumerate(edges(ring)):
+            if i == skip or (ring is dark and i == 3):
+                continue
+            f.wall(a, b, BASE, top - .2, tile)
+            if ring is dark:
+                f.glass(*(along(a, *side(a, b)[1:], t, .03) for t in (1.0, math.dist(a, b) - 1.0)), .1, 2.9, "curtain", 3)
+                for z in (3.3, 3.8, 4.3, 4.8, 5.3):
+                    f.band(a, b, z, z + .05, "zinc", .02)
+            else:
+                f.openings(a, b, 1.0, 3.0, "window", 2.6, 7.5)
+        f.lid(ring, top, tile="zinc" if ring is dark else "white", drop=.3)
+        f.solid(ring, -1.2, top)
+    X0, X1, Y0, Y1 = 24.75, 87.2, -129.5, -118.9
+    spine = [(X0, Y0), (67.15, Y0), (X1, Y0), (X1, -121.0), (67, -121.0), (67, Y1), (X0, Y1)]
+    f.wall(spine[0], spine[1], LOW - .3, SPINE - .3, "curtain", scale=4.2)
+    f.glass(spine[1], spine[2], 5.6, SPINE - .3, "curtain", 4)
+    f.glass((85.5, Y0), (X1, Y0), .05, 5.6, "curtain", 2)
+    for z0, z1 in ((.05, 4.9), (4.9, SPINE - .3)):
+        f.glass(spine[3], spine[4], z0, z1, "curtain", 4)
+        f.glass(spine[6], spine[0], z0, z1, "curtain", 3.5)
+    f.wall(spine[3], spine[4], BASE, .05, "stucco")
+    f.wall(spine[6], spine[0], BASE, .05, "stucco")
+    for a, b in ((spine[4], spine[5]), (spine[5], spine[6])):
+        f.wall(a, b, LOW - .3 if b[0] < 60 else BASE, SPINE - .3, "stucco")
+    for a, b in ((spine[6], (29.4, Y1)), ((29.2, Y0), spine[0])):
+        pass
+    f.wall((X0, Y0), (29.2, Y0), BASE, LOW - .3, "stucco")
+    f.wall((29.4, Y1), (X0, Y1), BASE, LOW - .3, "stucco")
+    for a, b in edges(spine):
+        f.sheet(a, b, SPINE - .3, SPINE, "white")
+    f.slab(spine, SPINE, "roof")
+    f.solid(spine, -1.2, SPINE)
+    # round tower
+    c, R, TOP = (92.35, -124.65), 6.3, 10.8
+    around = lambda r, k: [(c[0] + r * math.cos(math.tau * i / k), c[1] + r * math.sin(math.tau * i / k)) for i in range(k)]
+    drum = around(R, 16)
+    for a, b in edges(drum):
+        f.wall(a, b, BASE, .05, "stucco")
+        f.glass(a, b, .05, 5.0, "curtain", 3)
+        f.glass(a, b, 5.0, TOP - .4, "curtain", 3)
+        f.sheet(a, b, TOP - .4, TOP, "white")
+    f.slab(drum, TOP, "roof")
+    f.solid(drum, -1.2, TOP)
+    ring = around(R + .85, 20)
+    for z in (3.4, 3.9, 5.1, 5.6, 6.8, 7.3, 8.5, 9.0, 10.2, 10.7):
+        for a, b in edges(ring):
+            if a[0] > 87.6 or b[0] > 87.6:
+                f.sheet(a, b, z, z + .13, "white")
+                f.sheet(b, a, z, z + .13, "white")
+    for i, p in enumerate(ring):
+        if i % 2 == 0 and p[0] > 87.6:
+            _, u, n = side(p, ring[(i + 1) % 20])
+            m.beam(p, p, 3.3, TOP + .1, .09, .09, "white")
+    f.letters("ACTIVITY CENTER", (85.52, -138.2), (1, 0), 3.25, .5, 6.5, "white")
+    f.entries()
+
+
+def utility_plant(m):
+    """Cream concrete base with silver louvre screens round an open upper deck: photo 84.
+
+    Scan: deck at 6.8 m, screens to 15.2 m, plant on the deck to 15 m, an open yard at the north end.
+    """
+    f = Kit(m, "cream", "zinc")
+    X0, X1, S, N, YARD = 494.6, 510.8, -8.0, 49.8, 65.0
+    BASE_TOP, SCREEN = 6.4, 15.3
+    ring = rect(X0, S, X1, N)
+    for a, b in edges(ring):
+        f.wall(a, b, BASE, BASE_TOP, "cream")
+    f.slab(ring, BASE_TOP, "roof")
+    f.solid(ring, -1.2, SCREEN)
+    for y in (6, 22, 38):
+        f.sheet((X1 + .03, y - 1.6), (X1 + .03, y + 1.6), .05, 3.4, "zinc")
+    for y in (-3, 1.5, 12, 16, 28, 32, 44):
+        f.sheet((X1 + .03, y - .5), (X1 + .03, y + .5), .9, 2.0, "charcoal")
+    off, high = .55, 42.6                                       # screens stop short of the yard
+    deck = rect(X0 - off, S - off, X1 + off, high)
+    for a, b in edges(deck):
+        _, u, n = side(a, b)
+        a0, b0 = along(a, u, n, off, -off), along(b, u, n, -off, -off)
+        f.flat([(a0, BASE_TOP - .3), (b0, BASE_TOP - .3), (b, BASE_TOP + .5), (a, BASE_TOP + .5)], "panel")
+        f.sheet(a, b, BASE_TOP + .5, BASE_TOP + .8, "zinc")
+        z = BASE_TOP + 1.05
+        while z < SCREEN - .8:
+            f.sheet(a, b, z, z + .32, "panel")
+            f.sheet(b, a, z, z + .32, "panel")
+            z += .52
+        f.flat([(a, SCREEN - .7), (b, SCREEN - .7), (b0, SCREEN), (a0, SCREEN)], "panel")
+        f.flat([(b, SCREEN - .7), (a, SCREEN - .7), (a0, SCREEN), (b0, SCREEN)], "zinc")
+        length = math.dist(a, b)
+        count = max(2, round(length / 4.2))
+        for i in range(count + 1):
+            t = min(length - .1, max(.1, length * i / count))
+            p, q = along(a, u, n, t - .1, .03), along(a, u, n, t + .1, .03)
+            f.sheet(p, q, BASE_TOP + .5, SCREEN - .7, "zinc")
+    f.block(rect(499.2, 4.5, 508.6, 32), BASE_TOP, 14.6, "stucco")
+    yard = [(X0, N), (X1, N), (X1, YARD), (X0, YARD)]
+    for a, b in list(edges(yard))[1:]:
+        _, u, n = side(a, b)
+        c, d = along(a, u, n, 0, -.3), along(b, u, n, 0, -.3)
+        f.wall(a, b, BASE, 3.2, "cream")
+        f.wall(d, c, 0, 3.2, "cream")
+        f.flat([(a, 3.2), (b, 3.2), (d, 3.2), (c, 3.2)], "white")
+    f.slab(yard, .03, "stucco")
+    f.solid(yard, -1.2, 3.2)
+    f.entries()
+
+
+FORMS = {
+    "research_operations": research_operations, "research_operations_west": research_operations_west,
+    "waterview_science": waterview_science, "synergy_park_north": white_bands("3000", front=2),
+    "synergy_park_north_2": white_bands(), "north_lab": north_lab, "modular_lab": modular_lab,
+    "facilities": facilities, "physics": physics, "rec_center_west": rec_center_west,
+    "alumni_center": alumni_center, "activity_bookstore": activity_bookstore, "utility_plant": utility_plant,
+    "safety_grounds": gabled(4.45, 4.9), "service_building": gabled(4.05, 4.6, bays=6),
+    "surplus": gabled(6.2, 7.8, bays=5), "pole_barn": gabled(4.6, 5.8, bays=7), "events": gabled(5.0, 6.4, bays=2),
+    "shop": gabled(5.0, 6.5, wall="shade", roof="metal", bays=6), "fm_storage": gabled(4.0, 5.1, bays=3),
+    "housing_storage": plain_block(5.2, "metal", ((1.0, 2.6),), pitch=5.2, width=2.2, trim="white"),
+    "north_office": plain_block(4.25, "panel", ((1.0, 2.5),)),
+    "physics_annex": plain_block(3.95, "stucco", ((.9, 2.4),), "window", 6.2, 1.1, "bronze", "doors"),
+    "classroom": plain_block(3.95, "stucco", ((.9, 2.5),), "window", 5.0, 1.3, "bronze", "doors"),
+}

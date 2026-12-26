@@ -89,7 +89,7 @@ export class CartAudio {
     setTimeout(() => out.disconnect(), 700);
   }
 
-  /** A short relay click for switches (lights, headlights, gear change). */
+  /** A short relay click for switches (lights, headlights). */
   click(high = false) {
     const { ctx, sfx } = audio();
     if (ctx.state !== 'running') return;

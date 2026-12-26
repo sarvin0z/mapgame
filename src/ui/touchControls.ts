@@ -1,7 +1,7 @@
 // Touch HUD for phones and tablets, after the mobile mock-up: an orange Menu button top
 // left, the destination pill top centre, a column of cart buttons down the right edge
 // beside the minimap, the drive stick bottom left and a speed pill bottom right.
-// Shown on coarse pointers, or anywhere with ?touch=1 (for testing on a desktop).
+// Shown on phones and tablets (coarse pointer, no mouse), or anywhere with ?touch=1 (for testing on a desktop).
 // Also owns the accessibility preferences (Settings), which apply on every device.
 import type { Input } from '../input.ts';
 
@@ -24,7 +24,12 @@ export class TouchControls {
 
   constructor(private input: Input, private hooks: { pause: () => void }) {
     const forced = new URLSearchParams(location.search).get('touch');
-    this.enabled = forced === '1' || (forced !== '0' && matchMedia('(pointer: coarse)').matches);
+    // A touchscreen laptop can report touch as its main pointer (tablet mode, folded back), so a
+    // computer with a mouse or trackpad always gets the desktop UI. Phones are told apart by name:
+    // one with a stylus also reports a fine pointer.
+    const mobile = /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+    const computer = !mobile && matchMedia('(any-pointer: fine)').matches;
+    this.enabled = forced === '1' || (forced !== '0' && !computer && matchMedia('(pointer: coarse)').matches);
     let saved: Partial<TouchPrefs> = {};
     try { saved = JSON.parse(localStorage.getItem('utd-ems-a11y') ?? '{}'); } catch { /* storage unavailable */ }
     this.prefs = { tap: !!saved.tap, left: !!saved.left, reduce: saved.reduce ?? matchMedia('(prefers-reduced-motion: reduce)').matches };

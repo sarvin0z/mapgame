@@ -258,6 +258,34 @@ Modelled in `blender/campus_sciences.py` from the owner's photos 43-45 and 49-51
 - `area-plaza` in `test:compare` shows this building, so its reference picture was retaken.
 - Open: `drive.mjs --check` went over its worst-frame limits for both the old and the new version on the day; the comparison was stopped early. Rerun it on a quiet machine.
 
+## Science Learning Center, modelled 2026-12-25
+
+`science_learning_center` in `blender/campus_sciences.py`, from photo 29, the owner's photos 41 to 44, web photo 30 and the laser scan (roof 16.7 m, stair tower 21.4 m, rooftop screens 20.5 m above zero level).
+
+- 1,124 triangles in 2 batches, from about 15,400 in 12. Shares the `sciences` sheet.
+- The tile wrap is painted by a new `spectra` pattern: panels of blue with bright bars. The bars are random, not copied.
+- Unverified: the west side, the north side of the east block, and the depth of the glass lobby. Left out: the seat wall and shrubs at the tiled corner.
+
+## Remaining buildings, modelled 2026-12-25
+
+43 buildings in three modules: `blender/campus_core.py` (academic core), `blender/campus_service.py` (research, service, recreation, alumni) and `blender/campus_northside.py` (Northside, one form for all ten blocks). All reuse existing texture sheets; none adds a texture. The Crow Museum kept its shape and lost the hidden ends of its wall fins.
+
+- Heights are the 2018 scan's where it covers the building (`MODELLED_HEIGHTS`, `SCANNED_BRIDGES` and `SCANNED_CANOPIES` in `src/world/campusData.ts`).
+- Owner, 2026-12-25: Northside is irrelevant. Keep the present design and spend no more time on it.
+
+Guesses to check on site:
+
+- ECS North: north, east and west sides (only the south is in a photo). Jonsson: all facades (scan shape only).
+- Founders North: which walls are ribbed. Founders West Annex and Energy Plant: finishes.
+- Student Services: which sides have sunshades. Its Addition: west, north and east sides.
+- Student Center: south, west and north sides, and every height (newer than the scan).
+- Research and Operations Center: three sides. ROC West: height (6.4 m from a photo) and the stripe pattern.
+- Waterview Science and Technology: the west third. Synergy Park North 2: copied from Synergy Park North.
+- Physics Building: everything but the round north lobby. Classroom Building and North Office Building: everything but the outline and height.
+- Activity Center and Bookstore: west and south sides. Rec Center West: all but the north. Alumni Center: north side.
+- Service yard sheds: door positions, and the heights of any not in the scan.
+- Northside: which section has which colour; heights of 6 and 10 to 14.
+
 ## Photo list
 
 How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.
@@ -295,3 +323,15 @@ Berkner rough concrete; Green Hall and Library concrete; Founders panels; Scienc
 19. Anything marked unverified by then
 
 Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so originals are never published.
+
+## 2026-12-26: lettering, Student Union, village buildings 2, 5, 10 and 11
+
+**Lettering.** The owner wants no lettering fixed straight to a building; this replaces the earlier "signs as in life" decision. `LETTERING` in `blender/atlas_buildings.py` is off. Signs, screens and banners keep theirs (`sign=True` in `Forms.letters`): the engineering complex sign, the Jindal name wall, the Facilities Management sign wall, the ESPORTS screen and the O'Donnell banner. Lawn name signs and village building numbers stay.
+
+**Student Union.** `union_arcade` and `union_platform` in `blender/campus_landmarks.py`: the covered arcade on the mall side (owner's photo 18), the platform outside the Starbucks and Comets LANding, its railed walk, and stairs on both sides. The arcade floor is level at -4.1 m (`TERRAIN_EDITS` in `sceneEdits.ts`; keep `UNION_FLOOR` in step with it). Unverified: arcade door positions, table counts, the roof's south tip and stair riser counts.
+
+**Glass and the four quick rebuilds.** Student Services Building and its addition, Davidson-Gundy Alumni Center, Recreation Center West and Synergy Park North have dark glass like the Activity Center. Unverified: the sides without photos.
+
+**Village 2, 5, 10 and 11.** `square_wing` and `square_stairs` in `blender/campus_village.py`, from the owner's photos 1 and 2 of Building 11's north side. Both bays beside the stair have a wide window, and a door in the side of the wing next to the balcony (owner). Unverified: the south side of 11 and all of 2, 5 and 10 (their outlines match 11 to 93-97 %). Hedges are left out.
+
+**Photo locations.** The owner is filling in the Google Doc "Photo locations to confirm". Confirmed so far: photos 20 to 23 are the stairs beside Founders at (155, 180) to (155, 194); photos 35 and 36 are the tower and bent skybridge the owner marked in a screenshot. Neither is modelled yet.

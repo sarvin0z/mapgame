@@ -78,8 +78,8 @@ def esports_center(m):
     f.flat([(at(s), z0), (p, z0), (p, z1), (at(s), z1)], "bronze")
     f.flat([(q, z0), (at(e), z0), (at(e), z1), (q, z1)], "bronze")
     f.flat([(p, z1), (q, z1), (at(e), z1), (at(s), z1)], "bronze")
-    f.letters("UTD", at((s + e) / 2, .25), n, 6.45, 1.15, 2.5, "white")
-    f.letters("ESPORTS", at((s + e) / 2, .25), n, 5.75, .42, 2.5, "red")
+    f.letters("UTD", at((s + e) / 2, .25), n, 6.45, 1.15, 2.5, "white", sign=True)
+    f.letters("ESPORTS", at((s + e) / 2, .25), n, 5.75, .42, 2.5, "red", sign=True)
     for t in (s + .5, e - .5):
         ring = [at(t - .4, .1), at(t + .4, .1), at(t + .4, .8), at(t - .4, .8)][::-1]
         box(ring, 8.6, 9.05, "zinc", "zinc", "zinc")

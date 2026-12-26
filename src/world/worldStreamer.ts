@@ -4,6 +4,7 @@
 // then shown; they are disposed when far away, so GPU memory holds only the neighbourhood
 // of the camera.
 import * as THREE from 'three';
+import { showThinParts } from './buildingModels.ts';
 import type { ChunkContent } from './chunks.ts';
 import { CHUNK_SIZE } from './chunks.ts';
 import { buildProbe, buildChunk, buildChunkSteps, lodReach, type BuiltChunk, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
@@ -64,6 +65,14 @@ export class WorldStreamer {
   /** Bumped whenever chunk content near the focus changes (for re-baking the sun shadows). */
   version = 0;
 
+  /** Chunks within `reach` m of map point (x, y) that are not yet shown in full detail. */
+  missing(x: number, y: number, reach: number) {
+    let n = 0;
+    for (const [key, c] of this.chunks)
+      if (Math.hypot(c.center[0] - x, c.center[1] - y) - CHUNK_SIZE * 0.7 < reach && this.far.get(key) !== false) n++;
+    return n;
+  }
+
   update(focus: THREE.Vector3, buildBudget = 2) {
     const fx = focus.x, fy = -focus.z;
     this.lastFocus = [fx, fy];
@@ -87,6 +96,7 @@ export class WorldStreamer {
         else if (!isFar && d > downR) { if (!underway(key, true)) pending.push([d + 1e5, key, c, true]); }
         const v = d < this.settings.viewDistance;
         b.base.visible = v;
+        showThinParts(b.base, fx, fy);
         b.detail.visible = v && d < this.settings.detailDistance;
         b.near.visible = v && d < this.settings.nearDistance;
         b.mid.visible = b.detail.visible && !b.near.visible;
