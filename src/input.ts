@@ -34,7 +34,9 @@ export class Input {
       if (a) { this.onAction(a); e.preventDefault(); }
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
-    addEventListener('keyup', e => this.keys.delete(e.code));
+    // Capture phase: a focused element that stops its key events (the dev comment tool's bar) must
+    // not hide a release, or the key stays held and the cart drives on by itself, even after a reset.
+    addEventListener('keyup', e => this.keys.delete(e.code), true);
     addEventListener('blur', () => this.keys.clear());
     el.addEventListener('pointerdown', e => {
       try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
@@ -115,6 +117,10 @@ export class Input {
       const e = new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true });
       // A on a button presses it, unless the screen had its own use for Enter there.
       if (at.dispatchEvent(e) && code === 'Enter' && at.tagName === 'BUTTON') at.click();
+      // Release it at once: the keydown also lands in `keys`, and an unreleased ArrowDown
+      // (D-pad down or the stick in a menu) kept the cart reversing after the menu closed.
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true, cancelable: true }));
+      this.keys.delete(code);
     };
     if (ui) {
       const x = dead(p.axes[0] ?? 0), y = dead(p.axes[1] ?? 0);
