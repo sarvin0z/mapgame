@@ -227,6 +227,7 @@ const MODELLED_ROOFS = new Set([
   'w1216376480', 'w1216376481', // Student Services Building Addition
   'w1210888344', 'w1210888345', // Davidson-Gundy Alumni Center
   'w1283203937', // University Village Phase 4 Clubhouse entrance porch
+  'w1283520946', // University Village Phase 2 Clubhouse covered walk
 ]);
 
 /**

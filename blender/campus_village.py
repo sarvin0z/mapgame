@@ -1703,27 +1703,65 @@ def club_frame(q, a, b):
     return lambda t, out=0: (a[0] + u[0] * t + u[1] * out, a[1] + u[1] * t - u[0] * out)
 
 
-def club_gable(q, a, b, low, peak, tile, foot, vent=.3, over=.4, reach=.4):
-    """Gable end over the wall a to b, centred on it, with rake boards. `low` is the roof height `reach` beyond the wall."""
+def club_end(q, a, b, profile, tile, foot, vent=.3, over=.4):
+    """Gable end over the wall a to b with rake boards. `profile`: (metres along the wall, height) of the roof
+    from its left edge over the ridge to its right edge."""
     length = math.dist(a, b)
-    at, mid = club_frame(q, a, b), length / 2
-    slope = (peak - low) / (mid + reach)
-    z = lambda t: peak - slope * abs(t - mid) - .04
+    at = club_frame(q, a, b)
+    (t0, z0), (mid, peak), (t1, z1) = profile
+    z = lambda t: (z0 + (peak - z0) * (t - t0) / (mid - t0) if t < mid else peak + (z1 - peak) * (t - mid) / (t1 - mid)) - .04
     size = 2.9 if tile == "brick" else 5.4
     cuts = sorted({0, mid, length, *(size * i for i in range(1, math.ceil(length / size)))})
-    for t0, t1 in zip(cuts, cuts[1:]):                       # one piece per tile width, at the wall's own scale
-        n = math.floor((t0 + t1) / 2 / size)
-        piece = [p for p in ((t0, foot), (t1, foot), (t1, z(t1)), (t0, z(t0))) if p[1] >= foot]
+    for l, r in zip(cuts, cuts[1:]):                         # one piece per tile width, at the wall's own scale
+        n = math.floor((l + r) / 2 / size)
+        piece = [p for p in ((l, foot), (r, foot), (r, z(r)), (l, z(l))) if p[1] >= foot]
         q.face(tile, [(*at(t), h) for t, h in piece], [(t / size - n, min(1, (h - foot) / size)) for t, h in piece])
-    for t0, t1, h0, h1 in ((-reach, mid, low, peak), (mid, length + reach, peak, low)):
-        p, r = at(t0, over), at(t1, over)
-        q.face("trim", [(*p, h0 - .24), (*r, h1 - .24), (*r, h1), (*p, h0)])
-        q.face("soffit", [(*at(t0), h0 - .24), (*at(t1), h1 - .24), (*r, h1 - .24), (*p, h0 - .24)])
+    for (l, h0), (r, h1) in zip(profile, profile[1:]):
+        p, e = at(l, over), at(r, over)
+        q.face("trim", [(*p, h0 - .24), (*e, h1 - .24), (*e, h1), (*p, h0)])
+        q.face("soffit", [(*at(l), h0 - .24), (*at(r), h1 - .24), (*e, h1 - .24), (*p, h0 - .24)])
     if vent:
         ring = [(math.cos(i * math.tau / 10), math.sin(i * math.tau / 10)) for i in range(10)]
         for finish, r, out in (("ring", vent * 1.3, .05), ("louvre", vent, .07)):
             q.face(finish, [(*at(mid + r * c, out), peak - 2.9 * vent + r * s) for c, s in ring],
                    [(.5 + .5 * c, .5 + .5 * s) for c, s in ring])
+
+
+def club_gable(q, a, b, low, peak, tile, foot, vent=.3, over=.4, reach=.4):
+    """Even gable over the wall a to b. `low` is the roof height `reach` beyond the wall."""
+    length = math.dist(a, b)
+    club_end(q, a, b, [(-reach, low), (length / 2, peak), (length + reach, low)], tile, foot, vent, over)
+
+
+def club_wing(q, a, b, low, peak, back, crest, reach=.35, over=.4):
+    """Roof behind the gable a to b: its eaves run back `back` metres and its ridge `crest` metres."""
+    length = math.dist(a, b)
+    at = club_frame(q, a, b)
+    axis = 0 if abs(b[1] - a[1]) > abs(b[0] - a[0]) else 1
+    ridge = (*at(length / 2, over), peak), (*at(length / 2, -crest), peak)
+    left = (*at(-reach, over), low), (*at(-reach, -back), low)
+    right = (*at(length + reach, over), low), (*at(length + reach, -back), low)
+    q.shingles(axis, [left[1], left[0], ridge[0], ridge[1]])
+    q.shingles(axis, [right[0], right[1], ridge[1], ridge[0]])
+    for p, r, t in ((*left[::-1], 0), (*right, length)):
+        wall, edge = at(t), at(-reach if t == 0 else length + reach)
+        q.eave(p, r, (wall[0] - edge[0], wall[1] - edge[1]))
+
+
+def club_pier(q, x0, x1, y0, y1, z1):
+    """Brick pier, solid for the cart."""
+    for a, b in (((x0, y1), (x0, y0)), ((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1))):
+        q.wall(a, b, BASE, z1, "brick", 2.9)
+    block_solid(q, x0, x1, y0, y1, BASE + .4, z1)
+
+
+def club_floor(q, m, x0, x1, y0, y1):
+    """Porch floor, level with the doors, that can be walked on."""
+    ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    q.face("deck", [(*p, .05) for p in ring])
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        q.face("trim", [(*a, -1.4), (*b, -1.4), (*b, .05), (*a, .05)])
+    m.solids["paving"].append([[*q.at(*p), .05] for p in ring])
 
 
 def club_post(q, a, b, t, z0, z1, wide=.09, out=.09):
@@ -1808,13 +1846,9 @@ def club_phase_4(m):
     club_post(q, *long, .16, 0, 2.45)
 
     # Porch: brick piers under a stucco gable, open to the front and the north
-    def pier(x0, x1, y0, y1):
-        for a, b in (((x0, y1), (x0, y0)), ((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1))):
-            brick(a, b, z1=2.4)
-        block_solid(q, x0, x1, y0, y1, BASE + .4, top)
     front, inner, l, r = -5.8, -3.3, -8.65, -4.35
-    pier(front, front + .7, -5.25, r)
-    pier(front, front + .7, l, l + .9)
+    club_pier(q, front, front + .7, -5.25, r, 2.4)
+    club_pier(q, front, front + .7, l, l + .9, 2.4)
     brick((-4.57, l), (-4.57, -10.25))
     brick((front + .7, l), (-4.57, l))
     brick((-4.57, r), (inner, r))
@@ -1851,18 +1885,13 @@ def club_phase_4(m):
     # East porch: the scan's gable over the mapped canopy; its piers repeat the pool porch
     edge, y, half, peak = 10.8, -2.7, 2.6, 4.4
     for y0, y1 in ((y - half, y - half + .8), (y + half - .8, y + half)):
-        pier(edge - .8, edge, y0, y1)
-    q.shingles(0, [(edge + .4, y + half + .35, low), (8.5, y + half + .35, low), (8.5, y, peak), (edge + .4, y, peak)])
-    q.shingles(0, [(8.5, y - half - .35, low), (edge + .4, y - half - .35, low), (edge + .4, y, peak), (8.5, y, peak)])
-    q.eave((edge + .4, y + half + .35, low), (8.56, y + half + .35, low), (0, -.35))
-    q.eave((8.56, y - half - .35, low), (edge + .4, y - half - .35, low), (0, .35))
+        club_pier(q, edge - .8, edge, y0, y1, 2.4)
+    club_wing(q, (edge, y - half), (edge, y + half), low, peak, 2.3, 2.3)
     club_gable(q, (edge, y - half), (edge, y + half), low, peak, "stucco", 2.38, reach=.35)
     for a, b in (((8.56, y - half), (edge, y - half)), ((edge, y + half), (8.56, y + half))):
         q.wall(a, b, 2.38, top, "stucco", 5.4)
     q.face("soffit", [(8.56, y + half, 2.38), (edge, y + half, 2.38), (edge, y - half, 2.38), (8.56, y - half, 2.38)])
-    q.deck(8.56, edge, y - half, y + half, .03, thick=1.4, under=False, ends=(1,))
-    q.face("trim", [(8.56, y - half, -1.4), (edge, y - half, -1.4), (edge, y - half, .05), (8.56, y - half, .05)])
-    m.solids["paving"].append([[*q.at(*p), .05] for p in ((8.56, y - half), (edge, y - half), (edge, y + half), (8.56, y + half))])
+    club_floor(q, m, 8.56, edge, y - half, y + half)
     club_lamp(q, (edge, y - half), (edge, y + half), .4, 1.95)
     club_lamp(q, (edge, y - half), (edge, y + half), 4.8, 1.95)
 
@@ -1892,8 +1921,170 @@ def club_phase_4(m):
     block_solid(q, front + .25, front + .35, l + .9, -5.25, foot, 1.25)
 
 
+def club_phase_2(m):
+    """Phase 2 Clubhouse. The roof is the laser scan's. The village aerial (reference 21) shows the north half of the
+    pool side: a tall gable on piers, then a covered walk along a brick wall to a post at the corner.
+
+    x runs across the building with the pool at +x, y along it. The long roof steps back three times on its west
+    side. The doors are the mapped entrances; windows and the west, north and south walls are in no photo.
+    The map draws the building 1.2 m west of the scan; the model stands on the mapped spot, by its paths.
+    """
+    q = Quarter(m, m.recipe["place"], 1, 1)
+    brick = lambda a, b, z1, **k: q.wall(a, b, BASE, z1, "brick", 2.9, **k)
+    glazed = lambda a, b, z1, *spans: q.windows(a, b, BASE, z1, "brick", spans, size=2.9, sill=.72, head=2.2, storey=3, floors=1)
+    east = lambda x: 7.1 - .5 * x
+    face, post, lip, short = 6.9, 8.95, 9.3, 7.3             # east wall, piers, eave over the walk, eave without it
+    g0, g1, high = .6, 5.8, 3.3                             # tall gable on the pool side
+
+    # Long roof in four steps: [wall, eave, height at x = 0, ridge, from, to]
+    A, B, C = (-6.2, -6.6, 5.7, 1.4), (-4.0, -4.4, 4.8, 2.3), (-2.65, -3.05, 4.05, 3.05)
+    for (wall, eave, rise, ridge), y0, y1 in ((B, -11.4, -8.3), (A, -8.6, -6.1), (A, -6.1, -.3), (A, -.3, 2.4),
+                                             (B, 2.1, 8.6), (C, 8.3, 11.4)):
+        z = lambda x: rise + .5 * x
+        gable = y0 == -6.1                                   # behind the west gable the roof starts at the wall
+        eave = wall if gable else eave
+        q.shingles(1, [(eave, y1, z(eave)), (eave, y0, z(eave)), (ridge, y0, z(ridge)), (ridge, y1, z(ridge))])
+        if not gable:
+            q.eave((eave, y1, z(eave)), (eave, y0, z(eave)), (wall - eave, 0))
+    for x, ridge, y0, y1 in ((short, 2.3, -11.4, -8.6), (short, 1.4, -8.6, -4.1), (lip, 1.4, -4.1, g0), (short, 1.4, g0, 2.4),
+                             (short, 2.3, 2.4, g1), (lip, 2.3, g1, 8.6), (lip, 3.05, 8.6, 11.4)):
+        q.shingles(1, [(x, y0, east(x)), (x, y1, east(x)), (ridge, y1, east(ridge)), (ridge, y0, east(ridge))])
+    q.eave((short, -11.4, east(short)), (short, -4.1, east(short)), (face - short, 0))
+    for y0, y1 in ((-4.1, g0), (g1, 11.4)):
+        q.eave((lip, y0, east(lip)), (lip, y1, east(lip)), (-.4, 0))
+
+    # Walls and boards where the roof steps
+    for (wall, eave, rise, ridge), (inner, _, drop, crest), y, s in ((A, B, -8.3, -1), (A, B, 2.1, 1), (B, C, 8.3, 1)):
+        z, low = (lambda x: rise + .5 * x), (lambda x: drop + .5 * x)
+        a, b = ((wall, y), (inner, y)) if s < 0 else ((inner, y), (wall, y))
+        foot, head = z(wall) - .05, low(inner)
+        brick(a, b, foot if s < 0 else head, top=head if s < 0 else foot)
+        cheek = [(wall, y, foot), (inner, y, head), (crest, y, low(crest)), (ridge, y, z(ridge)), (wall, y, z(wall))]
+        flat = [(.05 + (p[0] - wall) / 9.5, min(1, (p[2] - foot) / 5.4)) for p in cheek]
+        q.face("stucco", cheek if s < 0 else cheek[::-1], flat if s < 0 else flat[::-1])
+        for x0, x1 in ((eave, ridge), (ridge, crest)):
+            h = z if x1 == ridge else east
+            board = [(x0, y + .3 * s, h(x0) - .22), (x1, y + .3 * s, h(x1) - .22), (x1, y + .3 * s, h(x1)), (x0, y + .3 * s, h(x0))]
+            q.face("trim", board if s < 0 else board[::-1])
+
+    # West: a steep gable over a recessed entrance
+    y0, y1, low, peak = -5.7, -.7, 2.6, 5.35
+    front = -6.2
+    club_wing(q, (front, y1), (front, y0), low, peak, 0, 5.55, reach=.4)
+    club_gable(q, (front, y1 + .4), (front, y0 - .4), low, peak, "stucco", 2.38, vent=.36, reach=.01)
+    d0, d1, inner = -4.6, -1.8, -4.6
+    brick((front, y1), (front, d1), 2.4)
+    brick((front, d0), (front, y0), 2.4)
+    brick((front, d1), (inner, d1), 2.4)
+    brick((inner, d1), (inner, d0), 2.4)
+    brick((inner, d0), (front, d0), 2.4)
+    club_door(q, (inner, d1), (inner, d0), 1.4, 1.8, "slider")
+    q.face("soffit", [(front, d0, 2.38), (front, d1, 2.38), (inner, d1, 2.38), (inner, d0, 2.38)])
+    club_floor(q, m, front, inner, d0, d1)
+    for t in (.55, 4.45):
+        club_lamp(q, (front, y1), (front, y0), t, 1.95)
+    glazed((-6.2, 2.1), (-6.2, y1), 2.55, (.7, 2.1))
+    glazed((-6.2, y0), (-6.2, -8.3), 2.55, (.6, 2.0))
+    glazed((-4.0, 8.3), (-4.0, 2.1), 2.75, (1.0, 2.4), (3.8, 5.2))
+    brick((-4.0, -8.3), (-4.0, -11.0), 2.75)
+    glazed((-2.65, 11.0), (-2.65, 8.3), 2.7, (.8, 1.9))
+    club_post(q, (-4.0, 8.3), (-4.0, 2.1), 6.0, 0, 2.6)
+
+    # South and north ends
+    south = (-4.0, -11.0), (face, -11.0)
+    glazed(*south, 2.6, (1.0, 2.4))
+    for t in (4.84, 8.92):
+        club_door(q, *south, t, 1.0)
+        club_lamp(q, *south, t, 2.35)
+    club_end(q, *south, [(-.4, 2.6), (6.3, 5.95), (11.3, east(short))], "stucco", 2.6, vent=.36)
+    north = (face, 11.0), (-2.65, 11.0)
+    brick(*north, 2.38)
+    for t in (3.44, 6.94):
+        club_door(q, *north, t, 1.0)
+        club_lamp(q, *north, t, 2.35 - .15)
+    club_end(q, (post, 11.0), (-2.65, 11.0), [(post - lip, east(lip)), (5.9, 5.575), (12.0, 2.525)], "stucco", 2.38, vent=.36)
+
+    # Pool side: windows to the south, then the covered walk and the tall gable
+    glazed((face, -11.0), (face, -4.1), 3.45, (1.2, 2.6), (4.2, 5.6))
+    brick((face, -4.1), (face, g0), 2.4)
+    q.windows((face, g0), (face, g1), BASE, high, "brick", [(.5, 1.6), (3.6, 4.7)], size=2.9, sill=.3, head=2.4, storey=3, floors=1)
+    club_door(q, (face, g0), (face, g1), 2.6, 1.7, "slider")
+    brick((face, g1), (face, 11.0), 2.4)
+    for y0, y1, z1 in ((-4.0, -3.55, 2.4), (g0, g0 + .6, high), (g1 - .6, g1, high), (10.55, 11.0, 2.4)):
+        club_pier(q, post - .45, post, y0, y1, z1)
+    for y0, y1 in ((-4.1, g0), (g1, 11.0)):
+        q.face("soffit", [(face, y1, 2.38), (post, y1, 2.38), (post, y0, 2.38), (face, y0, 2.38)])
+        q.wall((post, y0), (post, y1), 2.38, 2.6, "stucco", 5.4)
+    q.wall((face, -4.1), (post, -4.1), 2.38, east(face) - .05, "stucco", 5.4, top=east(post) - .05)
+    club_wing(q, (post, g0), (post, g1), 3.45, 5.35, post - 7.3, post - 3.5, reach=.4)
+    club_gable(q, (post, g0), (post, g1), 3.45, 5.35, "stucco", high - .02, vent=.32)
+    q.face("soffit", [(face, g1, high), (post, g1, high), (post, g0, high), (face, g0, high)])
+    for y, s in ((g0, 1), (g1, -1)):                         # sides of the raised bay, inside and above the walk's roof
+        side = [(face, y, 2.38), (post, y, 2.38), (post, y, high), (face, y, high)]
+        q.face("stucco", side[::-1] if s > 0 else side, [(0, 0), (.4, 0), (.4, .2), (0, .2)])
+        side = [(post, y, east(post)), (7.3, y, 3.45), (post, y, 3.45)]
+        q.face("stucco", side[::-1] if s > 0 else side, [(0, 0), (.3, .15), (0, .15)])
+    for t in (.3, 4.9):
+        club_lamp(q, (post, g0), (post, g1), t, 2.3)
+
+    for cfg in m.recipe.get("access", []):
+        m.access(cfg)
+    for box in ((-6.2, inner, -8.3, d0), (-6.2, inner, d1, 2.1), (inner, face, -8.3, 2.1), (-4.0, face, -11.0, -8.3),
+                (-4.0, face, 2.1, 8.3), (-2.65, face, 8.3, 11.0)):
+        block_solid(q, *box, BASE + .4, 2.6)
+
+
+def club_laundry(m):
+    """Phase 1 Laundry. The roof is the laser scan's. The village aerial (reference 21) shows the south side: a row of
+    windows to the right of a gabled porch. The door is the mapped entrance; the other sides are in no photo."""
+    q = Quarter(m, m.recipe["place"], 1, 1)
+    x0, x1, y0, y1, low, ridge = -5.0, 6.8, -3.2, 3.4, 2.6, 5.38
+    glazed = lambda a, b, *spans: q.windows(a, b, BASE, low, "brick", spans, size=2.9, sill=.8, head=2.1, storey=3, floors=1)
+    mid = (y0 + y1) / 2
+    q.shingles(0, [(x0 - .4, y0 - .4, low), (x1 + .4, y0 - .4, low), (x1 + .4, mid, ridge), (x0 - .4, mid, ridge)])
+    q.shingles(0, [(x1 + .4, y1 + .4, low), (x0 - .4, y1 + .4, low), (x0 - .4, mid, ridge), (x1 + .4, mid, ridge)])
+    q.eave((x1 + .4, y1 + .4, low), (x0 - .4, y1 + .4, low), (0, -.4))
+
+    # South side with its porch
+    door, half, front, peak = -1.48, 2.1, -4.75, 4.0
+    q.eave((x0 - .4, y0 - .4, low), (door - half - .35, y0 - .4, low), (0, .4))
+    q.eave((door + half + .35, y0 - .4, low), (x1 + .4, y0 - .4, low), (0, .4))
+    glazed((x0, y0), (x1, y0), (.35, 1.25), (6.2, 7.2), (7.7, 8.7), (9.2, 10.2), (10.6, 11.4))
+    club_door(q, (x0, y0), (x1, y0), door - x0, 1.7, "slider")
+    a, b = (door - half, front), (door + half, front)
+    club_wing(q, a, b, low, peak, 1.15, 1.15 + 1.4 / .742)
+    club_gable(q, a, b, low, peak, "stucco", 2.38, vent=.26, reach=.35)
+    for x in (a[0], b[0] - .6):
+        club_pier(q, x, x + .6, front, front + .6, 2.4)
+    for p, r in (((a[0], y0), a), (b, (b[0], y0))):
+        q.wall(p, r, 2.38, low, "stucco", 5.4)
+    q.face("soffit", [(a[0], y0, 2.38), (b[0], y0, 2.38), (*b, 2.38), (*a, 2.38)])
+    club_floor(q, m, a[0], b[0], front, y0)
+    club_lamp(q, a, b, .3, 1.95)
+    club_lamp(q, a, b, 2 * half - .3, 1.95)
+
+    # The other sides
+    glazed((x1, y0), (x1, y1), (2.6, 4.0))
+    glazed((x1, y1), (x0, y1), (2.2, 3.4), (7.8, 9.0))
+    glazed((x0, y1), (x0, y0))
+    club_door(q, (x0, y1), (x0, y0), 3.3, 1.0)
+    for wall in (((x1, y0), (x1, y1)), ((x0, y1), (x0, y0))):
+        club_gable(q, *wall, low, ridge, "stucco", low, vent=.32)
+    club_post(q, (x0, y0), (x1, y0), 11.65, 0, 2.45)
+    for x, y, h in ((1.8, 1.5, .5), (4.4, 1.2, .4), (.4, -1.0, .4)):       # dryer and pipe vents
+        z = ridge - .742 * abs(y - mid)
+        ring = [(x - .09, y - .09), (x + .09, y - .09), (x + .09, y + .09), (x - .09, y + .09)]
+        for p, r in zip(ring, ring[1:] + ring[:1]):
+            q.face("rail", [(*p, z - .1), (*r, z - .1), (*r, z + h), (*p, z + h)])
+        q.face("rail", [(*p, z + h) for p in ring])
+
+    for cfg in m.recipe.get("access", []):
+        m.access(cfg)
+    block_solid(q, x0, x1, y0, y1, BASE + .4, low)
+
+
 def clubhouse(m):
-    {"phase_4": club_phase_4}[m.recipe["club"]](m)
+    {"phase_4": club_phase_4, "phase_2": club_phase_2, "laundry": club_laundry}[m.recipe["club"]](m)
 
 
 FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions,

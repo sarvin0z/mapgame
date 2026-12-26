@@ -29479,24 +29479,24 @@
         ]
       ],
       "holes": [],
-      "h": 6.1,
+      "h": 6.4,
       "levels": 1,
       "recipe": {
         "atlasModel": {
-          "form": "village_clubhouse",
+          "form": "village_club",
           "atlasFamily": "university_village",
           "atlasSize": 1024,
           "access": [
             {
               "point": [
-                -531.6,
-                -339.74
+                -531.58,
+                -340.46
               ],
               "normal": [
-                -0.951366,
-                0.308062
+                -0.947768,
+                0.318959
               ],
-              "width": 1.95,
+              "width": 2.6,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29504,14 +29504,14 @@
             },
             {
               "point": [
-                -523.45,
-                -351.33
+                -527.35,
+                -350.11
               ],
               "normal": [
-                -0.327951,
-                -0.944695
+                -0.318959,
+                -0.947768
               ],
-              "width": 1.95,
+              "width": 1.4,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29519,14 +29519,14 @@
             },
             {
               "point": [
-                -527.31,
-                -349.99
+                -523.48,
+                -351.41
               ],
               "normal": [
-                -0.328115,
-                -0.944638
+                -0.318959,
+                -0.947768
               ],
-              "width": 1.95,
+              "width": 1.4,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29534,14 +29534,14 @@
             },
             {
               "point": [
-                -520.97,
-                -328.4
+                -517.85,
+                -330.1
               ],
               "normal": [
-                0.305917,
-                0.952058
+                0.318959,
+                0.947768
               ],
-              "width": 1.95,
+              "width": 1.4,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29549,14 +29549,14 @@
             },
             {
               "point": [
-                -517.64,
-                -329.47
+                -521.17,
+                -328.98
               ],
               "normal": [
-                0.305917,
-                0.952058
+                0.318959,
+                0.947768
               ],
-              "width": 1.95,
+              "width": 1.4,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29564,8 +29564,12 @@
             }
           ],
           "lift": 0.08,
-          "eave": 3.0,
-          "ridge": 6.1
+          "club": "phase_2",
+          "place": [
+            -524.64,
+            -339.42,
+            -18.6
+          ]
         }
       },
       "priority": 80
@@ -29633,24 +29637,24 @@
         ]
       ],
       "holes": [],
-      "h": 4.2,
+      "h": 5.38,
       "levels": 1,
       "recipe": {
         "atlasModel": {
-          "form": "village_clubhouse",
+          "form": "village_club",
           "atlasFamily": "university_village",
           "atlasSize": 1024,
           "access": [
             {
               "point": [
                 -431.48,
-                -210.33
+                -210.75
               ],
               "normal": [
-                -0.004273,
-                -0.999991
+                0,
+                -1
               ],
-              "width": 1.95,
+              "width": 2.8,
               "run": 2.2,
               "stairs": false,
               "finish": 0.05,
@@ -29658,8 +29662,12 @@
             }
           ],
           "lift": 0.08,
-          "eave": 2.6,
-          "ridge": 4.2
+          "club": "laundry",
+          "place": [
+            -430,
+            -206,
+            0
+          ]
         }
       },
       "priority": 80
