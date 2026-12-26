@@ -28,6 +28,12 @@ with a stair passage on each side, and gabled wings at the ends. No photo of thi
 Buildings 17 and 18 (`compact`): their average in the scan. A raised middle, stair roofs reaching forward on
 both sides, small crossing gables and hipped ends. No photo is known.
 
+Buildings 14 and 22 (`offset`): their average in the scan. Two storeys; two equal halves, one the other turned
+by 180 degrees, meet at an open passage where the mapped footpath crosses. No photo is known.
+
+Buildings 2, 5, 10 and 11 (`square`): their average in the scan, the same in all four quarters. Two storeys; a long
+ridge with gabled ends, a wide gabled wing at each corner and a smaller gabled bay before it. No photo is known.
+
 One quarter is drawn in building coordinates (x along the ridge, y towards the front, metres from
 the centre) and mirrored. Heights are above the ground floor.
 """
@@ -79,13 +85,13 @@ class Quarter:
                 self.face(tile, [(*p, z(j, s)), (*q, z(j, t)), (*q, z(j + 1, t)), (*p, z(j + 1, s))],
                           [(0, 0), (w, 0), (w, h), (0, h)])
 
-    def windows(self, a, b, z0, z1, tile, spans, sill=.78, head=2.2, depth=.13, size=4.0, storey=STOREY):
+    def windows(self, a, b, z0, z1, tile, spans, sill=.78, head=2.2, depth=.13, size=4.0, storey=STOREY, floors=3):
         """Wall with one sunk window per span and storey."""
         length = math.dist(a, b)
         u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
         at = lambda t, d=0: (a[0] + u[0] * t - u[1] * d, a[1] + u[1] * t + u[0] * d)
         z = z0
-        for floor in range(3):
+        for floor in range(floors):
             lo, hi = floor * storey + sill, floor * storey + head
             self.wall(a, b, z, lo, tile, size)
             edge = 0
@@ -1290,6 +1296,202 @@ def compact(m):
                 signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(4.1), .9)])
 
 
+def offset_half(q, p):
+    """Half of buildings 14 and 22 at +x. `q` looks at its deep side (+y), `p` at its shallow side (its y is -y)."""
+    storey, top = 2.65, 5.2
+    deep = lambda y: 8.29 - .355 * y                         # roof slopes: the ridge is 1.6 m off the middle
+    flat = lambda y: 7.16 - .355 * y                         # shared with the passage roof
+    for f in (q, p):
+        f.pickets = .48
+    brick = lambda f, a, b, z1=top: f.wall(a, b, BASE, z1, "brick", 2.9)
+    stucco = lambda f, a, b, z1=top: f.wall(a, b, BASE, z1, "stucco", 5.4)
+    sunk = dict(size=2.9, sill=.7, head=2.25, storey=storey, floors=2)
+
+    def plain(f, a, b, *spots):
+        for t in spots:
+            for floor in range(2):
+                f.plain_window(a, b, t, 1.0, floor * storey + .75, height=1.5)
+
+    # Deep side: brick, balconies, stucco and a brick corner
+    q.windows((4.6, 7.7), (1.85, 7.7), BASE, top, "brick", [(.5, 1.6)], **sunk)
+    brick(q, (4.6, 6.1), (4.6, 7.7))
+    balconies(q, 4.6, 7.8, 7.68, 6.1, 5.5, 6.9, storey=storey, top=top, floors=2)
+    stucco(q, (7.8, 7.7), (7.8, 6.1))
+    stucco(q, (10.0, 7.7), (7.8, 7.7))
+    plain(q, (10.0, 7.7), (7.8, 7.7), 1.1)
+    q.windows((12.4, 7.7), (10.0, 7.7), BASE, top, "brick", [(.65, 1.75)], **sunk)
+    brick(q, (1.85, 7.7), (1.85, 4.7))
+    q.face("stucco", [(1.85, 7.7, top), (1.85, 4.7, top), (1.85, 4.7, deep(4.7) - .05), (1.85, 7.7, deep(7.7) - .05)],
+           [(0, 0), (.55, 0), (.55, .25), (0, .05)])
+    # End: a corner bay stands 1.1 m out
+    brick(q, (12.4, 2.2), (12.4, 7.7))
+    plain(q, (12.4, 2.2), (12.4, 7.7), 1.4)
+    brick(p, (12.4, -2.2), (11.3, -2.2))
+    stucco(q, (11.3, -4.7), (11.3, 2.2))
+    plain(q, (11.3, -4.7), (11.3, 2.2), 1.5, 5.0)
+    # Shallow side: stucco with a brick bay under a small gable
+    stucco(p, (11.3, 4.7), (7.35, 4.7))
+    plain(p, (11.3, 4.7), (7.35, 4.7), 1.2, 2.8)
+    brick(p, (7.35, 4.7), (7.35, 5.2))
+    p.windows((7.35, 5.2), (3.25, 5.2), BASE, top, "brick", [(.6, 1.7), (2.4, 3.5)], **sunk)
+    brick(p, (3.25, 5.2), (3.25, 4.7))
+    stucco(p, (3.25, 4.7), (1.85, 4.7))
+
+    # Roof
+    end, low = 7.9, 5.38
+    q.roof((end, 8.15, deep(8.15)), (1.55, 8.15, deep(8.15)), (1.55, 1.6, deep(1.6)), (end, 1.6, deep(1.6)), 2, 2)
+    p.roof((end, 5.15, flat(5.15)), (1.8, 5.15, flat(5.15)), (1.8, -1.6, flat(-1.6)), (end, -1.6, flat(-1.6)), 2, 2)
+    p.roof((1.8, 5.15, flat(5.15)), (-1.8, 5.15, flat(5.15)), (-1.8, 0, flat(0)), (1.8, 0, flat(0)))
+    A, B, C = (9.87, 5.1, 6.48), (10.98, 5.1, 6.48), (end, 1.6, deep(1.6))
+    corner, notch, inner = (12.8, 8.15, deep(8.15)), (12.8, 2.0, low), (11.67, 2.0, low)
+    south, half = (11.7, -5.15, flat(5.15)), (11.7, -1.6, low)
+
+    def tiles(along, *points):
+        """Shingles with their courses level: `along` is the axis (0 = x, 1 = y) the eave runs on."""
+        a0, z0 = min(v[along] for v in points), min(v[2] for v in points)
+        rise = 1.55 if along == 0 else 2.6                  # metres of height per texture tile
+        q.face("shingle", points, [(min(1, (v[along] - a0) / 4.65), min(1, (v[2] - z0) / rise)) for v in points])
+
+    tiles(0, (A[0], 8.15, deep(8.15)), (end, 8.15, deep(8.15)), C, A)
+    tiles(0, (B[0], 8.15, deep(8.15)), (A[0], 8.15, deep(8.15)), A, B)
+    tiles(0, corner, (B[0], 8.15, deep(8.15)), B)
+    tiles(1, notch, corner, B)
+    tiles(0, inner, notch, B, A)
+    tiles(1, south, half, C)
+    tiles(1, half, inner, C)
+    tiles(1, inner, A, C)
+    p.face("shingle", [(11.7, 5.15, flat(5.15)), (end, 5.15, flat(5.15)), (end, -1.6, flat(-1.6))], [(0, 0), (.8, 0), (.8, 1)])
+    q.eave(corner, (1.55, 8.15, deep(8.15)), (0, -.45))
+    q.eave(notch, corner, (-.4, 0))
+    q.eave(south, inner, (-.4, 0))
+    p.eave((12.8, -2.0, low), (11.67, -2.0, low), (0, -.2))
+    p.eave((11.7, 5.15, flat(5.15)), (7.4, 5.15, flat(5.15)), (0, -.45))
+    p.eave((3.2, 5.15, flat(5.15)), (-1.8, 5.15, flat(5.15)), (0, -.45))
+    rake(q, deep, 1.55, 1.6, 8.15, -1)
+    q.face("stucco", [(1.8, 5.15, flat(5.15) - .05), (1.8, 0, flat(0) - .05), (1.8, 1.6, deep(1.6)), (1.8, 5.15, deep(5.15))],
+           [(1, 0), (0, .35), (.3, .45), (1, .2)])
+    gable(p, 5.3, 2.4, 7.0, .62, .4, 5.5, "stucco", .26, size=5.4, top=top)
+    eave = 7.0 - .62 * 2.4
+    p.eave((7.7, 4.7, eave), (7.7, 5.5, eave), (-.35, 0))
+    p.eave((2.9, 5.5, eave), (2.9, 4.7, eave), (.35, 0))
+
+    foot = BASE + .4
+    block_solid(q, 1.85, 11.3, -4.7, 7.7, foot, top)
+    block_solid(q, 11.3, 12.4, 2.2, 7.7, foot, top)
+    block_solid(p, 3.25, 7.35, 4.7, 5.2, foot, top)
+
+
+def offset_passage(q, p, side=1.85, end=4.7, back=.4, lip=4.4, lane=-.45):
+    """The open passage between the halves, with a stair that keeps clear of the diagonal footpath."""
+    storey, top = 2.65, 5.2
+    head = top - .3
+    for f in (q, p):
+        f.pickets = .48
+        f.wall((-side, 0), (-side, end), BASE, head, "stucco", 5.4)
+        f.wall((side, end), (side, 0), BASE, head, "stucco", 5.4)
+        f.face("trim", [(side, end, head), (-side, end, head), (-side, end, top), (side, end, top)])
+        f.face("shade", [(-side, end, head), (side, end, head), (side, 0, head), (-side, 0, head)])
+        f.deck(-side, side, 0, end, 0, thick=1.4, under=False)
+        for x, s in ((-side + .03, 1), (side - .03, -1)):
+            for z in (.03, storey + .03):
+                door = [(x, -1.7, z), (x, -.75, z), (x, -.75, z + 2.1), (x, -1.7, z + 2.1)]
+                if f is q:
+                    f.face("door", door if s > 0 else door[::-1])
+    p.deck(-side, side, 0, end - .05, storey)
+    q.deck(-side, side, 0, back, storey)
+    q.deck(lane, side, back, end - .05, storey)
+    p.rail((side, end - .1), (-side, end - .1), storey)
+    q.rail((side, end - .1), (lane, end - .1), storey)
+    q.pickets = .84
+    q.rail((lane, end - .1), (lane, back), storey)
+    q.flight(-side + .05, lane - .05, lip, back, 0, storey, rise=.22)
+    block_solid(q, -side, side, -end, end, storey - .3, storey)
+    block_solid(q, -side, lane, back, lip - .4, BASE + .4, 1.4)
+
+
+def offset(m):
+    place = m.recipe["place"]
+    signs = m.solids["numberSigns"] = []
+    for s in (1, -1):
+        q = Quarter(m, place, s, s)
+        offset_half(q, Quarter(m, place, s, -s))
+        for a, b in (((2.4, 7.7), (2.4, 8.7)), ((12.4, 5.3), (13.4, 5.3))):
+            a, b = q.at(*a), q.at(*b)
+            signs.append([round(v, 3) for v in (*a, b[0] - a[0], b[1] - a[1], m.level(2.9), .9)])
+    offset_passage(Quarter(m, place, 1, 1), Quarter(m, place, 1, -1))
+
+
+def square_quarter(q):
+    storey, top, side = 2.65, 5.2, 2.1
+    main = lambda y: 10.2 - .577 * y
+    q.pickets = .48
+    brick = lambda a, b: q.wall(a, b, BASE, top, "brick", 2.9)
+    stucco = lambda a, b: q.wall(a, b, BASE, top, "stucco", 5.4)
+    sunk = dict(size=2.9, sill=.7, head=2.25, storey=storey, floors=2)
+
+    def plain(a, b, *spots):
+        for t in spots:
+            for floor in range(2):
+                q.plain_window(a, b, t, 1.0, floor * storey + .75, height=1.5)
+
+    # Front: stucco beside the passage, a brick bay, balconies and a brick corner
+    stucco((4.3, 7.85), (side, 7.85))
+    plain((4.3, 7.85), (side, 7.85), 1.1)
+    brick((4.3, 9.45), (4.3, 7.85))
+    q.windows((9.3, 9.45), (4.3, 9.45), BASE, top, "brick", [(.9, 2.0), (3.0, 4.1)], **sunk)
+    brick((9.3, 6.5), (9.3, 9.45))
+    balconies(q, 9.3, 11.3, 8.08, 6.5, 10.3, storey=storey, top=top, floors=2)
+    brick((11.3, 8.1), (11.3, 6.5))
+    brick((12.2, 8.1), (11.3, 8.1))
+    # End
+    stucco((12.2, 0), (12.2, 2.6))
+    plain((12.2, 0), (12.2, 2.6), 1.3)
+    q.windows((12.2, 2.6), (12.2, 8.1), BASE, top, "brick", [(.8, 1.9), (3.4, 4.5)], **sunk)
+
+    # Long roof: its end stands above the wings as a gable
+    wing = lambda x: 9.3 - .95 * abs(x - 8.3)
+    v = lambda x, y: (x, y, main(y))
+    q.roof(v(4.15, 8.4), v(0, 8.4), v(0, 0), v(4.15, 0), 1, 2)
+    q.roof(v(4.15, 8.4), v(4.15, 0), v(8.3, 0), v(8.3, 1.56))
+    q.face("shingle", [v(8.87, 2.5), v(8.3, 1.56), v(8.3, 0), v(8.87, 0)], [(.15, 0), (0, .35), (0, 1), (.15, 1)])
+    q.face("shingle", [v(11.7, 2.5), v(8.87, 2.5), v(8.87, 0), v(11.7, 0)], [(0, 0), (.7, 0), (.7, .75), (0, .75)])
+    low = wing(11.4)
+    q.face("stucco", [(11.4, 0, low), (11.4, 2.45, low), (11.4, 2.45, main(2.45) - .05), (11.4, 0, main(0) - .05)],
+           [(0, 0), (.45, 0), (.45, .44), (0, .71)])
+    q.face("stucco", [(11.4, 2.45, low), (8.87, 2.45, main(2.5)), (11.4, 2.45, main(2.5))], [(0, 0), (.47, .44), (0, .44)])
+    rake(q, main, 11.7, 0, 2.5, 1)
+    if q.sy > 0:                                         # attic vent in the end gable
+        q.plain_window((11.4, -1), (11.4, 1), 1, .8, 7.6, "louvre", height=.8)
+    q.eave(v(11.7, 2.5), v(8.87, 2.5), (0, -.05), drop=.15)
+    q.eave(v(4.15, 8.4), v(0, 8.4), (0, -.55))
+
+    # Wing and bay
+    gable(q, 8.3, 4.4, 9.3, .95, 0, 8.4, "stucco", .3, size=5.4, top=top)
+    q.eave((12.7, 0, wing(12.7)), (12.7, 8.4, wing(12.7)), (-.5, 0))
+    gable(q, 6.8, 2.7, 7.95, 1.0, 8.0, 9.75, "stucco", .26, size=5.4, top=top)
+    q.eave((9.5, 8.1, 5.25), (9.5, 9.75, 5.25), (-.35, 0))
+    q.eave((4.1, 9.75, 5.25), (4.1, 8.1, 5.25), (.35, 0))
+
+    foot = BASE + .4
+    block_solid(q, side, 4.3, 0, 7.85, foot, top)
+    block_solid(q, 4.3, 12.2, 0, 8.1, foot, top)
+    block_solid(q, 4.3, 9.3, 8.1, 9.45, foot, top)
+
+
+def square(m):
+    place = m.recipe["place"]
+    signs = m.solids["numberSigns"] = []
+    for sx in (1, -1):
+        for sy in (1, -1):
+            q = Quarter(m, place, sx, sy)
+            square_quarter(q)
+            for p, out in [((6.8, 9.45), (6.8, 10.45))] + ([((12.2, 5.2), (13.2, 5.2))] if sx == sy else []):
+                p, out = q.at(*p), q.at(*out)
+                signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(2.9), .9)])
+    offset_passage(Quarter(m, place, 1, 1), Quarter(m, place, 1, -1), 2.1, 7.85, 2.7, 6.7, -.6)
+
+
 FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions,
          "village_gabled": gabled, "village_steep": steep,
-         "village_tall": tall, "village_compact": compact}
+         "village_tall": tall, "village_compact": compact,
+         "village_offset": offset, "village_square": square}
