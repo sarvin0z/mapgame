@@ -266,6 +266,26 @@ Modelled in `blender/campus_sciences.py` from the owner's photos 43-45 and 49-51
 - The tile wrap is painted by a new `spectra` pattern: panels of blue with bright bars. The bars are random, not copied.
 - Unverified: the west side, the north side of the east block, and the depth of the glass lobby. Left out: the seat wall and shrubs at the tiled corner.
 
+## Remaining buildings, modelled 2026-12-25
+
+43 buildings in three modules: `blender/campus_core.py` (academic core), `blender/campus_service.py` (research, service, recreation, alumni) and `blender/campus_northside.py` (Northside, one form for all ten blocks). All reuse existing texture sheets; none adds a texture. The Crow Museum kept its shape and lost the hidden ends of its wall fins.
+
+- Heights are the 2018 scan's where it covers the building (`MODELLED_HEIGHTS`, `SCANNED_BRIDGES` and `SCANNED_CANOPIES` in `src/world/campusData.ts`).
+- Owner, 2026-12-25: Northside is irrelevant. Keep the present design and spend no more time on it.
+
+Guesses to check on site:
+
+- ECS North: north, east and west sides (only the south is in a photo). Jonsson: all facades (scan shape only).
+- Founders North: which walls are ribbed. Founders West Annex and Energy Plant: finishes.
+- Student Services: which sides have sunshades. Its Addition: west, north and east sides.
+- Student Center: south, west and north sides, and every height (newer than the scan).
+- Research and Operations Center: three sides. ROC West: height (6.4 m from a photo) and the stripe pattern.
+- Waterview Science and Technology: the west third. Synergy Park North 2: copied from Synergy Park North.
+- Physics Building: everything but the round north lobby. Classroom Building and North Office Building: everything but the outline and height.
+- Activity Center and Bookstore: west and south sides. Rec Center West: all but the north. Alumni Center: north side.
+- Service yard sheds: door positions, and the heights of any not in the scan.
+- Northside: which section has which colour; heights of 6 and 10 to 14.
+
 ## Photo list
 
 How to shoot: overcast or open shade, midday, phone level, 1x lens (not wide). For each building: every side straight on, each corner at 45 degrees, the main entrance, and one slow walk-around video. For scale, include a door in each view or put a sheet of letter paper on the wall. Avoid people and number plates.

@@ -127,6 +127,10 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});
+    if (MODELLED_HEIGHTS[b.id]) b.h = MODELLED_HEIGHTS[b.id];
+    const bridge = SCANNED_BRIDGES[b.id];
+    if (bridge) Object.assign(b, { h: bridge, minH: bridge - 3.9 });
+    if (SCANNED_CANOPIES[b.id]) b.h = SCANNED_CANOPIES[b.id];
     if (b.name === 'The Plinth') b.h = 7.62 / PLINTH_HEIGHT_SCALE - 1.5;
     if (b.style === 'villageStone' && b.name && /^\d+$/.test(b.name)) {
       b.modelName = 'University Village ' + b.name;
@@ -183,6 +187,31 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   'Parking Structure 4': { h: 13.9 },
 };
 
+/** Main roof heights of the buildings remodelled last, by map id: laser scan, or photos where it is older. */
+const MODELLED_HEIGHTS: Record<string, number> = {
+  w470345844: 14.15, w258039241: 16.4, w308346223: 7.7, w377544518: 9, w308347757: 16.8, w543947231: 16.5, w543947232: 15.45,
+  w1482479187: 17.6, w221345161: 8.3, w514361757: 6.4, w470346400: 8.7, w470345852: 9, w548184240: 9, w280324664: 6.1,
+  w543947240: 3.8, w543947241: 3.8, w543181775: 5.4, w308345594: 4.9, w308345595: 4.6, w543181777: 7.8, w543192296: 5.8,
+  w543192297: 6.4, w1212454581: 6.5, w598197597: 5.1, w1125916123: 5.2, w280324659: 4.25, w598197598: 3.95, w221317000: 3.95,
+  w280324649: 4.7, w404975709: 10, w543192327: 8.8, w370238372: 9.8, w598197599: 15.3, r7764983: 14.2, w598197578: 14.2,
+  w598197587: 14.2, w598197581: 14.2, w598197591: 14.2, w827800362: 7.4, w827800364: 7.4, w827800363: 14.2, r13195804: 14.2,
+  w982098406: 14.2,
+};
+
+/**
+ * Link bridges and canopies the map gives no height for: height of the top above the lowest ground under
+ * them, measured in the 2018 USGS laser scan. Bridges are one storey (3.9 m) deep.
+ */
+const SCANNED_BRIDGES: Record<string, number> = {
+  w470345846: 8.7, w470345849: 8, w470345850: 8.3, w470345851: 9.2, w546843087: 9.1, w546843088: 9.6,
+  w546843091: 13.4, w546843092: 12.4, w1209796624: 14.7, w1210248129: 7,
+};
+const SCANNED_CANOPIES: Record<string, number> = {
+  w1210878802: 9, w1210878809: 4.7, w1210878810: 8.5, w1216376521: 3.8, w1216376525: 3.1, w1216376526: 3.3,
+  w1245072068: 5.7, w1245072070: 9.8, w1356596148: 4.2, w1427234081: 9.9, w1456805646: 5.9,
+  w1456843089: 5.6, w1456843093: 4.9, w1456843097: 5,
+};
+
 /**
  * Mapped roofs that are part of a detailed building model (covered courts, overhangs, a
  * link bridge). Drawing the generic canopy as well would put a second roof under them.
@@ -195,6 +224,8 @@ const MODELLED_ROOFS = new Set([
   'w1426802513', // Andromeda Hall entrance canopy
   'w1315284709', // Bioengineering and Sciences Building entrance canopy
   'w1210951670', 'w1247577288', // Callier Center Richardson Addition
+  'w1216376480', 'w1216376481', // Student Services Building Addition
+  'w1210888344', 'w1210888345', // Davidson-Gundy Alumni Center
 ]);
 
 /**

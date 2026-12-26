@@ -1,0 +1,533 @@
+"""Buildings in the middle of the campus: ECS North, Jonsson, Founders North and its west annex, the energy
+plant, both Student Services buildings and the Comet Student Center.
+
+They use the shared `engineering` and `concrete_core` texture sheets, so none adds a texture. Roof heights are
+the 2018 USGS scan less each building's seat, unless a docstring says otherwise.
+"""
+import math
+
+from atlas_buildings import along, side
+from campus_engineering import Levelled, edges
+from campus_forms import BASE, rect
+
+
+def ccw(ring):
+    ring = [tuple(p) for p in ring]
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in edges(ring))
+    return ring if area > 0 else ring[::-1]
+
+
+class Kit(Levelled):
+    """Shorthand for plain blocks: strip walls, ribbon windows, flat windows, roofs and mapped doors."""
+
+    def __init__(self, m, stone, trim, door="doors", roof="roof"):
+        super().__init__(m)
+        self.stone, self.trim, self.door, self.roof = stone, trim, door, roof
+
+    def outline(self):
+        return ccw(self.m.spec["outer"])
+
+    def sheet(self, a, b, z0, z1, tile):
+        self.flat([(a, z0), (b, z0), (b, z1), (a, z1)], tile)
+
+    def ribbon(self, a, b, top, rows, glass, bay, ends=.8, depth=.15, tile=None, base=BASE):
+        """Wall with one long sunk window for each (sill, head) in rows; short walls stay plain."""
+        length = math.dist(a, b)
+        if length < 2 * ends + 2:
+            rows = []
+        self.facade(a, b, top, [(z0, z1, [(ends, length - ends)], glass, bay, depth) for z0, z1 in rows],
+                    tile or self.stone, base=base, trim=self.trim)
+
+    def openings(self, a, b, z0, z1, tile, width, pitch, out=.03, frame=None, margin=1.0):
+        """Evenly spaced flat windows laid on a wall: two triangles each."""
+        length, u, n = side(a, b)
+        count = int((length - 2 * margin + pitch - width) // pitch)
+        for i in range(max(0, count)):
+            t = length / 2 + (i - (count - 1) / 2) * pitch
+            if frame:
+                p, q = (along(a, u, n, t + s * (width / 2 + .1), out - .015) for s in (-1, 1))
+                self.sheet(p, q, z0 - .1, z1 + .1, frame)
+            p, q = (along(a, u, n, t + s * width / 2, out) for s in (-1, 1))
+            self.sheet(p, q, z0, z1, tile)
+
+    def band(self, a, b, z0, z1, tile, out=.03):
+        _, u, n = side(a, b)
+        self.sheet(along(a, u, n, 0, out), along(b, u, n, 0, out), z0, z1, tile)
+
+    def lid(self, ring, top, edge=.2, tile=None, drop=.3):
+        """Flashing, the inner face of a low parapet, and the roof."""
+        tile = tile or self.trim
+        for a, b in edges(ring):
+            _, u, n = side(a, b)
+            c, d = along(a, u, n, 0, -.3), along(b, u, n, 0, -.3)
+            self.sheet(a, b, top - edge, top, tile)
+            self.flat([(a, top), (b, top), (d, top), (c, top)], tile)
+            if drop:
+                self.sheet(d, c, top - drop, top, tile)
+        self.slab(ring, top - drop, self.roof)
+
+    def block(self, ring, z0, z1, tile, roof=None, edge=None, collide=False):
+        """Closed box, for rooftop rooms and plain wings."""
+        for a, b in edges(ring):
+            self.wall(a, b, z0, z1 - (.2 if edge else 0), tile)
+            if edge:
+                self.sheet(a, b, z1 - .2, z1, edge)
+        self.slab(ring, z1, roof or self.roof)
+        if collide:
+            self.solid(ring, z0, z1)
+
+    def plate(self, ring, z0, z1, face, top=None, under=None, collide=True):
+        """Roof plate or canopy with a visible underside."""
+        for a, b in edges(ring):
+            self.sheet(a, b, z0, z1, face)
+        self.slab(ring, z1, top or face)
+        self.slab(ring, z0, under or face, down=True)
+        if collide:
+            self.solid(ring, z0, z1)
+
+    def entries(self, out=.06, height=2.4, skip=()):
+        """Doors and level paving at every mapped entrance in the recipe."""
+        for i, cfg in enumerate(self.m.recipe.get("access", [])):
+            if i in skip:
+                continue
+            n = cfg["normal"]
+            u, w = (-n[1], n[0]), cfg["width"] - .15
+            a, b = (along(cfg["point"], u, n, s * w / 2, out) for s in (-1, 1))
+            self.m.quad(self.door, [(a, .04), (b, .04), (b, .04 + height), (a, .04 + height)])
+        self.ramps()
+
+
+# ---------------------------------------------------------------------- Engineering and Computer Science North
+def ecs_north(m):
+    """Three limestone storeys with blue ribbon windows, joined to ECS South by a wing on the south side.
+
+    South side: seen behind the pavilion in photo 69. The other sides are in no photo and repeat it.
+    """
+    f = Kit(m, "lime", "silver")
+    TOP, ATRIUM, HALL = 14.15, 12.85, 9.0
+    ROWS = ((.9, 2.3), (5.25, 6.65), (9.65, 11.05))
+    A, B, C = (-54.4, 114.05), (-40.97, 114.05), (-40.97, 105.25)
+    D, E, F = (2.4, 104.96), (2.3, 80.35), (11.8, 80.35)
+    G, H, I = (11.8, 95.25), (43.2, 95.3), (43.2, 145.8)
+    J, K = (6.64, 146.0), (.95, 146.0)
+    L, M, N = (-36.3, 146.0), (-41.6, 145.6), (-54.4, 145.6)
+    for a, b in ((A, B), (B, C), (C, D), (D, E), (F, G), (G, H), (H, I), (I, J), (M, N), (N, A)):
+        f.ribbon(a, b, TOP - .15, ROWS, "ribbon", 5.6)
+    # glass stair towers on both sides of the north hall
+    for ring in ([J, (6.64, 149.1), (.95, 147.5), K], [L, (-36.3, 147.8), (-41.6, 149.2), M]):
+        for a, b in zip(ring, ring[1:]):
+            f.wall(a, b, BASE, .05, "lime_plain")
+            for z0, z1 in ((.05, 4.7), (4.7, 9.3), (9.3, 13.75)):
+                f.glass(a, b, z0, z1, "tower", 5)
+        f.slab(ring, 13.75, "zinc")
+        f.solid(ring, -1.2, 13.75)
+    # two-storey hall under a lower roof, with a clerestory behind it
+    P, Q = (1.0, 159.45), (-36.2, 159.6)
+    f.facade(K, P, HALL - .15, [(.05, 7.6, [(1.6, 12.4)], "curtain", 3.9, .2)], "lime", trim="silver")
+    f.facade(P, Q, HALL - .15, [(.05, 7.6, [(2, 11.8), (13.6, 23.4), (25.2, 35)], "curtain", 3.9, .2)], "lime",
+             trim="silver")
+    f.facade(Q, L, HALL - .15, [(.05, 7.6, [(1.6, 12.4)], "curtain", 3.9, .2)], "lime", trim="silver")
+    hall = [K, P, Q, L]
+    f.lid(hall, HALL, tile="zinc")
+    f.solid(hall, -1.2, HALL)
+    f.glass(K, L, HALL - .3, ATRIUM, "curtain", 3.9)
+    f.sheet((-1.5, 135.4), (-33.2, 135.4), ATRIUM, TOP, "lime_plain")
+    f.sheet((-1.5, 146.0), (-1.5, 135.4), ATRIUM, TOP, "lime_plain")
+    f.sheet((-33.2, 135.4), (-33.2, 146.0), ATRIUM, TOP, "lime_plain")
+    f.slab([(-33.2, 135.4), (-1.5, 135.4), (-1.5, 146.0), (-33.2, 146.0)], ATRIUM, "zinc")
+    f.sheet((K[0], 146.0), (-1.5, 146.0), ATRIUM, TOP, "lime_plain")
+    f.sheet((-33.2, 146.0), (L[0], 146.0), ATRIUM, TOP, "lime_plain")
+    main = [A, B, C, D, E, F, G, H, I, J, K, (-1.5, 146.0), (-1.5, 135.4), (-33.2, 135.4), (-33.2, 146.0), L, M, N]
+    walls = [A, B, C, D, E, F, G, H, I, J]
+    for a, b in list(zip(walls, walls[1:])) + [(M, N), (N, A)]:
+        f.sheet(a, b, TOP - .15, TOP, "zinc")
+    f.slab(main, TOP, "roof")
+    f.block(rect(-35.5, 113.5, -31.2, 126.5), TOP, 15.6, "cladding")
+    f.block(rect(14, 128, 38, 132), TOP, 15.4, "cladding")
+    f.solid([A, B, C, D, E, F, G, H, I, J, K, L, M, N], -1.2, TOP)
+    f.entries()
+
+
+# ---------------------------------------------------------------------- Erik Jonsson Academic Center
+def jonsson(m):
+    """Two concrete blocks, four and three storeys, each with raised service cores at its corners.
+
+    Shape: the scan and the map. No photo shows it up close; the walls follow the neighbouring 1970s
+    buildings (Founders, Green Hall) and the flat tan roofs behind the Student Center in web photo 64.
+    """
+    f = Kit(m, ["cast_a", "cast_b"], "soffit")
+    WEST, EAST = 16.4, 12.1
+    west = [(81.1, 294.45), (115.35, 294.4), (115.35, 302.4), (120.3, 308.6), (120.3, 324.5), (122.0, 324.5),
+            (122.15, 347.2), (87.35, 347.25), (87.35, 333.3), (85.0, 326.9), (85.0, 321.2), (81.2, 321.2)]
+    east = [(123.9, 321.2), (158.35, 321.15), (158.35, 327.45), (174.2, 327.1), (174.25, 333.5), (176.9, 334.4),
+            (176.9, 362.15), (148.35, 362.35), (148.35, 356.3), (123.95, 356.35)]
+    WR = ((1.0, 2.9), (5.1, 7.0), (9.2, 11.1), (13.1, 14.8))
+    ER = ((4.4, 6.4), (8.4, 10.4))
+    for ring, top, rows, hidden in ((west, WEST, WR, (2, 4, 8, 9)), (east, EAST, ER, ())):
+        for i, (a, b) in enumerate(edges(ring)):
+            if i in hidden:
+                f.wall(a, b, BASE, top - .2, "cast_plain")
+                continue
+            f.ribbon(a, b, top - .2, rows, "pane", 3.2, ends=1.1, depth=.5)
+            length, u, n = side(a, b)
+            if length > 14:                     # concrete piers across the window bands
+                count = round(length / 6.4)
+                for k in range(1, count):
+                    t = length * k / count
+                    p, q = along(a, u, n, t - .45, .02), along(a, u, n, t + .45, .02)
+                    f.sheet(p, q, rows[0][0] - .3, top - .8, "sill")
+        f.lid(ring, top, tile="sill", drop=.6)
+        f.solid(ring, -1.2, top)
+    f.wall((122.1, 337.5), (123.95, 337.5), BASE, EAST, "cast_plain")       # the joint between the blocks
+    f.wall((123.95, 324.5), (122.0, 324.5), BASE, EAST, "cast_plain")
+    link = rect(121.9, 324.5, 124.1, 337.5)
+    f.slab(link, EAST - .1, "roof")
+    f.solid(link, -1.2, EAST)
+    for ring, top in ((rect(78.75, 326.9, 90.8, 333.35), 19.0), (rect(114.4, 302.35, 124.2, 308.6), 19.0),
+                      (rect(153.35, 359.0, 160.15, 370.85), 14.8), (rect(165.2, 318.65, 172.6, 328.8), 14.8)):
+        f.block(ring, BASE, top, ["rough_a", "rough_b"], edge="sill")
+        f.solid(ring, -1.2, top)
+    f.entries()
+
+
+# ---------------------------------------------------------------------- Founders North and Founders West Annex
+def ribs(f, a, b, z0, z1, pitch=1.25, deep=.34, tile="cast_plain"):
+    """Deep vertical concrete ribs, as in the rock garden photo."""
+    length, u, n = side(a, b)
+    count = max(1, round(length / pitch))
+    step = length / count
+    for i in range(count):
+        l, r = i * step + step * .22, i * step + step * .78
+        p, q = along(a, u, n, l), along(a, u, n, r)
+        P, Q = along(a, u, n, l + .08, deep), along(a, u, n, r - .08, deep)
+        f.sheet(P, Q, z0, z1, tile)
+        f.sheet(p, P, z0, z1, "soffit")
+        f.sheet(Q, q, z0, z1, "soffit")
+    f.wall(a, b, z0, z1, "cast_plain")
+
+
+def founders_north(m):
+    """Two storeys of pale concrete with ribbon windows; ribbed walls face the rock garden.
+
+    Finishes: photos 73 and 83, both of the courtyard. Which other walls are ribbed is a guess.
+    """
+    f = Kit(m, ["cast_a", "cast_b"], "soffit")
+    TOP = 9.0
+    ring = [(54.4, 244.1), (125.5, 243.65), (125.7, 265.7), (96.4, 265.95), (96.4, 273.45), (66.6, 273.65),
+            (66.55, 266.6), (54.5, 266.7)]
+    rows = ((.9, 2.9), (5.3, 7.3))
+    for i, (a, b) in enumerate(edges(ring)):
+        if i in (3, 5, 6):
+            ribs(f, a, b, BASE, TOP - .2)
+        else:
+            f.ribbon(a, b, TOP - .2, rows, "pane", 3.0, ends=1.6, depth=.35)
+    f.lid(ring, TOP, tile="sill", drop=.15)
+    f.solid(ring, -1.2, TOP)
+    porch = [(51.45, 258.4), (54.5, 258.4), (54.5, 266.7), (51.5, 266.7)]
+    f.block(porch, BASE, 4.2, "cast_plain", edge="sill")
+    f.solid(porch, -1.2, 4.2)
+    f.block(rect(117.85, 242.35, 123.4, 243.7), BASE, 3.7, "cast_plain", edge="sill")
+    f.solid(rect(117.85, 242.35, 123.4, 243.7), -1.2, 3.7)
+    f.block(rect(91.5, 257, 94, 266), TOP - .15, 9.9, "metal")
+    f.entries()
+
+
+def founders_west_annex(m):
+    """Two narrow storeys beside Founders: ribbed ends, ribbon windows along the sides (as Founders North)."""
+    f = Kit(m, ["cast_a", "cast_b"], "soffit")
+    TOP = 7.7
+    ring = [(32.6, 187.45), (43.08, 187.45), (43.08, 232.78), (32.6, 232.78)]
+    for i, (a, b) in enumerate(edges(ring)):
+        if i % 2:
+            f.ribbon(a, b, TOP - .2, ((.9, 2.8), (4.6, 6.5)), "pane", 3.0, ends=1.6, depth=.35)
+        else:
+            ribs(f, a, b, BASE, TOP - .2)
+    f.lid(ring, TOP, tile="sill", drop=.15)
+    f.solid(ring, -1.2, TOP)
+    f.entries(out=.4)
+
+
+# ---------------------------------------------------------------------- Energy plant
+def energy_plant(m):
+    """Open-topped plant yard: the scan shows a tall wall round a deck at 6.8 m with a cooling tower on it.
+
+    No photo; finishes are plain concrete below and metal screens above.
+    """
+    f = Kit(m, ["cast_a", "cast_b"], "soffit")
+    DECK, WALL = 6.8, 16.8
+    ring = [(-102.2, 274.0), (-73.75, 273.95), (-73.5, 322.55), (-102.0, 322.65)]
+    for a, b in edges(ring):
+        _, u, n = side(a, b)
+        c, d = along(a, u, n, 0, -.4), along(b, u, n, 0, -.4)
+        f.wall(a, b, BASE, DECK + .4, f.stone)
+        f.sheet(a, b, DECK + .4, DECK + .7, "sill")
+        f.wall(a, b, DECK + .7, WALL - .2, "panel")
+        f.sheet(a, b, WALL - .2, WALL, "sill")
+        f.flat([(a, WALL), (b, WALL), (d, WALL), (c, WALL)], "sill")
+        f.wall(d, c, DECK, WALL, "panel", scale=10)
+    f.slab(ring, DECK, "roof")
+    f.block(rect(-91.0, 275.5, -80.2, 293.2), DECK, 15.95, "metal")
+    f.block(rect(-91.5, 299.5, -81.5, 311.5), DECK, 8.6, "metal")
+    f.solid(ring, -1.2, WALL)
+    annex = rect(-96.5, 322.6, -89.2, 334.9)
+    f.block(annex, BASE, 3.8, "cast_plain", edge="sill")
+    f.solid(annex, -1.2, 3.8)
+    a, b = ring[0], ring[1]
+    for x in (-96, -80):
+        f.sheet((x - 1.6, 273.9), (x + 1.6, 273.9), .05, 3.4, "metal")
+    f.entries()
+
+
+# ---------------------------------------------------------------------- Student Services Building
+def student_services(m):
+    """Four glass storeys; louvred sunshades stand off the lower three on the east, south and west.
+
+    Glass, white frames and louvres: photo 27. The scan puts the top of the frames at 11.4 m, 4 m out on the
+    east and 1.5 to 2 m on the south and west.
+    """
+    f = Kit(m, "panel", "letters_white")
+    TOP, W, E, S, N = 16.5, 107.95, 164.4, -6.1, 28.7
+    ring = rect(W, S, E, N)
+    LEVELS = (.45, 4.2, 8.2, 12.1)
+    for a, b in edges(ring):
+        f.wall(a, b, BASE, LEVELS[0], "cast_plain")
+        for z0, z1 in zip(LEVELS, (*LEVELS[1:], 15.3)):
+            f.glass(a, b, z0 if z0 < 1 else z0 + .35, z1, "curtain", 5.0)
+            if z0 > 1:
+                f.sheet(a, b, z0, z0 + .35, "letters_white")
+        f.wall(a, b, 15.3, TOP - .15, "panel")
+    f.lid(ring, TOP, edge=.15, tile="letters_white", drop=.3)
+    f.solid(ring, -1.2, TOP)
+    f.block(rect(119.4, 4.8, 151.4, 16.6), TOP - .3, 20.3, "panel", edge="letters_white")
+    # sunshades: posts, three long beams and thin louvres that run the length of each side
+    HEAD, LOW = 11.4, 3.7
+    shades = (((W + 2, S), (E, S), 2.0, 6), ((E, S), (E, N), 4.0, 4), ((W, N), (W, S), 1.6, 4))
+    for a, b, out, count in shades:
+        length, u, n = side(a, b)
+        ext = 4.0 if n[1] < 0 else 0
+        p, q = along(a, u, n, 0, out), along(b, u, n, ext, out)
+        long = math.dist(p, q)
+        for i in range(count + 1):
+            t = .12 + (long - .24) * i / count
+            post = along(p, u, n, t)
+            m.beam(post, post, m.ground(post) - .1, HEAD, .22, .22, "letters_white", collide=True)
+            back = along(post, u, n, 0, -out)
+            if W - .1 <= back[0] <= E + .1 and S - .1 <= back[1] <= N + .1:
+                for z in (LOW, HEAD - .2):
+                    f.sheet(back, post, z, z + .2, "letters_white")
+                    f.sheet(post, back, z, z + .2, "letters_white")
+        z, k = LOW, 0
+        while z < HEAD - .05:
+            deep = .42 if k % 8 == 0 else .2
+            c, d = along(p, u, n, 0, .12), along(q, u, n, 0, .12)
+            e, g = along(p, u, n, 0, .12 - deep), along(q, u, n, 0, .12 - deep)
+            f.sheet(c, d, z, z + .1, "letters_white")
+            f.flat([(c, z), (e, z), (g, z), (d, z)], "sill")
+            f.flat([(c, z + .1), (d, z + .1), (g, z + .1), (e, z + .1)], "letters_white")
+            z, k = z + .48, k + 1
+    f.entries()
+
+
+# ---------------------------------------------------------------------- Student Services Building Addition
+def student_services_addition(m):
+    """Dark metal box framing a tall glass front that faces the drive on the south, with a cantilevered corner.
+
+    South front: photo 28. The other sides are not in a photo and get plain metal with ribbon windows.
+    """
+    f = Kit(m, "cladding", "frame")
+    TOP, W, E, N = 15.45, 65.85, 98.35, 59.65
+    S, INNER = -9.0, -4.15                      # south front, and the wall behind the open corner
+    ROWS = ((1.2, 3.1), (4.9, 6.8), (8.6, 10.5), (12.2, 14.1))
+    a, b, c, d = (W, 3.95), (68.98, 3.95), (68.95, INNER), (76.75, INNER)
+    f.ribbon((E, S), (E, 5.5), TOP - .15, ROWS[1:], "ribbon", 5.0)
+    f.ribbon((E, 17.55), (E, N), TOP - .15, ROWS, "ribbon", 5.0)
+    f.ribbon((E, N), (W, N), TOP - .15, ROWS, "ribbon", 5.0)
+    f.ribbon((W, N), a, TOP - .15, ROWS, "ribbon", 5.0)
+    # ground and first floors under the overhanging corner
+    HANG = 8.1
+    f.glass(a, b, .05, HANG, "curtain", 3.2)
+    f.glass(b, c, .05, HANG, "curtain", 4)
+    f.glass(c, d, .05, HANG, "curtain", 3.9)
+    f.glass(d, (76.75, S), 4.2, HANG, "curtain", 4.8)
+    for p, q in ((a, b), (b, c), (c, d)):
+        f.wall(p, q, BASE, .05, "concrete")
+    f.wall(d, (76.75, S), BASE, 4.2, "concrete")
+    m.post((70.2, -7.4), HANG, .42, "concrete", sides=10)
+    # the frame: a deep metal surround, glass set back inside it
+    FT, DEEP, IN = 16.0, .0, 1.5
+    x0, x1 = W, E
+    front = lambda x: (x, S - .55)
+    y = S - .55
+    back = y + IN
+    f.wall((W, a[1]), (W, y), HANG, FT, "cladding")
+    f.wall((E, y), (E, S), BASE, FT, "cladding")
+    f.sheet((x0, y), (x0 + .7, y), HANG, FT, "cladding")
+    f.sheet((x1 - 1.1, y), (x1, y), BASE, FT, "cladding")
+    f.wall((x0 + .7, y), (x1 - 1.1, y), FT - .9, FT, "cladding")
+    f.sheet((x0 + .7, y), (76.75, y), HANG, HANG + .6, "cladding")
+    f.sheet((x0 + .7, y), (x0 + .7, back), HANG + .6, FT - .9, "frame")
+    f.sheet((x1 - 1.1, back), (x1 - 1.1, y), 4.2, FT - .9, "frame")
+    f.flat([((x1 - 1.1, y), FT - .9), ((x0 + .7, y), FT - .9), ((x0 + .7, back), FT - .9), ((x1 - 1.1, back), FT - .9)],
+           "screen_low")
+    f.flat([((x0 + .7, y), HANG + .6), ((76.75, y), HANG + .6), ((76.75, back), HANG + .6), ((x0 + .7, back), HANG + .6)],
+           "frame")
+    f.flat([((76.75, y), 4.2), ((x1 - 1.1, y), 4.2), ((x1 - 1.1, back), 4.2), ((76.75, back), 4.2)], "concrete")
+    f.glass((x0 + .7, back), (76.75, back), HANG + .6, FT - .9, "ribbon", 3.4)
+    for z0, z1 in ((4.2, 6.9), (6.9, 9.6), (9.6, 12.35), (12.35, FT - .9)):
+        f.glass((76.75, back), (x1 - 1.1, back), z0, z1, "ribbon", 5.1)
+    f.wall((76.75, y), (x1 - 1.1, y), 3.55, 4.2, "concrete", scale=8)
+    f.wall((76.75, y), (x1 - 1.1, y), BASE, 3.55, "cladding")
+    under = [(W, y), (76.75, y), (76.75, INNER), (68.95, INNER), (68.95, 3.95), (W, 3.95)]
+    f.slab(under, HANG, "soffit", down=True)
+    canopy = rect(74.5, y - .6, 83.0, y)
+    f.plate(canopy, 8.0, 8.5, "frame", under="screen_low")
+    top = [(W, y), (E, y), (E, 1.0), (W, 1.0)]
+    f.slab(top, FT, "zinc")
+    f.sheet((E, 1.0), (W, 1.0), TOP - .3, FT, "cladding")
+    f.sheet((E, S), (E, 1.0), TOP - .15, FT, "cladding")
+    f.sheet((W, 1.0), (W, y), TOP - .15, FT, "cladding")
+    main = [(W, 1.0), (E, 1.0), (E, N), (W, N)]
+    for p, q in ((main[1], main[2]), (main[2], main[3]), (main[3], main[0])):
+        f.sheet(p, q, TOP - .15, TOP, "zinc")
+    f.slab(main, TOP, "roof")
+    # stair tower between the two buildings, and rooftop plant
+    tower = rect(E, 5.5, 104.02, 17.55)
+    for p, q in list(edges(tower))[:3]:
+        f.wall(p, q, BASE, 19.0, "cladding")
+    f.sheet(tower[3], tower[0], TOP, 19.0, "cladding")
+    f.slab(tower, 19.0, "roof")
+    f.glass((104.05, 9.5), (104.05, 13.5), 4.2, 18.0, "slotglass", 2)
+    f.block(rect(82, 4.5, 90, 19), TOP, 18.6, "screen")
+    f.block(rect(75, 6, 78.5, 14), TOP, 18.6, "screen")
+    f.solid(tower, -1.2, 19.0)
+    f.solid([a, b, c, d, (76.75, y), (E, y), (E, N), (W, N)], -1.2, TOP)
+    f.solid(rect(W, y, 76.75, 3.95), HANG, FT)
+    m.solids["posts"].append([70.2, -7.4, .42])
+    f.entries()
+
+
+# ---------------------------------------------------------------------- Comet Student Center
+def student_center(m):
+    """Two wings of three storeys in striped white metal and glass; a two-storey hall with an arcade between.
+
+    Everything visible: web photo 64 (October 2026, from the east). The building is newer than the scan, so
+    heights are storeys counted in photos 63 and 64. The south, west and north sides are not in either photo.
+    """
+    f = Kit(m, "white", "silver")
+    TOP, TERRACE, LIP, BALL = 17.6, 8.6, 9.4, 15.0
+    A, B, C = (201.7, 187.55), (299.46, 187.05), (292.72, 200.37)
+    D = (274.1, 237.2)                          # inner corner of the two wings
+    E, F, G, H, I = (316.46, 256.39), (307.23, 276.54), (273.0, 261.0), (265.5, 259.0), (201.8, 259.3)
+    J, K = (325.52, 260.5), (362.16, 181.27)
+    L, M = (311.44, 181.74), (302.29, 200.25)
+
+    def striped(a, b, z0, z1, rows=()):
+        """White metal in long horizontal boards, with ribbon windows cut in."""
+        length, u, n = side(a, b)
+        f.sheet(a, b, z0, z1, "white")
+        z = z0 + .9
+        while z < z1 - .3:
+            if not any(lo - .1 < z < hi + .1 for lo, hi in rows):
+                f.band(a, b, z, z + .16, "silver", .02)
+            z += .9
+        for lo, hi in rows:
+            s, e = (along(a, u, n, t, .03) for t in (length * .12, length * .9))
+            f.glass(s, e, lo, hi, "grid", 6)
+
+    def front(a, b, levels, tile="curtain", bay=4.2):
+        for z0, z1 in zip(levels, levels[1:]):
+            f.glass(a, b, z0, z1, tile, bay)
+
+    R = ((5.9, 7.4), (10.6, 12.1), (14.6, 16.1))
+    for a, b in ((A, B), (F, G), (G, H), (H, I), (I, A)):
+        f.wall(a, b, BASE, .05, "concrete", scale=8)
+        f.glass(a, b, .05, 4.4, "store", 4.2)
+        striped(a, b, 4.4, TOP - .2, R)
+    f.wall(E, F, BASE, 4.4, "concrete")
+    striped(E, F, 4.4, TOP - .2, R)
+    front(B, C, (.05, 4.4, 8.6))
+    f.wall(B, C, BASE, .05, "concrete")
+    front(B, D, (8.6, 13.0, TOP - .5))
+    f.sheet(B, D, TOP - .5, TOP - .2, "white")
+    # white sunscreen across the wing's long glass side
+    _, u, n = side(D, E)
+    front(D, E, (8.6, 13.0, TOP - .2))
+    p, q = along(D, u, n, 1.0, 1.1), along(E, u, n, -5.0, 1.1)
+    span = math.dist(p, q)
+    for z in (9.6, 13.2, TOP - .35):
+        f.sheet(p, q, z, z + .3, "white")
+    count = 20
+    for i in range(count + 1):
+        t = span * i / count
+        a, b = along(p, u, n, t - .12, .02), along(p, u, n, t + .12, .02)
+        f.sheet(a, b, 9.6, TOP - .05, "white")
+        f.sheet(along(a, u, n, 0, -.5), a, 9.6, TOP - .05, "silver")
+    f.flat([(along(p, u, n, 0, -1.1), TOP - .05), (p, TOP - .05), (q, TOP - .05), (along(q, u, n, 0, -1.1), TOP - .05)],
+           "silver")
+    west = [A, B, C, D, E, F, G, H, I]
+    f.lid([A, B, D, E, F, G, H, I], TOP, tile="white", drop=.4)
+    f.solid(west, -1.2, TOP)
+    along_wing = lambda t, d: along(D, u, n, t, -d)
+    for ring, top in (([along_wing(10, 17), along_wing(10, 7), along_wing(31, 7), along_wing(31, 17)][::-1], 21.2),
+                      (rect(208, 194, 238, 214), 21.4), (rect(214, 238, 244, 252), 21.2)):
+        f.block(ccw(ring), TOP - .4, top, "soffit", roof="zinc")
+
+    # two-storey hall: glazed upper floor over an open arcade on the plaza
+    _, u, n = side(K, J)
+    length = math.dist(K, J)
+    at = lambda t, d=0: along(K, u, n, t, -d)
+    BACK, FLOOR = 6.5, 4.5
+    g0, g1 = at(2.5, BACK), at(length, BACK)
+    f.wall(g0, g1, BASE, .05, "concrete", scale=8)
+    f.glass(g0, g1, .05, FLOOR, "store", 4.2)
+    f.flat([(K, FLOOR), (J, FLOOR), (g1, FLOOR), (at(0, BACK), FLOOR)][::-1], "lime_plain")
+    f.sheet(K, J, FLOOR, FLOOR + .5, "white")
+    f.glass(K, J, FLOOR + .5, LIP - 1.3, "store", 4.2)
+    f.sheet(K, J, LIP - 1.3, LIP, "silver")
+    for i in range(1, 10):
+        m.post(at(length * i / 10, .9), FLOOR, .42, "concrete", sides=8)
+        m.solids["posts"].append([*at(length * i / 10, .9), .42])
+    for a, b in ((L, K), (J, E)):
+        f.sheet(a, b, FLOOR, FLOOR + .5, "white")
+        f.glass(a, b, FLOOR + .5, LIP - 1.3, "store", 4.2)
+        f.sheet(a, b, LIP - 1.3, LIP, "silver")
+    s0 = along(K, *side(L, K)[1:], -BACK)
+    for a, b in ((L, s0),):
+        f.wall(a, b, BASE, .05, "concrete", scale=8)
+        f.glass(a, b, .05, FLOOR, "store", 4.2)
+    f.wall(s0, g0, BASE, FLOOR, "concrete")
+    f.wall(g1, E, BASE, FLOOR, "concrete")
+    f.flat([(s0, FLOOR), (K, FLOOR), (g0, FLOOR), (g0, FLOOR)][::-1], "lime_plain")
+    for a, b in ((C, M), (M, L)):
+        f.wall(a, b, BASE, LIP, "cladding")
+    hall = [D, C, M, L, K, J, E]
+    for a, b in ((L, K), (K, J), (J, E), (M, L), (C, M)):
+        _, eu, en = side(a, b)
+        c, d = along(a, eu, en, 0, -.4), along(b, eu, en, 0, -.4)
+        f.flat([(a, LIP), (b, LIP), (d, LIP), (c, LIP)], "silver")
+        f.sheet(d, c, TERRACE, LIP, "white")
+    f.slab(ccw(hall), TERRACE, "zinc")
+    f.solid(ccw([D, C, M, L, s0, g0, g1, E]), -1.2, LIP)
+    f.solid(ccw([s0, K, J, g1, g0]), FLOOR, LIP)
+    # ballroom: tall windowless box with rounded corners
+    box, r = [], 3.0
+    corners = [at(24, 13), at(70, 13), at(70, 41), at(24, 41)]
+    for i, c in enumerate(corners):
+        prev, nxt = corners[i - 1], corners[(i + 1) % 4]
+        for t in (0, .5, 1):
+            pa = tuple(c[k] + (prev[k] - c[k]) * r / math.dist(prev, c) for k in range(2))
+            pb = tuple(c[k] + (nxt[k] - c[k]) * r / math.dist(nxt, c) for k in range(2))
+            box.append(tuple((1 - t) ** 2 * pa[k] + 2 * t * (1 - t) * c[k] + t * t * pb[k] for k in range(2)))
+    box = ccw(box)
+    for a, b in edges(box):
+        f.sheet(a, b, TERRACE, BALL - .25, "soffit")
+        f.sheet(a, b, BALL - .25, BALL, "white")
+    f.slab(box, BALL, "white")
+    f.solid(box, TERRACE, BALL)
+    f.entries()
+
+
+FORMS = {"ecs_north": ecs_north, "jonsson": jonsson, "founders_north": founders_north,
+         "founders_west_annex": founders_west_annex, "energy_plant": energy_plant,
+         "student_services": student_services, "student_services_addition": student_services_addition,
+         "student_center": student_center}

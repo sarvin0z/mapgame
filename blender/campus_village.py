@@ -1538,7 +1538,163 @@ def square(m):
     offset_passage(Quarter(m, place, 1, 1), Quarter(m, place, 1, -1), 2.1, 7.85, 2.7, 6.7, -.6)
 
 
+def dutch(q, x, half, crown, pitch, inner=None):
+    """Wing roof with its ridge along y at x: a hip at the front below a small stucco gable with a vent."""
+    main = lambda y: 8.08 - .37 * y
+    front, face, lip = 10.3, 7.55, 5.25
+    step = 6.76                                             # where the gable stands on the hip
+    for s in (1, -1):
+        run = half if s > 0 or inner is None else inner     # the inner eave can stop short
+        p = lambda d, y: (x + s * d, y, crown - pitch * d)
+        d = min(run, (crown - main(face)) / pitch + .1)
+        top = .85 if s < 0 and inner is None else .35       # past the valley with the lower main roof
+        lower = [p(0, 0), p(top, 0), p(d, face)] + ([p(run, face)] if d < run else []) + [p(0, face)]
+        q.shingles(1, lower if s > 0 else lower[::-1])
+        w = (crown - step) / pitch
+        if run == half:
+            corner = [p(run, face), (x + s * run, front, lip), p(w, face)]
+            q.shingles(1, corner if s > 0 else corner[::-1])
+            q.eave(*[(x + s * run, y, lip) for y in ((face, front) if s > 0 else (front, face))], (-.3 * s, 0))
+        foot = (x + s * (crown - 6.6) / pitch, face + .25, 6.6)      # the overhang comes down onto the hip
+        board = [(*foot[:2], 6.42), (x, face + .25, crown - .22), (x, face + .25, crown), foot]
+        q.face("trim", board if s > 0 else board[::-1])
+        lap = [p(w, face), foot, (x, face + .25, crown), p(0, face)]
+        q.shingles(1, lap if s > 0 else lap[::-1])
+    q.face("stucco", [(x + w, face, step - .15), (x - w, face, step - .15), (x, face, crown)], [(0, 0), (.8, 0), (.4, .3)])
+    q.vent(x, face, crown - .8, .24)
+
+
+def twin_quarter(q, stairs, outer):
+    """Quarter of buildings 26 and 28: two storeys, two hipped wings with small gables, a stair passage between them."""
+    storey, top = 2.65, 5.2
+    q.pickets = .48
+    main = lambda y: 8.08 - .37 * y                         # the stair roof continues this slope
+    mid = lambda y: main(y) - .33
+    brick = lambda a, b, z1=top, **k: q.wall(a, b, BASE, z1, "brick", 2.9, **k)
+    stucco = lambda a, b, z1=top, **k: q.wall(a, b, BASE, z1, "stucco", 5.4, **k)
+
+    def plain(a, b, *spots, width=1.05):
+        for t in spots:
+            for floor in range(2):
+                q.plain_window(a, b, t, width, floor * storey + .75, height=1.45)
+
+    # Recessed middle
+    stucco((3.3, 6.9), (0, 6.9))
+    plain((3.3, 6.9), (0, 6.9), 1.5)
+    q.shingles(0, [(3.4, 7.2, mid(7.2)), (0, 7.2, mid(7.2)), (0, 0, mid(0)), (7.4, 0, mid(0))])
+    q.eave((3.0, 7.2, mid(7.2)), (0, 7.2, mid(7.2)), (0, -.3))
+
+    # Inner wing: a brick front between stucco sides
+    brick((3.3, 9.95), (3.3, 6.9))
+    q.windows((11.5, 9.95), (3.3, 9.95), BASE, top, "brick", [(1.3, 2.4), (5.8, 6.9)], size=2.9, sill=.75, head=2.2, storey=storey, floors=2)
+    brick((11.5, 0), (11.5, 9.95))
+    dutch(q, 7.4, 4.5, 8.2, .656)
+    q.eave((11.9, 10.3, 5.25), (2.9, 10.3, 5.25), (0, -.35))
+
+    # Outer wing: balconies under a small gable, then brick
+    stucco((14.75, 9.95), (14.75, 0))
+    stucco((15.35, 9.95), (14.75, 9.95))
+    stucco((15.35, 8.4), (15.35, 9.95))
+    balconies(q, 15.35, 18.35, 9.95, 8.4, 17.3, window=16.05, storey=storey, top=top, floors=2)
+    stucco((18.35, 9.95), (18.35, 8.4))
+    stucco((19.1, 9.95), (18.35, 9.95))
+    brick((22.8, 9.95), (19.1, 9.95))
+    plain((22.8, 9.95), (19.1, 9.95), 1.85)
+    brick((22.8, 6.85), (22.8, 9.95))
+    dutch(q, 18.35, 4.45, 8.25, .674, inner=3.85)
+    peak, crest, left, right = 16.74, 7.17, 14.5, 19.34      # small gable, level with the wing roof on its inner side
+    edge = crest - .674 * (peak - left)
+    q.shingles(1, [(left, 10.3, edge), (left, 7.55, edge), (peak, 7.55, crest), (peak, 10.3, crest)])
+    slope = lambda x: crest - .62 * (x - peak)
+    q.shingles(1, [(peak, 10.3, crest), (peak, 7.5, crest), (17.4, 7.5, slope(17.4)), (right, 9.65, slope(right)), (right, 10.3, slope(right))])
+    q.face("stucco", [(right - .25, 9.95, top - .05), (left + .25, 9.95, top - .05), (left + .25, 9.95, edge + .1),
+                      (peak, 9.95, crest - .05), (right - .25, 9.95, slope(right) + .1)], [(0, 0), (.9, 0), (.9, .1), (.45, .36), (0, .1)])
+    for x, z, s in ((right, slope(right), 1), (left, edge, -1)):
+        board = [(x, 10.3, z - .22), (peak, 10.3, crest - .22), (peak, 10.3, crest), (x, 10.3, z)]
+        below = [(x, 9.95, z - .22), (peak, 9.95, crest - .22), board[1], board[0]]
+        q.face("trim", board if s > 0 else board[::-1])
+        q.face("soffit", below if s > 0 else below[::-1])
+    q.eave((left, 10.3, edge), (left, 6.6, edge), (.25, 0))
+    q.vent(peak, 9.95, crest - .85, .24)
+    q.eave((22.8, 10.3, 5.25), (right, 10.3, 5.25), (0, -.35))
+
+    # Hips over the fronts of both wings
+    q.shingles(0, [(11.9, 10.3, 5.25), (2.9, 10.3, 5.25), (5.2, 7.55, 6.76), (9.6, 7.55, 6.76)])
+    q.shingles(0, [(22.8, 10.3, 5.25), (19.2, 10.3, 5.25), (17.5, 7.55, 6.76), (20.56, 7.55, 6.76)])
+
+    # End bay under a hipped roof
+    side, eave = 26.85, main(7.15)
+    brick((26.5, 6.85), (22.8, 6.85), 5.35)
+    plain((26.5, 6.85), (22.8, 6.85), 1.85)
+    brick((26.5, 0), (26.5, 6.85), 5.35)
+    plain((26.5, 0), (26.5, 6.85), 1.5, 4.7)
+    q.shingles(0, [(side, 7.15, eave), (22.7, 7.15, eave), (18.35, 0, main(0)), (22.6, 0, main(0))])
+    q.shingles(1, [(side, 0, eave), (side, 7.15, eave), (22.6, 0, main(0))])
+    q.eave((side, 7.15, eave), (22.8, 7.15, eave), (0, -.3))
+    q.eave((side, 0, eave), (side, 7.15, eave), (-.35, 0))
+
+    # Stair passage, open from side to side, with brick piers under the stair roof
+    l, r, front, head = 11.5, 14.75, 11.9, top - .3
+    under = main(front) - .15
+    for x0, x1 in ((l - .4, l), (r - .4, r)):
+        brick((x1, front), (x0, front), under)
+        for a, b, x in (((x1, 9.95), (x1, front), x1), ((x0, front), (x0, 9.95), x0)):
+            z = [main(p[1]) - .12 for p in (a, b)]
+            brick(a, b, z[0], top=z[1])
+    q.shingles(0, [(15.05, 12.25, main(12.25)), (10.8, 12.25, main(12.25)), (10.8, 7.0, main(7)), (15.05, 7.0, main(7))])
+    q.shingles(0, [(15.3, 7.0, main(7)), (10.8, 7.0, main(7)), (7.4, 0, main(0)), (18.35, 0, main(0))])
+    q.eave((15.05, 12.25, main(12.25)), (10.8, 12.25, main(12.25)), (0, -.4), drop=.3)
+    rake(q, main, 15.05, 9.6, 12.25, 1)
+    rake(q, main, 10.8, 9.6, 12.25, -1)
+    q.face("shade", [(l, 8.0, head), (r, 8.0, head), (r, 0, head), (l, 0, head)])
+    q.face("shade", [(l, front, under - .1), (r, front, under - .1), (r, 8.0, head), (l, 8.0, head)])
+    q.deck(l, r, 0, front, 0, thick=1.4, under=False)
+    for x, s in ((l + .03, 1), (r - .03, -1)):
+        for floor in range(2):
+            z = floor * storey + .03
+            door = [(x, .5, z), (x, 1.45, z), (x, 1.45, z + 2.1), (x, .5, z + 2.1)]
+            q.face("door", door if s > 0 else door[::-1])
+    back, lip, z = 2.9, 6.9, storey                         # stair on one side, clear of the footpath
+    if stairs:
+        lane = r - 1.15 if outer else l + 1.1
+        walk, climb = ((l, lane), (lane, r)) if outer else ((lane, r), (l, lane))
+        q.deck(l, r, 0, back, z)
+        q.deck(*walk, back, lip, z)
+        q.pickets = .84
+        edge = (lane, back), (lane, lip)
+        q.rail(*(edge[::-1] if outer else edge), z)
+        q.pickets = .48
+        q.rail((walk[1], lip - .05), (walk[0], lip - .05), z)
+        q.flight(climb[0] + .05, climb[1] - .05, lip - .05, back, 0, z, rise=.25)
+    else:
+        q.deck(l, r, 0, lip, z)
+        q.rail((r, lip - .05), (l, lip - .05), z)
+
+    solid = lambda *box: block_solid(q, *box)
+    foot = BASE + .4
+    solid(0, 3.3, 0, 6.9, foot, top)
+    solid(3.3, l, 0, 9.95, foot, top)
+    solid(l - .4, l, 9.95, front, foot, under)
+    solid(r - .4, r, 9.95, front, foot, under)
+    solid(r, 22.8, 0, 9.95, foot, top)
+    solid(22.8, 26.5, 0, 6.85, foot, top)
+    solid(l, r, 0, lip, storey - .3, storey)
+    if stairs:
+        solid(*climb, back, lip - .5, foot, 1.4)
+
+
+def twin(m):
+    signs = m.solids["numberSigns"] = []
+    for sx in (1, -1):
+        for sy in (1, -1):
+            q = Quarter(m, m.recipe["place"], sx, sy)
+            twin_quarter(q, sy > 0, m.recipe["stairOuter"][0 if sx > 0 else 1])
+            for p, out in [((7.4, 9.95), (7.4, 10.95))] + ([((26.5, 3.1), (27.5, 3.1))] if sy > 0 else []):
+                p, out = q.at(*p), q.at(*out)
+                signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(2.9), .9)])
+
+
 FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions": pavilions,
          "village_gabled": gabled, "village_steep": steep,
          "village_tall": tall, "village_compact": compact,
-         "village_offset": offset, "village_square": square}
+         "village_offset": offset, "village_square": square, "village_twin": twin}

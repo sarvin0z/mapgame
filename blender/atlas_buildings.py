@@ -415,16 +415,13 @@ class Model:
                 u = (col + .28 + (code % 4) * .13) / columns
                 v = (row + .17) / rows
                 w, h = .024 / width, (.29 + (code % 5) * .1) / height
-                # The narrow sloping fin meets the panel behind its silhouette.
+                # The narrow sloping fin meets the panel behind its silhouette. Its open ends (6 cm) are not drawn.
                 lo, hi = v + .05 / height, min(.985, v + h)
                 left, right = at(u - w, lo, -.012), at(u + w, lo, -.012)
                 apex, top = at(u, lo, projection), at(u, hi, .014)
                 upper_left, upper_right = at(u - w, hi, -.012), at(u + w, hi, -.012)
                 self.quad(tile, [left, apex, top, upper_left], ((u-w, lo),(u, lo),(u, hi),(u-w, hi)))
                 self.quad(tile, [apex, right, upper_right, top], ((u, lo),(u+w, lo),(u+w, hi),(u, hi)))
-                for pts in ([right, apex, left], [upper_left, top, upper_right]):
-                    self.mesh.face(self.atlas.material(tile), [self.local(p, z) for p, z in pts],
-                                   [self.atlas.uv(tile, u, v)] * 3)
 
     def beam(self, a, b, za, zb, width, depth, tile, collide=False, across=None, taper=None, chamfer=0):
         start, end = Vector(self.local(a, za)), Vector(self.local(b, zb))
@@ -746,19 +743,25 @@ class Model:
         if form := self.recipe.get("form"):
             import campus_athenaeum
             import campus_callier
+            import campus_core
             import campus_engineering
             import campus_sciences
             import campus_esports
             import campus_forms
             import campus_halls
             import campus_landmarks
+            import campus_northside
             import campus_schools
+            import campus_service
             import campus_village
+            import campus_village_blocks
 
             forms = {**campus_forms.FORMS, **campus_landmarks.FORMS, **campus_halls.FORMS, **campus_schools.FORMS,
                      **campus_village.FORMS, **campus_callier.FORMS, **campus_athenaeum.FORMS,
                      **campus_esports.FORMS, **campus_engineering.FORMS,
-                     **campus_sciences.FORMS}
+                     **campus_sciences.FORMS, **campus_core.FORMS,
+                     **campus_service.FORMS, **campus_northside.FORMS,
+                     **campus_village_blocks.FORMS}
             forms[form](self)
             root = self.mesh.finish(self.spec["slug"], recalc=False)
             solids = self.solids
