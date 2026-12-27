@@ -433,7 +433,7 @@ function getShared() {
  * from the camera and cross-fades over `LOD_FADE` metres (see `lodFade`).
  */
 export const lodReach = { trees: { value: 70 }, cars: { value: 42 } };
-export const LOD_FADE = { trees: 14, cars: 9 };
+export const LOD_FADE = { trees: 14, cars: 6 };
 
 /**
  * Makes an instanced material draw each instance only on one side of a switch distance:
