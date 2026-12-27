@@ -335,3 +335,20 @@ Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so or
 **Village 2, 5, 10 and 11.** `square_wing` and `square_stairs` in `blender/campus_village.py`, from the owner's photos 1 and 2 of Building 11's north side. Both bays beside the stair have a wide window, and a door in the side of the wing next to the balcony (owner). Unverified: the south side of 11 and all of 2, 5 and 10 (their outlines match 11 to 93-97 %). Hedges are left out.
 
 **Photo locations.** The owner is filling in the Google Doc "Photo locations to confirm". Confirmed so far: photos 20 to 23 are the stairs beside Founders at (155, 180) to (155, 194); photos 35 and 36 are the tower and bent skybridge the owner marked in a screenshot. Neither is modelled yet.
+
+## Physics, Founders North, North Lab, Physics Annex (2026-12-26)
+
+Photos 54 (owner's), 73, 83, 75 and 76, confirmed by the owner. Heights are from the 2018 laser scan.
+
+- **Founders North**: smooth concrete with ribbon windows. The garden side has the raised walk with its white rail, a
+  stair behind the short wall by the first door, a second level, steps to the raised floor under the bridge, and the
+  wall that closes off the garden. The map has steps on both sides of the bridge, which agrees with the raised floor.
+- **Bridge to Founders**: part of the Founders North model. Solid concrete with one strip of green glass, open below.
+- **Founders**: the ribs in the photos belong to its garden side; an earlier version had them on Founders North.
+- **Trees**: three in the garden. The photos show about five, but five slowed the walk past them.
+- **Physics**: buff brick with pale courses, round lobby, taller block behind it.
+- **North Lab**: cream ribbed metal; doors, windows and coolers of the west end and south side from photo 75.
+- **Physics Annex**: plain beige, grey doors, stair with rust-red rails on the north side.
+
+Not in any photo: Physics away from the lobby; Founders North's west, north and east sides; North Lab's east part and
+north side; the Annex's other three sides; the exact number of steps in each stair at Founders North.

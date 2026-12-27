@@ -486,7 +486,8 @@ function buildRockGarden(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGro
   const q = new THREE.Quaternion();
   for (let du = -f.L / 2 + 2; du < f.L / 2 - 1; du += 3.2) for (let dv = -f.W / 2 + 2; dv < f.W / 2 - 1; dv += 3.2) {
     const p = at(f, du + (hash(`ru${du}`) - 0.5) * 1.2, dv + (hash(`rv${dv}${du}`) - 0.5) * 1.2);
-    if (!pointInRing(p, a.outer) || rocks.length >= 16) continue;
+    // clear of Founders North's terrace and steps (blender/campus_core.py)
+    if (!pointInRing(p, a.outer) || rocks.length >= 16 || p[1] > 238.4 || p[0] > 98.4 || (p[0] > 94 && p[1] > 234.5)) continue;
     const y = T.heightAt(p[0], p[1]);
     peds.push(new THREE.Matrix4().compose(new THREE.Vector3(p[0], y, -p[1]), q.identity(), new THREE.Vector3(1, 1, 1)));
     const s = 0.35 + hash(`rs${p[0]}`) * 0.35;

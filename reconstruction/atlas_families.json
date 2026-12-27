@@ -1047,10 +1047,14 @@
       "divisions": 5,
       "rows": 5
     },
-    "frame": {
-      "color": "33393c",
-      "pattern": "plain",
-      "material": "facade"
+    "buff": {
+      "color": "a39480",
+      "pattern": "brick",
+      "material": "facade",
+      "courses": [
+        8,
+        30
+      ]
     },
     "black": {
       "pattern": "darkGlass",
@@ -1077,12 +1081,11 @@
       "material": "metal",
       "divisions": 12
     },
-    "orange": {
-      "color": "b76942",
-      "pattern": "panels",
+    "cream": {
+      "color": "c8c5b8",
+      "pattern": "ribs",
       "material": "metal",
-      "divisions": 3,
-      "rows": 6
+      "divisions": 12
     },
     "ivory": {
       "color": "d6cec0",
@@ -1098,7 +1101,9 @@
         "stucco_low": "c9c8c4",
         "copper": "945a42",
         "brass": "b28f4c",
-        "soot": "2b2a2a"
+        "soot": "2b2a2a",
+        "frame": "33393c",
+        "orange": "b76942"
       }
     }
   },
@@ -1122,7 +1127,8 @@
         "letters": "3a3632",
         "letters_white": "dcd9d0",
         "timber": "a9814f",
-        "screen": "14161b"
+        "screen": "14161b",
+        "tint": "4d6e61"
       }
     },
     "cast_plain": {

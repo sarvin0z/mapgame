@@ -216,21 +216,49 @@ def white_bands(name=None, front=0):
 
 # ---------------------------------------------------------------------- service yard and small laboratories
 def north_lab(m):
-    """Grey corrugated shed with roll-up doors: photo 75. The scan shows a taller east part and a low north lean-to."""
-    f = Kit(m, "lightmetal", "white", door="entry")
+    """Cream ribbed metal shed with white doors: photo 75, taken from the south-west (confirmed 2026-12-26).
+
+    The scan shows a taller east part and low wings on the north. The two faces in the photo have their doors,
+    windows and coolers placed from it; the east part's doors are unverified.
+    """
+    f = Kit(m, "cream", "white", door="entry")
     west = [(63.7, 509.9), (63.5, 493.1), (118.5, 493.1), (118.5, 509.9)]
     east = [(118.5, 509.9), (118.5, 493.6), (139.5, 493.4), (139.8, 509.4)]
-    shed(f, west, 4.95, 5.65, "lightmetal", "lightmetal")
-    shed(f, east, 6.2, 6.75, "lightmetal", "lightmetal")
+    shed(f, west, 4.95, 5.65, "cream", "lightmetal")
+    shed(f, east, 6.2, 6.75, "cream", "lightmetal")
     for ring, top in ((rect(63.8, 509.8, 75.8, 512.9), 4.6), (rect(89.5, 509.8, 99.2, 522.1), 3.4)):
-        f.block(ring, BASE, top, "lightmetal", edge="white", collide=False)
+        f.block(ring, BASE, top, "cream", edge="white", collide=False)
         f.solid(ring, -1.2, top)
-    for a, b, spots in (((95.6, 493.05), (118.5, 493.05), (4, 17)), ((63.5, 493.05), (95, 493.05), (7, 24)),
-                        ((139.55, 493.4), (139.8, 509.4), (4.5, 11.5))):
+
+    def spots(a, b, items):
+        """Flat fittings on a wall: (from, to, sill, head, tile, frame width)."""
         _, u, n = side(a, b)
-        for t in spots:
-            p, q = along(a, u, n, t - 1.6, .04), along(a, u, n, t + 1.6, .04)
-            f.sheet(p, q, .05, 3.5, "white")
+        for s, t, z0, z1, tile, trim in items:
+            if trim:
+                f.sheet(along(a, u, n, s - trim, .03), along(a, u, n, t + trim, .03), max(.03, z0 - trim), z1 + trim, "stucco_low")
+            f.sheet(along(a, u, n, s, .05), along(a, u, n, t, .05), z0, z1, tile)
+
+    def cooler(a, b, t, z, wide, high, deep):
+        _, u, n = side(a, b)
+        p = [along(a, u, n, t + s * wide / 2, d) for s, d in ((-1, 0), (-1, deep), (1, deep), (1, 0))]
+        for q, r in zip(p, p[1:]):
+            f.sheet(q, r, z, z + high, "stucco_low")
+        f.slab(p, z + high, "white")
+
+    door = lambda s, wide=1.0: (s, s + wide, .04, 2.15, "white", .07)
+    spots(west[0], west[1], [door(1.5), (6.7, 9.8, .04, 3.6, "stucco_low", .06), door(6.85), door(8.45), door(10.9),
+                             (14.0, 14.6, 1.5, 2.15, "glass", .08)])
+    cooler(west[0], west[1], 4.2, 1.5, .7, .5, .35)
+    cooler(west[0], west[1], 15.4, 0, 1.1, .85, .9)
+    big = lambda s: (s, s + 3.6, .04, 3.7, "white", .14)
+    glazed = lambda s: (s + .55, s + 1.05, 1.5, 2.0, "glass", 0)
+    row = [(7.6, 8.4, .8, 1.5, "glass", .08), (7.6, 8.4, 1.6, 2.3, "stucco_low", .08), big(8.6), glazed(8.6), door(12.7)]
+    row += [big(24.0), glazed(24.0), door(38.0), (40.4, 41.2, 1.3, 2.2, "glass", .08), big(47.0), glazed(47.0)]
+    spots(west[1], west[2], row)
+    cooler(west[1], west[2], 3.8, 1.5, .8, .5, .4)
+    spots(east[2], east[3], [big(3.0), glazed(3.0), big(9.2), glazed(9.2)])
+    m.post((66.0, 506.0), 6.4, .22, "lightmetal", sides=8)    # flues on the west end
+    m.post((66.2, 503.4), 6.2, .3, "stucco_low", sides=8)
     f.entries()
 
 
@@ -301,12 +329,112 @@ def plain_block(top, wall="panel", rows=(), glass="glass", pitch=4.4, width=1.5,
 
 
 # ---------------------------------------------------------------------- physics
-def physics(m):
-    """One storey of buff brick with a round glass lobby on the north-west: the owner's photo 54.
+def physics_annex(m):
+    """One plain storey of beige stucco with a dark roof edge, grey doors and a stair with rust-red rails.
 
-    Only the lobby is in a photo. The scan gives four roof levels.
+    The north side is from photo 76 (confirmed 2026-12-26); its two doors and the stair fall where the map has
+    them. The other sides repeat its windows and are unverified.
     """
-    f = Kit(m, "stone", "white", door="entry")
+    f = Kit(m, "stucco", "bronze", door="charcoal")
+    TOP = 3.95
+    ring = [p for i, p in enumerate(f.outline()) if math.dist(p, f.outline()[i - 1]) > .6]
+    a, b, c, d = (47.15, 418.85), (29.1, 425.1), (22.4, 406.0), (40.43, 399.73)
+
+    def window(p, q, t, wide=1.0):
+        _, u, n = side(p, q)
+        l, r = (along(p, u, n, t + s * wide / 2, .03) for s in (-1, 1))
+        f.sheet(along(l, u, n, -.1, -.015), along(r, u, n, .1, -.015), .5, 2.25, "soffit")
+        f.sheet(l, r, .6, 2.15, "white")
+        l, r = along(l, u, n, .06, .01), along(r, u, n, -.06, .01)
+        f.sheet(l, r, .66, 1.32, "bronze")
+        f.sheet(l, r, 1.4, 2.09, "bronze")
+
+    def door(p, q, t, wide):
+        _, u, n = side(p, q)
+        l, r = (along(p, u, n, t + s * wide / 2, .03) for s in (-1, 1))
+        f.sheet(along(l, u, n, -.1, -.015), along(r, u, n, .1, -.015), .04, 2.25, "soffit")
+        f.sheet(l, r, .05, 2.15, "charcoal")
+        lites = (.72,) if wide < 1.3 else (.34, .66)
+        for k in lites:
+            f.sheet(along(l, u, n, wide * k - .09, .01), along(l, u, n, wide * k + .09, .01), 1.0, 1.75, "pane")
+        if wide > 1.3:
+            f.sheet(along(l, u, n, wide / 2 - .012, .01), along(l, u, n, wide / 2 + .012, .01), .05, 2.15, "zinc")
+
+    for p, q in edges(ring):
+        f.wall(p, q, BASE, TOP - .2, "canopy")
+    for p, q, wins, doors in ((a, b, (2.6, 15.2), ((5.5, 1.0), (13.1, 1.8))), (b, c, (4, 10, 16), ()),
+                              (c, d, (3.2, 10.3, 17.0), ((6.5, 1.8), (14.4, 1.0))), (d, a, (4, 10, 16), ())):
+        for t in wins:
+            window(p, q, t)
+        for t, wide in doors:
+            door(p, q, t, wide)
+    f.lid(ring, TOP, tile="bronze", drop=.2)
+    f.solid(ring, -1.2, TOP)
+
+    # Landing along the wall to the first door, a stair north from its east end, and a ramp down at its west end.
+    _, u, n = side(a, b)
+    at = lambda t, k: along(a, u, n, t, k)
+    Z, DEEP, LONG, W = .04, 1.6, 2.9, 2.0
+    deck = [at(-.05, 0), at(6.4, 0), at(6.4, DEEP), at(W, DEEP), at(W, LONG), at(-.05, LONG)]
+    f.slab(ccw(deck), Z, "stucco")
+    for p, q in edges(ccw(deck)):
+        f.sheet(p, q, BASE, Z, "stucco")
+    for r in ([at(-.05, 0), at(6.4, 0), at(6.4, DEEP), at(-.05, DEEP)], [at(-.05, DEEP), at(W, DEEP), at(W, LONG), at(-.05, LONG)]):
+        m.solids["paving"].append([[*p, Z] for p in r])
+    foot = m.ground(at(9.0, .8)) + .03
+    ramp = [(at(6.4, 0), Z), (at(6.4, DEEP), Z), (at(9.0, DEEP), foot), (at(9.0, 0), foot)]
+    f.flat(ramp[::-1], "stucco")
+    f.flat([(at(9.0, DEEP), BASE), (at(6.4, DEEP), BASE), (at(6.4, DEEP), Z), (at(9.0, DEEP), foot)], "stucco")
+    m.solids["paving"].append([[*p, z] for p, z in ramp])
+    low, count = m.ground(at(1.0, 5.1)) + .02, 6
+    for i in range(count):
+        k, z = LONG + 2.1 * i / count, Z - (Z - low) * (i + 1) / (count + 1)
+        p, q, r, s = at(W, k), at(-.05, k), at(-.05, k + .35), at(W, k + .35)
+        f.flat([(p, z), (s, z), (r, z), (q, z)][::-1], "stucco")
+        f.sheet(r, s, z - .2, z, "panel")
+        f.sheet(q, r, BASE, z, "stucco")
+        f.sheet(s, p, BASE, z, "stucco")
+    m.solids["paving"].append([[*at(W, LONG), Z], [*at(-.05, LONG), Z], [*at(-.05, 5.0), low], [*at(W, 5.0), low]])
+
+    def rail(p, q, za, zb, gap=.3):
+        m.beam(p, q, za + 1.0, zb + 1.0, .05, .05, "red")
+        length, v, w = side(p, q)
+        n_ = max(1, round(length / gap))
+        for i in range(n_ + 1):
+            t = length * i / n_
+            z = za + (zb - za) * i / n_
+            thick = .05 if i in (0, n_) else .022
+            l, r = along(p, v, w, t - thick / 2), along(p, v, w, t + thick / 2)
+            strip = [(l, z), (r, z), (r, z + 1.0), (l, z + 1.0)]
+            f.flat(strip, "red")
+            f.flat(strip[::-1], "red")
+        lower = [(p, za + .1), (q, zb + .1), (q, zb + .14), (p, za + .14)]
+        f.flat(lower, "red")
+        f.flat(lower[::-1], "red")
+
+    for p, q, za, zb in ((at(0, 0), at(0, LONG), Z, Z), (at(0, LONG), at(0, 5.0), Z, low),
+                         (at(W, LONG), at(W, 5.0), Z, low), (at(W, DEEP), at(W, LONG), Z, Z)):
+        rail(p, q, za, zb)
+    f.solid(ccw([at(-.1, 0), at(-.1, LONG), at(.05, LONG), at(.05, 0)]), -1.6, 1.0)
+    f.ramps()
+
+
+def physics(m):
+    """Buff brick with pale courses and a round glass lobby on the north-west: the owner's photo 54.
+
+    Only the lobby is in a photo: windows elsewhere are a guess. The scan gives the roof levels, with a taller
+    block behind the lobby.
+    """
+    f = Kit(m, "buff", "white", door="entry")
+
+    def brick(a, b, top, bands):
+        """Pale brick foot, buff brick above, thin pale courses, white roof edge."""
+        f.wall(a, b, BASE, 1.0, "stone", scale=3)
+        f.wall(a, b, 1.0, top - .25, "buff", scale=3)
+        for z in bands:
+            f.band(a, b, z, z + .1, "stucco_low", out=.02)
+        f.sheet(a, b, top - .25, top, "white")
+
     TOP, MID, HIGH = 4.7, 3.85, 6.6
     south = [(-35.7, 380.0), (-13.45, 379.95), (-13.45, 378.7), (3.65, 378.7), (3.7, 383.0), (23.3, 382.7), (22.8, 401.6),
              (17.7, 401.7), (4.85, 401.5), (-26.45, 401.4), (-26.45, 405.45), (-37.3, 405.4), (-34.4, 392.8)]
@@ -315,37 +443,55 @@ def physics(m):
         for i, (a, b) in enumerate(edges(ring)):
             if i in skip:
                 continue
-            f.wall(a, b, BASE, TOP - .3, "stone", scale=3)
-            f.openings(a, b, 1.0, 2.7, "glass", 1.3, 4.0, frame="white")
-            f.sheet(a, b, TOP - .3, TOP, "white")
+            brick(a, b, TOP, (3.05,))
+            if ring is south or i != 4:                       # no windows beside the lobby
+                f.openings(a, b, 1.05, 2.75, "glass", 1.3, 4.6, frame="white")
         f.solid(ring, -1.2, TOP)
     f.slab(south, TOP, "roof")
     f.slab(north, TOP, "roof")
-    f.block(rect(-12.6, 379.6, 3.4, 392.4), TOP, HIGH, "stone", edge="white")
+    f.block(rect(-12.6, 379.6, 3.4, 392.4), TOP, HIGH, "buff", edge="white")
+    # taller block behind the lobby
+    w, e = (.347, .938), (.938, -.347)
+    at = lambda s, t: (-9.2 + w[0] * s + e[0] * t, 415.7 + w[1] * s + e[1] * t)
+    tall = [at(2.2, -.03), at(2.2, 10.5), at(14.0, 10.5), at(14.0, -.03)]
+    for i, (p, q) in enumerate(edges(tall)):
+        f.wall(p, q, TOP - .3, 5.75, "buff", scale=3)
+        f.sheet(p, q, 5.75, 6.0, "white")
+    f.band(tall[3], tall[0], 4.7, 4.8, "stucco_low", out=.02)
+    f.slab(tall, 6.0, "roof")
     # north lobby: glass bay under a round concrete hood on two columns
     c, out = (-8.45, 424.0), (-.937, .349)
     u = (-out[1], out[0])
     arc = lambda r, k=8: [(c[0] + r * (math.cos(t) * u[0] + math.sin(t) * out[0]),
                            c[1] + r * (math.cos(t) * u[1] + math.sin(t) * out[1])) for t in
                           (math.pi * i / k for i in range(k + 1))]
-    hood, bay = arc(3.7), arc(2.5, 6)
+    hood, lip, bay, pad = arc(3.7, 10), arc(3.82, 10), arc(2.5, 6), arc(4.3, 10)
     if sum(a[0] * b[1] - b[0] * a[1] for a, b in edges(hood)) < 0:
-        hood, bay = hood[::-1], bay[::-1]
+        hood, lip, bay, pad = hood[::-1], lip[::-1], bay[::-1], pad[::-1]
     for a, b in zip(hood, hood[1:]):
-        f.sheet(a, b, 3.0, 4.0, "concrete")
-    f.slab(hood, 4.0, "roof")
-    f.slab(hood, 3.0, "white", down=True)
+        f.sheet(a, b, 3.2, 4.0, "concrete")
+    for a, b in zip(lip, lip[1:]):                            # thin metal edge standing out at the top
+        f.sheet(a, b, 4.0, 4.22, "stucco_low")
+    f.slab(lip, 4.22, "roof")
+    f.slab(lip, 4.0, "stucco_low", down=True)
+    f.slab(hood, 3.2, "white", down=True)
+    f.slab(pad, .04, "concrete")
+    for a, b in zip(pad, pad[1:]):
+        f.sheet(a, b, -.6, .04, "concrete")
     for a, b in zip(bay, bay[1:]):
         f.wall(a, b, BASE, .05, "concrete")
-        f.glass(a, b, .05, 3.0, "glass", 2)
+        f.glass(a, b, .05, 3.2, "glass", 2)
     a, b = (tuple(c[k] + 2.53 * out[k] + s * .95 * u[k] for k in range(2)) for s in (-1, 1))
-    f.sheet(a, b, .06, 2.4, "entry")
-    f.solid(hood, 3.0, 4.0)
-    f.solid(bay, -1.2, 3.0)
+    if (b[0] - a[0]) * out[1] - (b[1] - a[1]) * out[0] > 0:
+        a, b = b, a
+    f.sheet(a, b, .06, 2.35, "entry")
+    f.solid(hood, 3.2, 4.2)
+    f.solid(bay, -1.2, 3.2)
     for s in (-1, 1):
-        p = tuple(c[k] + s * 2.55 * u[k] + 2.1 * out[k] for k in range(2))
-        m.post(p, 3.0, .32, "concrete", sides=10)
-        m.solids["posts"].append([*p, .32])
+        p = tuple(c[k] + s * 2.6 * u[k] + 2.05 * out[k] for k in range(2))
+        m.post(p, 3.2, .4, "concrete", sides=12)
+        q = tuple(c[k] + s * 3.75 * u[k] + .12 * out[k] for k in range(2))
+        m.beam(q, q, -.1, 3.6, .14, .14, "white")             # downpipe
     f.entries()
 
 
@@ -649,6 +795,6 @@ FORMS = {
     "shop": gabled(5.0, 6.5, wall="shade", roof="metal", bays=6), "fm_storage": gabled(4.0, 5.1, bays=3),
     "housing_storage": plain_block(5.2, "metal", ((1.0, 2.6),), pitch=5.2, width=2.2, trim="white"),
     "north_office": plain_block(4.25, "panel", ((1.0, 2.5),)),
-    "physics_annex": plain_block(3.95, "stucco", ((.9, 2.4),), "window", 6.2, 1.1, "bronze", "doors"),
+    "physics_annex": physics_annex,
     "classroom": plain_block(3.95, "stucco", ((.9, 2.5),), "window", 5.0, 1.3, "bronze", "doors"),
 }

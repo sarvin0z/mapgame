@@ -58,11 +58,13 @@ export function onSeatingSteps(p: Pt, margin = 0) {
 }
 
 /**
- * Height of the concrete platform in front of the Student Union's Starbucks and Comets LANding at map point p
- * (part of the building's model, blender/campus_landmarks.py), or the ground where there is none: for people walking.
+ * Height of the raised floors people walk on at map point p, or the ground where there is none: the platform in
+ * front of the Student Union's Starbucks and Comets LANding, and Founders North's terrace. Both are part of the
+ * buildings' models (blender/campus_landmarks.py, campus_core.py).
  */
 export function walkHeight(p: Pt, ground: number) {
   const [x, y] = p;
+  if (y > 230.2 && y < 243.7 && x > 64 && x < 117.5 && (y > 240.8 || x > 99.2)) return Math.max(ground, 0.14);
   if (x < 101 || x > 157 || y > 165.2 || y < (x < 143.4 ? 158.7 : 146.4)) return ground;
   const t = Math.min(1, (x - 101) / 10); // meets the lawn at its west end
   return Math.max(ground, ground * (1 - t) + SEATING_STEPS.deck * t);
@@ -76,6 +78,8 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 546844546 && s.id !== 1209670609);
   // The stairs from Comets LANding to the mall are part of the Student Union's model (owner's photos 24-29).
   campus.steps = campus.steps.filter(s => s.id !== 1456807925);
+  // So are the steps on both sides of Founders North's bridge, and the Physics Annex's stair.
+  campus.steps = campus.steps.filter(s => ![1209670613, 1211157854, 1209968657].includes(s.id as number));
   campus.areas.push({ kind: 'apron', outer: [[120.4, 169.5], [126.4, 169.5], [126.4, 171.2], [120.4, 171.2]] });
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));

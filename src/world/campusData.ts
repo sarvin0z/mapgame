@@ -103,6 +103,10 @@ export interface CampusData {
  */
 const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.8, -116.7], [193.3, -116.8], [200.2, -117.3], [207.9, -120.3], [214.3, -124]]
   .map(([x, y], i) => [x, y, 7 + (i % 3) * 0.4, 2.6, 1] as Tree);
+/** The trees between Founders and Founders North, not in the map data either: from two photos the owner confirmed on
+ * 2026-12-26. The photos show five or so; more than three slows the walk past them. */
+const FOUNDERS_GARDEN: Tree[] = [[70, 238.2], [84, 237.6], [96, 236.2]]
+  .map(([x, y], i) => [x, y, 9.5 + (i % 3) * 0.5, 3, 1] as Tree);
 export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
 
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
@@ -112,7 +116,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = [...trees.trees, ...MALL_ARC];
+  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);
@@ -226,6 +230,7 @@ const MODELLED_ROOFS = new Set([
   'w1210951670', 'w1247577288', // Callier Center Richardson Addition
   'w1216376480', 'w1216376481', // Student Services Building Addition
   'w1210888344', 'w1210888345', // Davidson-Gundy Alumni Center
+  'w470345846', // Founders North's bridge to Founders
   'w1283203937', // University Village Phase 4 Clubhouse entrance porch
   'w1283520946', // University Village Phase 2 Clubhouse covered walk
 ]);

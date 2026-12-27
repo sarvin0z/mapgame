@@ -8,7 +8,7 @@ import math
 
 from atlas_buildings import along, side
 from campus_engineering import Levelled, edges
-from campus_forms import BASE, Forms, rect
+from campus_forms import BASE, Forms, rect, ribs
 
 
 def ccw(ring):
@@ -206,49 +206,114 @@ def jonsson(m):
 
 
 # ---------------------------------------------------------------------- Founders North and Founders West Annex
-def ribs(f, a, b, z0, z1, pitch=1.25, deep=.34, tile="cast_plain"):
-    """Deep vertical concrete ribs, as in the rock garden photo."""
-    length, u, n = side(a, b)
-    count = max(1, round(length / pitch))
-    step = length / count
-    for i in range(count):
-        l, r = i * step + step * .22, i * step + step * .78
-        p, q = along(a, u, n, l), along(a, u, n, r)
-        P, Q = along(a, u, n, l + .08, deep), along(a, u, n, r - .08, deep)
-        f.sheet(P, Q, z0, z1, tile)
-        f.sheet(p, P, z0, z1, "soffit")
-        f.sheet(Q, q, z0, z1, "soffit")
-    f.wall(a, b, z0, z1, "cast_plain")
-
-
 def founders_north(m):
-    """Two storeys of pale concrete with ribbon windows; ribbed walls face the rock garden.
+    """Two storeys of smooth pale concrete with dark ribbon windows, a terrace along the rock garden and the
+    concrete bridge to Founders.
 
-    Finishes: photos 73 and 83, both of the courtyard. Which other walls are ribbed is a guess.
+    The garden side is from photos 73 and 83, both looking east (confirmed by the owner, 2026-12-26). The map
+    gives the terrace and the steps on both sides of the raised floor under the bridge. The other three sides repeat the windows and are unverified.
     """
     f = Kit(m, ["cast_a", "cast_b"], "soffit")
-    TOP = 9.0
-    ring = [(54.4, 244.1), (125.5, 243.65), (125.7, 265.7), (96.4, 265.95), (96.4, 273.45), (66.6, 273.65),
+    TOP, S = 9.0, 243.7
+    ring = [(54.4, S), (125.5, S), (125.7, 265.7), (96.4, 265.95), (96.4, 273.45), (66.6, 273.65),
             (66.55, 266.6), (54.5, 266.7)]
     rows = ((.9, 2.9), (5.3, 7.3))
-    for i, (a, b) in enumerate(edges(ring)):
-        if i in (3, 5, 6):
-            ribs(f, a, b, BASE, TOP - .2)
-        else:
-            f.ribbon(a, b, TOP - .2, rows, "pane", 3.0, ends=1.6, depth=.35)
+    for a, b in list(edges(ring))[1:]:
+        f.ribbon(a, b, TOP - .2, rows, "pane", 3.0, ends=1.6, depth=.35)
+    # Garden side: long windows on both floors as far as the first door, then plain wall with a few openings.
+    f.facade((54.4, S), (106.0, S), TOP - .2,
+             [(.45, 2.75, [(1.2, 25.6), (34.6, 37.6), (39.0, 41.4)], "pane", 2.7, .3), (5.2, 7.5, [(1.2, 29.0)], "pane", 2.7, .3)],
+             f.stone, trim="soffit")
+    f.ribbon((106.0, S), (125.5, S), TOP - .2, rows, "pane", 3.0, ends=10.4, depth=.35)
     f.lid(ring, TOP, tile="sill", drop=.15)
     f.solid(ring, -1.2, TOP)
     porch = [(51.45, 258.4), (54.5, 258.4), (54.5, 266.7), (51.5, 266.7)]
     f.block(porch, BASE, 4.2, "cast_plain", edge="sill")
     f.solid(porch, -1.2, 4.2)
-    f.block(rect(117.85, 242.35, 123.4, 243.7), BASE, 3.7, "cast_plain", edge="sill")
-    f.solid(rect(117.85, 242.35, 123.4, 243.7), -1.2, 3.7)
+    f.block(rect(117.85, 242.35, 123.4, S), BASE, 3.7, "cast_plain", edge="sill")
+    f.solid(rect(117.85, 242.35, 123.4, S), -1.2, 3.7)
     f.block(rect(91.5, 257, 94, 266), TOP - .15, 9.9, "metal")
+
+    # Terrace along the building, level with the floor under the bridge and 0.75 m above the garden.
+    Z, Y, W0, E0, E1 = .16, 240.8, 64.0, 99.2, 117.5
+    under = rect(E0, 230.25, E1, S)
+    for r in (rect(W0, Y, E0, S), rect(79.6, 239.4, 83.0, Y), under):
+        f.slab(r, Z, "cast_plain")
+        m.solids["paving"].append([[*p, Z] for p in r])
+    for p, q in (((W0, S), (W0, Y)), ((W0, Y), (79.6, Y)), ((83.0, Y), (E0, Y)), ((E0, 237.7), (E0, 230.25)),
+                 ((E1, 230.25), (E1, 235.6)), ((E1, 238.6), (E1, S))):
+        f.wall(p, q, BASE, Z, "cast_plain")
+    f.solid(rect(76.0, Y, 79.6, Y + .3), -1.2, Z)            # kerb faces where the drop is more than a wheel
+
+    def low_wall(x0, y0, x1, y1, z0, z1):
+        f.box(x0, y0, x1, y1, z0, z1, "cast_plain", roof="sill")
+        f.solid(rect(x0, y0, x1, y1), -1.2, z1)
+
+    def flight(top, foot, y0, y1, steps):
+        """Steps down from x = top at the terrace level to x = foot on the ground, with black handrails."""
+        low = m.ground((foot, (y0 + y1) / 2)) + .02
+        east = foot > top
+        for i in range(steps):
+            x, x2 = (top + (foot - top) * k / steps for k in (i, i + 1))
+            z = Z - (Z - low) * (i + 1) / (steps + 1)
+            face = [(x, y0), (x, y1)] if east else [(x, y1), (x, y0)]
+            f.sheet(*face, z, z + (Z - low) / (steps + 1), "soffit")
+            l, r = min(x, x2), max(x, x2)
+            f.flat([((l, y0), z), ((r, y0), z), ((r, y1), z), ((l, y1), z)], "sill")
+            f.sheet((l, y0), (r, y0), BASE, z, "cast_plain")
+            f.sheet((r, y1), (l, y1), BASE, z, "cast_plain")
+        l, r, zl, zr = (top, foot, Z, low) if east else (foot, top, low, Z)
+        m.solids["paving"].append([[l, y0, zl], [r, y0, zr], [r, y1, zr], [l, y1, zl]])
+        for y in (y0 + .06, y1 - .06):
+            m.beam((l, y), (r, y), zl + .9, zr + .9, .05, .05, "dark")
+            for x, z in ((l, zl), (r, zr)):
+                m.beam((x, y), (x, y), z, z + .9, .05, .05, "dark")
+
+    flight(83.0, 85.6, 239.4, Y, 5)                           # behind the wall by the first door
+    flight(E0, 96.9, 237.7, 240.7, 5)                         # from the garden walk to the bridge
+    flight(E1, 120.2, 235.6, 238.6, 5)                        # and down the other side
+    low_wall(79.5, 239.15, 86.4, 239.4, BASE, Z + .45)
+    low_wall(79.35, 239.15, 79.6, Y, BASE, Z + .45)
+    low_wall(86.9, Y, E0, Y + .22, Z - .02, Z + .2)
+    low_wall(E0, 230.6, E0 + .25, 237.7, Z - .02, Z + .85)
+    low_wall(E1 - .25, 230.3, E1, 235.6, Z - .02, Z + .85)
+    low_wall(E1 - .25, 238.6, E1, 242.3, Z - .02, Z + .85)
+    for x in (88.6, 92.4):
+        m.post((x, Y + .42), Z + 1.05, .17, "cast_plain", sides=8)
+    # White rail beside the windows.
+    rail = [(W0 + .4, Y + .06), (79.35, Y + .06)]
+    for k in range(6):
+        z = Z + .12 + .19 * k
+        strip = [(rail[0], z), (rail[1], z), (rail[1], z + .06), (rail[0], z + .06)]
+        f.flat(strip, "letters_white")
+        f.flat(strip[::-1], "letters_white")
+    for i in range(9):
+        x = rail[0][0] + (rail[1][0] - rail[0][0]) * i / 8
+        strip = [((x - .04, Y + .05), Z), ((x + .04, Y + .05), Z), ((x + .04, Y + .05), Z + 1.13), ((x - .04, Y + .05), Z + 1.13)]
+        f.flat(strip, "letters_white")
+        f.flat([((q[0], Y + .07), h) for q, h in strip][::-1], "letters_white")
+    f.solid(rect(rail[0][0], Y, rail[1][0], Y + .12), -1.2, Z + 1.1)
+    for x in (81.8, 97.2, 110.8):
+        f.sheet((x - 1.1, S - .06), (x + 1.1, S - .06), Z, Z + 2.65, "timber" if x < 100 else "soffit")
+        f.sheet((x - .95, S - .1), (x + .95, S - .1), Z, Z + 2.5, "doors")
+
+    # Bridge to Founders: solid concrete below a strip of glass, open underneath.
+    a, b, c, d = (106.1, 230.2), (115.6, 230.2), (115.6, S), (106.1, S)
+    LOW, SILL, HEAD, HIGH = 3.35, 5.45, 6.95, 8.0
+    for p, q in ((b, c), (d, a)):
+        f.facade(p, q, HIGH, [(SILL, HEAD, [(.25, math.dist(p, q) - .25)], "tint", 2.6, .2)], "cast_plain", base=LOW, trim="soffit")
+        length, u, n = side(p, q)
+        for i in range(1, 5):                                 # mullions in the green glass
+            t = length * i / 5
+            f.sheet(along(p, u, n, t - .05, -.15), along(p, u, n, t + .05, -.15), SILL, HEAD, "dark")
+    f.slab([a, b, c, d], HIGH, "roof")
+    f.slab([a, b, c, d], LOW, "soffit", down=True)
+    f.solid([a, b, c, d], LOW, HIGH)
     f.entries()
 
 
 def founders_west_annex(m):
-    """Two narrow storeys beside Founders: ribbed ends, ribbon windows along the sides (as Founders North)."""
+    """Two narrow storeys beside Founders: ribbed ends as on Founders' garden side, ribbon windows along the sides."""
     f = Kit(m, ["cast_a", "cast_b"], "soffit")
     TOP = 7.7
     ring = [(32.6, 187.45), (43.08, 187.45), (43.08, 232.78), (32.6, 232.78)]

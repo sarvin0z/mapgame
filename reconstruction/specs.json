@@ -9258,57 +9258,12 @@
             },
             {
               "point": [
-                97.19,
-                243.78
-              ],
-              "normal": [
-                -0.007782,
-                -0.99997
-              ],
-              "width": 1.95,
-              "run": 2.2,
-              "stairs": false,
-              "finish": 0.05,
-              "tile": "paving"
-            },
-            {
-              "point": [
-                110.75,
-                243.73
-              ],
-              "normal": [
-                0.008316,
-                -0.999965
-              ],
-              "width": 1.95,
-              "run": 2.2,
-              "stairs": false,
-              "finish": 0.05,
-              "tile": "paving"
-            },
-            {
-              "point": [
                 64.03,
                 266.64
               ],
               "normal": [
                 0.007981,
                 0.999968
-              ],
-              "width": 1.95,
-              "run": 2.2,
-              "stairs": false,
-              "finish": 0.05,
-              "tile": "paving"
-            },
-            {
-              "point": [
-                81.77,
-                243.9
-              ],
-              "normal": [
-                -0.008038,
-                -0.999968
               ],
               "width": 1.95,
               "run": 2.2,
@@ -9474,21 +9429,6 @@
           "atlasFamily": "landmarks",
           "atlasSize": 2048,
           "access": [
-            {
-              "point": [
-                41.98,
-                420.65
-              ],
-              "normal": [
-                0.3272,
-                0.944955
-              ],
-              "width": 1.95,
-              "run": 2.2,
-              "stairs": false,
-              "finish": 0.05,
-              "tile": "stucco"
-            },
             {
               "point": [
                 34.76,

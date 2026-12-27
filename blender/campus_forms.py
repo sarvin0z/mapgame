@@ -543,17 +543,36 @@ def mcdermott_library(m):
 
 
 # ---------------------------------------------------------------------- Founders Building
+def ribs(f, a, b, z0, z1, pitch=1.25, deep=.34, tile="cast_plain"):
+    """Deep vertical concrete ribs, as in the rock garden photo."""
+    length, u, n = side(a, b)
+    count = max(1, round(length / pitch))
+    step = length / count
+    for i in range(count):
+        l, r = i * step + step * .22, i * step + step * .78
+        p, q = along(a, u, n, l), along(a, u, n, r)
+        P, Q = along(a, u, n, l + .08, deep), along(a, u, n, r - .08, deep)
+        f.flat([(P, z0), (Q, z0), (Q, z1), (P, z1)], tile)
+        f.flat([(p, z0), (P, z0), (P, z1), (p, z1)], "soffit")
+        f.flat([(Q, z0), (q, z0), (q, z1), (Q, z1)], "soffit")
+    f.wall(a, b, z0, z1, "cast_plain")
+
+
 def founders_building(m):
     """1960s concrete building with a renovated east pavilion of glass, metal fins and a broad roof.
 
     Photo 12 shows the pavilion and a corner of the older building behind it. The older
-    elevations have no photograph: they follow Berkner Hall, its contemporary.
+    elevations have no photograph: they follow Berkner Hall, its contemporary. The side towards
+    Founders North is ribbed beside the rock garden (web photos 73 and 83, confirmed by the owner).
     """
     f = Forms(m)
     TOP, GRADE = 11.85, 2.1
     X0, X1, Y0, Y1 = 67.35, 157.0, 188.6, 230.2
-    for a, b in (((X0, Y0), (105.9, Y0)), ((115.25, Y0), (X1 - 3.7, Y0)), ((X1 - 2.8, Y1), (X0, Y1))):
+    for a, b in (((X0, Y0), (105.9, Y0)), ((115.25, Y0), (X1 - 3.7, Y0)), ((X1 - 2.8, Y1), (115.9, Y1))):
         ribbon(f, a, b, [(3.1, 5.0), (7.4, 9.5)], TOP, base=BASE, bay=6.4)
+    ribs(f, (105.8, Y1), (X0, Y1), BASE, TOP)
+    f.wall((115.9, Y1), (105.8, Y1), BASE, TOP, CAST)       # under and above the bridge to Founders North
+    f.doors((110.7, Y1), (-1, 0), (0, 1), z=m.ground((102, 232)) + .71)       # on the raised floor there
     # South entrance set back between the two halves.
     f.wall((105.9, Y0), (105.9, 191.9), BASE, TOP, ROUGH)
     f.wall((115.25, 191.9), (115.25, Y0), BASE, TOP, ROUGH)
