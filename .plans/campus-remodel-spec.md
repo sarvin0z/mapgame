@@ -310,6 +310,12 @@ Berkner rough concrete; Green Hall and Library concrete; Founders panels; Scienc
 9. Residence halls: the back and one wing of Sirius, Helix, Vega and Capella; Andromeda from the road
 10. Canyon Creek Heights: street sides
 11. Parking Structures 1, 3 and 4: corners, entrances, one interior level
+    - Parking Structure 1, **no photo found 2026-12-26**: each corner, the car entrance, the stair tower. Scan: deck 12.6 m up, four rows of solar panels at 16.5 m, sloping middle ramp.
+    - Original Callier Center (811 Synergy Park Blvd), **no usable photo found**: the round green-domed corner at the north-west, the street side, the entrance. Scan: walls 5 m, round corner 7 m, dome top 10.4 m; the game shows two storeys, which is wrong.
+    - North Office Building, **no usable photo found** (2026-12-26): long south side with the windows, the west end facing the walk, the entrance. One storey, built 1966 (2018 master plan appendix).
+    - Service Building (2860 Facilities Circle), **no usable photo found**: the front with the office door, the side with the loading doors. Holds mail, receiving and surplus offices.
+    - University Surplus, **no usable photo found**: the parking-lot side with the big doors, one end.
+    - Facilities Management shop, **no usable photo found**: the side with the big doors, one end; is it really dark brown?
 12. Synergy Park North 2, Waterview Academic Center, Energy Plant, Classroom Building, Founders West Annex, Service Building
 13. Police and Safety and Grounds: the back lot
 
@@ -335,3 +341,199 @@ Put photos in `data/refs/site/<building>/`. That folder is ignored by Git, so or
 **Village 2, 5, 10 and 11.** `square_wing` and `square_stairs` in `blender/campus_village.py`, from the owner's photos 1 and 2 of Building 11's north side. Both bays beside the stair have a wide window, and a door in the side of the wing next to the balcony (owner). Unverified: the south side of 11 and all of 2, 5 and 10 (their outlines match 11 to 93-97 %). Hedges are left out.
 
 **Photo locations.** The owner is filling in the Google Doc "Photo locations to confirm". Confirmed so far: photos 20 to 23 are the stairs beside Founders at (155, 180) to (155, 194); photos 35 and 36 are the tower and bent skybridge the owner marked in a screenshot. Neither is modelled yet.
+
+## Physics, Founders North, North Lab, Physics Annex (2026-12-26)
+
+Photos 54 (owner's), 73, 83, 75 and 76, confirmed by the owner. Heights are from the 2018 laser scan.
+
+- **Founders North**: smooth concrete with ribbon windows. The garden side has the raised walk with its white rail, a
+  stair behind the short wall by the first door, a second level, steps to the raised floor under the bridge, and the
+  wall that closes off the garden. The map has steps on both sides of the bridge, which agrees with the raised floor.
+- **Bridge to Founders**: part of the Founders North model. Solid concrete with one strip of green glass, open below.
+- **Founders**: the ribs in the photos belong to its garden side; an earlier version had them on Founders North.
+- **Trees**: three in the garden. The photos show about five, but five slowed the walk past them.
+- **Physics**: buff brick with pale courses, round lobby, taller block behind it.
+- **North Lab**: cream ribbed metal; doors, windows and coolers of the west end and south side from photo 75.
+- **Physics Annex**: plain beige, grey doors, stair with rust-red rails on the north side.
+
+Not in any photo: Physics away from the lobby; Founders North's west, north and east sides; North Lab's east part and
+north side; the Annex's other three sides; the exact number of steps in each stair at Founders North.
+
+## Photo locations answered by the owner (2026-12-26)
+
+From the owner's Google Doc "Photo locations to confirm". A reference for later batches: use each answer when its area
+comes up, and do not change them all at once. Photo numbers are the owner's own photos.
+
+| Photos | Where | Notes |
+| --- | --- | --- |
+| 1, 2 | Village Building 11 | done |
+| 3 | Parking lot between Village Buildings 11 and 12, under the big tree | the real unit has two carts: show one parked and leave the other cart space empty |
+| 4, 5 | The side of Village Building 12 | the doc's picture is the gable end with three levels of balconies |
+| 6, 8, 9 | The intersection at Parking Structure 4 with crosswalks on all four arms | marked by a picture in the doc |
+| 7, 10, 11, 12 | Parking Structure 4 (guess, left blank) | which corner the glass stair tower is on is still open |
+| 13 | Probably a crosswalk by the village, marked by a picture | the owner is not sure either |
+| 14, 15 | Parking Structure 4, from the lot | |
+| 16 | Modular Lab 2 | |
+| 17 | Library mall by the old Student Union | The Plinth's awning does not reach this far, and low ledges cap the strips of grass. The tables and chairs were a club event: leave them out |
+| 30 | Founders Building beside a ramp (guess, left blank) | |
+| 34, 37 | Berkner Hall entrance under the glass bridge | another angle added in the doc |
+| 38 | Walk along the south side of Berkner Hall | |
+| 39, 40 | A Berkner Hall entrance | "pretty sure" |
+| 46 | Energy plant, the wall facing Rutford Avenue | curved shells above a plain wall |
+| 47 | Village Building 67 | stone gable facing the lot |
+| 48 | Mail shelter next to Building 67 | all mail shelters look the same (owner) |
+| 54 | Physics Building main entrance | done |
+| 57 | Probably beside Sirius Hall | all halls have something like it; Helix does for certain |
+| 61, 62 | Bus shelter on Rutford Avenue by Capella Hall | low priority: only if it looks better with fewer triangles |
+| 63, 64, 65 | Natural Science and Engineering Research Lab, from the intersection | |
+| 66 | The same lab's corner facing that intersection | green screen, red stairs; metal panels on the corner |
+| 68 | Bioengineering and Sciences Building (guess, left blank) | |
+| 70 | Between Founders and Berkner, the Science Learning Center behind | the carts need not be added |
+
+## Founders stairs, ECS North tower and the Berkner bridge (2026-12-26)
+
+From the owner's photos 20-23 and 34-37. Also in this change, at the owner's request: speckled stone on the Founders
+stairs and the Union's gray stairs, lighter wood on the Union's seating steps, lawn grass on the raised planters and
+the Union's bank (`m.turf` in the models, drawn by `campusBuilder.ts`), and paving at the foot of the Union's stone stairs.
+
+The bridge is built as part of Berkner Hall, not ECS North: as part of ECS North it stretched that model's drawing
+group into views from across campus (about 10,000 extra triangles by the Founders pavilion).
+
+Not verified by a photo or measurement: riser counts of the Founders stairs beyond what photo 22 shows; the height of
+the door at the top; the underside of the bridge (estimated from the photos); the west stair tower (copies the east
+one); the positions of the two long wooden benches.
+
+## University Village mail shelters (2026-12-26)
+
+One design (`mail_shelter` in `campus_village.py`) for all nine, from the owner's photo 48 (Phase 9, beside Building 67).
+The owner says they all look alike. Roof sizes and heights are from the scan, which shows a pyramid roof on Phases 2
+and 3 and gables on the rest. They share the village texture sheet: one mailbox tile and one white finish were added.
+
+Not verified: which end is open, except Phase 9 (the others face the nearest street or walk); the backs and the sides
+with the door; the Phase 8 roof, which trees mostly hide in the scan (its mapped outline is wider than the shelter
+drawn); how the porch looks under the two pyramid roofs.
+
+## ECS North, hall wall facing Berkner (2026-12-26)
+
+From row 48 of `data/refs/web-candidates/QUEUE.md` (identified by the owner; compared by eye) and the owner's photos 35
+and 36: concrete panels in five rows and a window strip that steps down every second pair of bays. No banner. The glass is
+dark, not teal as in the photo: the owner wants dark windows like Berkner and Hoblitzelle on everything from now on.
+
+Estimated: 13 bays of 2.9 m and rows of 1.47 m. Not verified: the hall's west wall (repeats the north wall's pattern);
+the planting beds, small evergreens and long concrete bench in the photo are not built, because their places are unknown.
+
+The other session's photos have nothing for Founders West Annex or the Classroom Building. Row 79 shows Green Hall, not
+Erik Jonsson (camera above the Plinth looking east, library on the right).
+
+Also at the owner's request: dark glass on the rest of ECS North and on the Founders glass pavilion.
+
+ECS North's walls have Berkner's weathered concrete in ECS North's tan (`tan_cast`), at the owner's request, instead of the
+panel joints in the photo. To make room on the `engineering` sheet, `pane` now shares a square with `ribbon` (`within`).
+
+## Off-limits (owner, 2026-12-26)
+
+Do not touch: Research and Operations Center, Research and Operations Center West, Waterview Science and Technology
+Center (also, from before: Northside, Waterview Academic Center, the Plinth).
+Next batch after Erik Jonsson, Founders West Annex and the Classroom Building: Modular Labs 1 and 2, Safety and Grounds,
+Energy Plant. Show the photos to the owner first.
+
+## Erik Jonsson, Founders West Annex, Classroom Building (2026-12-26)
+
+Erik Jonsson's courtyard follows one web photo (`wm-jonsson.jpg`, compared by eye; owner confirmed it still looks like
+that, red jack included). Stairs, landing and planter are in the model, so three mapped flights are dropped in
+`sceneEdits.ts`, which also adds the brick and the tree. Every door now stands on the ground outside it; before, the
+doors on the uphill south and west sides were buried.
+
+Unverified:
+- Erik Jonsson: all sides except the courtyard repeat its windows; step counts; planter and jack positions; the storey
+  split (one tall upper row on the east block); entrance floor heights.
+- Founders West Annex: no photo. Plan and 8.5 m parapet from map and scan; window and rib pattern guessed.
+- Classroom Building: no photo. Plan and height from map and scan; wall colour and windows guessed.
+
+## Modular Labs 1 and 2, Safety and Grounds, Energy Plant (2026-12-26)
+
+Sources: owner photo 16 and web photo 82 (labs), web photo 77 (Safety and Grounds), owner photo 46 and a 2008 web photo
+(Energy Plant). Owner confirmed Safety and Grounds, and that Modular Lab 1 has Modular Lab 2's style.
+The canopy between the labs is modelled in two levels from the scan and replaces the generic one (`w547127998`).
+
+Unverified: labs' north walls (repeat the south), window count, Modular Lab 1's own steps and ramp, both canopy ends;
+Safety and Grounds away from its front, window sizes; Energy Plant's other three walls and the equipment on its deck.
+
+Testing from here on (owner): triangle count, one phone-setting speed run and the smoke test per batch, plus a drive
+where stairs or ramps changed. Full checks once, before a push to main.
+Open: views near the labs and the plant draw about 1 to 2.5 % more triangles than live, only partly from the models.
+
+## Crow Museum, Facilities Management, Satellite Utility Plant, Housing Storage Warehouse (2026-12-26)
+
+Sources, all confirmed by the owner on 2026-12-26: web photos 59, 60 and 87 (museum), `data/refs/15_…`, `84_…`, `96_…`.
+Crow Museum rebuilt (`crow_museum` in `blender/campus_athenaeum.py`, the Performance Hall's texture sheet): the old model
+had the fold on the east side, a sagging roof and walls about 4 m too tall. Height now 14.1 m (block) and 12.9 m (wing),
+measured against people in photo 60. It stands on the real ground with paving under it, no longer on a raised slab.
+No lettering on either the museum or Facilities Management.
+
+Unverified: museum's ground floor, doors, middle of the east wall, west side south of its opening, leaf-mark positions,
+number of legs, heights (about 0.5 m); Facilities Management away from its west entrance, length of the metal wall;
+Satellite Utility Plant's north and west sides; warehouse's other three sides and its height (newer than the scan).
+
+Museum follow-up (owner, 2026-12-26): its glass is the old model's slate blue (`304856`), an exception to the dark-windows rule.
+The tile `slate` shares the cell of `window` on the landmarks sheet, so no texture is added. Roof: flat in web photo 59, no sag;
+the block's south-east wall curves in to the wing and leaves an open notch with low glass (depth and glass height estimated).
+(Dashed lines noted between Erik Jonsson's glass panels were seen by a camera inside the building; outside there are none.)
+
+## 2026-12-26: Activity Center Bookstore and the new Student Union
+
+**Name.** Map id w1482479187 is the new Student Union, between Green Hall and McDermott. There is no separate Student Success Center building (owner). In the game it is "New Student Union".
+**Bookstore** (`activity_bookstore`): architect's photos of about 2011, confirmed by the owner; heights from the scan. Dark panels, stone corners, dark glass, white sunshades. 1,131 to 2,673 triangles.
+**New Student Union** (`student_center`): photo of August 2026 and web photo 64. Arcade on two sides, round columns, striped metal bands, paving. 1,540 to 2,799 triangles.
+A trimmed pair (1,985 and 2,129 triangles) was tried; the owner asked not to trim for now.
+Unverified: Bookstore north wall, window sizes, east window of the south block, canopy (drawn solid, really louvred); new Union west and north sides, all heights, column spacing, stairs under the arcade and the planted forecourt (not built).
+
+## Photos 71 to 83: Plinth, Union stairs, SSB walk, Safety and Grounds lot, Sciences courtyard, tower (2026-12-27)
+
+Places confirmed by the owner: 72 Safety and Grounds, 79 in front of Parking Structure 3, 81 Sciences courtyard, 83 under
+the Student Services walkway, 74/76/77/82 the Plinth (details allowed; canopy and fountain keep their shape). Placed by us:
+71 Andromeda Hall, 73 the Bookstore's round tower, 78/80 Sciences Building. 82 and 83 are for comparison only.
+
+- Plinth (`buildPlinth`, `buildPool`, `vine` in `src/world/extras.ts`; layout and collision share `plinthPlaza`): gray granite
+  steps, dark water, dark column, L-shaped timber decks, vines on every third post, banners, paving under the whole canopy.
+- Union (`union_platform`): a second concrete flight north of the timber steps and the tall wall with the date display (77).
+- Student Services: stone ledge under the glass, concrete walk, five tables with fixed chairs.
+- Safety and Grounds: window, two doors, three open bays, bollards, pipe, stalls, light mast. The kerb across the lot is cut.
+- Bookstore tower: white columns down to the ground and stone blocks. Sciences: raised bed beside the timber canopy. Later the same day the owner had its grasses and two trees removed: it now holds plain lawn.
+- TAGER Tower, the lattice mast behind the Physics Building: place from the map, 50 m from the 2018 scan (the map says 89 m).
+- Andromeda Hall, Parking Structure 3 and the Sciences walls already agreed with their photos; not changed.
+
+Unverified: deck size and place, which posts have vines or banners, wall height and length at the stairs, table count, door and
+bay spacing at Safety and Grounds, the bed's outline, tower width, bracing and aerials.
+
+Measured against the previous commit, both versions in turn, 1920 x 1080 full screen, phone preset: 40.5 to 40.2 fps, draw calls
+level except +1 in the Sciences courtyard (its two leafy trees, owner's choice) and +1 east of Parking Structure 3 (the tower),
+-1 at the SSB walk; triangles +0 to +4.3 % (most at the Plinth); models 6,182 to 6,207 KB.
+
+## Walled service yards (2026-12-27)
+
+The low brick outlines on the lawns were OSM walls with no mapped height, drawn as 0.6 m seat walls. They are now closed yards
+(`YARD_*` in `src/world/sceneEdits.ts`, `yardWall` and `yardGate` in `src/world/campusBuilder.ts`).
+
+- Places: south of Lot T, south of the Housing Storage Warehouse, beside the Physics Building (round the radio tower) and the Physics Annex.
+- Finish chosen by the owner from a render: pale stone blocks; tan brick with stone base and cap at Physics; cool blue-gray ribbed metal gates.
+- From OSM: wall lines, gate positions, material (stone, brick; concrete at the Annex, drawn as the stone).
+- Guesses: 3 m height, concrete floors, base course, caps, pier spacing, gate design. No photo of any of them.
+- Gates added where OSM has an opening (owner's request): the three pens' walk-in entrances and the end of the curved wall.
+- The yard east of Lot T at (-81, 708): OSM gives 6.1 m and no gate or material. Built at 3 m in stone (owner's choice), gate toward the lot is a guess.
+
+## Lab corner, Village Building 12 and Berkner's south side (2026-12-27)
+
+From the owner's photos 4, 5, 34, 38 to 40 and 63 to 66 (locations answered in the owner's Google Doc) and photo 89.
+
+- **Natural Science and Engineering Research Lab**: curved screen of thin dark metal ribs (`ribs`, sharing a square with `navy`), red stairs, dark lift tower and roof flues at the
+  north-west corner; plain panels between four thin window strips on the north side. Triangles 3,222 before, 3,162 after.
+- **Building 12**: the stairs climb from the east side, the balconies open to the stair passage, hedges in front. The other
+  buildings of its type (3, 7, 8, 9) are unchanged. 1,976 before, 2,392 after.
+- **Berkner Hall**: smooth band over all four corner entrances and round the stair cores, three door leaves, metal rooftop
+  rooms; on the south side a paved forecourt, planter curb, black stone wall, bins, three trees, and wider steps under the
+  bridge. 1,624 before, 1,766 after.
+
+Not verified: the lab's west side (repeats the north), the screen's exact curve and heights (drawn solid, really see-through),
+flue positions, daylight color of the screen; that Building 12's photos show its east side; the lengths and places of
+Berkner's planter, black wall and trees (the photo shows more trees; three keep the speed); its other three corner entrances.

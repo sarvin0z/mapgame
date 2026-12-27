@@ -1,5 +1,5 @@
 import type { LatLon } from '../geo/projection.ts';
-import { applySceneEdits, PLINTH_HEIGHT_SCALE, roadFlares, trimCurbs } from './sceneEdits.ts';
+import { applySceneEdits, PLINTH_HEIGHT_SCALE, roadFlares, SAFETY_LOT, trimCurbs } from './sceneEdits.ts';
 
 export type Pt = [number, number]; // [east, north] meters
 
@@ -46,7 +46,8 @@ export interface Road {
 }
 
 export interface Area { kind: string; outer: Pt[]; sport?: string; name?: string }
-export interface Barrier { kind: string; pts: Pt[]; h?: number }
+/** `yard`: a full-height wall round a service yard (sceneEdits.ts); kind 'gate' is the metal gate in one. */
+export interface Barrier { kind: string; pts: Pt[]; h?: number; yard?: 'stone' | 'brick' }
 export interface Steps { id: number; pts: Pt[]; w: number; n?: number; handrail?: boolean; /** Always built as steps, however gentle the grade (a user's scene edit). */ force?: boolean }
 /** Traffic calming on a road node: `dir` is the road direction, `w` its width. */
 export interface Bump { p: Pt; kind: string; dir: Pt; w: number; len?: number }
@@ -103,6 +104,10 @@ export interface CampusData {
  */
 const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.8, -116.7], [193.3, -116.8], [200.2, -117.3], [207.9, -120.3], [214.3, -124]]
   .map(([x, y], i) => [x, y, 7 + (i % 3) * 0.4, 2.6, 1] as Tree);
+/** The trees between Founders and Founders North, not in the map data either: from two photos the owner confirmed on
+ * 2026-12-26. The photos show five or so; more than three slows the walk past them. */
+const FOUNDERS_GARDEN: Tree[] = [[70, 238.2], [84, 237.6], [96, 236.2]]
+  .map(([x, y], i) => [x, y, 9.5 + (i % 3) * 0.5, 3, 1] as Tree);
 export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
 
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
@@ -112,7 +117,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = [...trees.trees, ...MALL_ARC];
+  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);
@@ -123,7 +128,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   // Divided roads keep their full width where they split (campus-wide fix; see sceneEdits.ts).
   const flares = roadFlares(campus.roads);
   campus.areas.push(...flares);
-  campus.curbs = trimCurbs(campus.curbs, flares);
+  campus.curbs = trimCurbs(campus.curbs, [...flares, { outer: SAFETY_LOT }]);
   campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});
@@ -151,10 +156,12 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
  * level count or our inferred style is wrong. Logged in docs/ISSUES.md.
  */
 const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
+  // An open shelter like the other eight mail shelters, not a solid building.
+  'Phase 8A Mail': { kind: 'roof', style: 'canopy', h: 4.3, levels: 1 },
   // Two storeys with the orange accent panels of the 2016 renovation.
   'Callier Center Richardson': { levels: 2, h: 8.6, style: 'callier' },
   // OSM uses the district name for the museum's separate, mapped footprint.
-  'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 17.4, levels: 2 },
+  'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 14.1, levels: 2 },
   // Finished (2026): the Athenaeum's Performance Hall and Music Building beside the museum.
   'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 16.3, levels: 2 },
   'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
@@ -226,7 +233,10 @@ const MODELLED_ROOFS = new Set([
   'w1210951670', 'w1247577288', // Callier Center Richardson Addition
   'w1216376480', 'w1216376481', // Student Services Building Addition
   'w1210888344', 'w1210888345', // Davidson-Gundy Alumni Center
+  'w470345846', // Founders North's bridge to Founders
+  'w470345851', // Berkner Hall's bridge to Engineering and Computer Science North
   'w1283203937', // University Village Phase 4 Clubhouse entrance porch
+  'w547127998', // canopy between Modular Labs 1 and 2
   'w1283520946', // University Village Phase 2 Clubhouse covered walk
 ]);
 
@@ -258,6 +268,8 @@ function hugRoundabout(roads: Road[]) {
 const NAME_FIXES: Record<string, string> = {
   'Reasearch Operations Center West': 'Research Operations Center West',
   'Bioengineering Science Building': 'Bioengineering and Sciences Building',
+  // Not a separate Success Center: the new Student Union, between Green Hall and McDermott (owner, 2026-12-26).
+  'Student Union / Student Success Center': 'New Student Union',
 };
 
 const REMOVED_BUMPS: Pt[] = [[-332.39, -108.16], [-326.22, -109.26]];

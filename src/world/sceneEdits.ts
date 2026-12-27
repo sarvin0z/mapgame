@@ -27,7 +27,7 @@ export type TerrainEdit =
 
 export const TERRAIN_EDITS: TerrainEdit[] = [
   // Note 6: the slope between the two Plinth stair flights, levelled to the plaza for the Ipe steps.
-  { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 163.0], [159.5, 163.0]], h: -4.2, edge: 2.5 },
+  { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 165.4], [159.5, 165.4]], h: -4.2, edge: 2.5 },
   // Student Union arcade: one flat floor, level with the mall (UNION_FLOOR in blender/campus_landmarks.py).
   { kind: 'level', poly: [[163, 95], [173, 95], [173, 149], [163, 149]], h: -4.1, edge: 2.5 },
   // Note 11 (the swale across the road east of the Science Learning Center) needs no edit any more: it was the
@@ -58,15 +58,51 @@ export function onSeatingSteps(p: Pt, margin = 0) {
 }
 
 /**
- * Height of the concrete platform in front of the Student Union's Starbucks and Comets LANding at map point p
- * (part of the building's model, blender/campus_landmarks.py), or the ground where there is none: for people walking.
+ * Height of the raised floors people walk on at map point p, or the ground where there is none: the platform in
+ * front of the Student Union's Starbucks and Comets LANding, and Founders North's terrace. Both are part of the
+ * buildings' models (blender/campus_landmarks.py, campus_core.py).
  */
 export function walkHeight(p: Pt, ground: number) {
   const [x, y] = p;
+  if (y > 230.2 && y < 243.7 && x > 64 && x < 117.5 && (y > 240.8 || x > 99.2)) return Math.max(ground, 0.14);
   if (x < 101 || x > 157 || y > 165.2 || y < (x < 143.4 ? 158.7 : 146.4)) return ground;
   const t = Math.min(1, (x - 101) / 10); // meets the lawn at its west end
   return Math.max(ground, ground * (1 - t) + SEATING_STEPS.deck * t);
 }
+
+/** The lot behind Safety and Grounds (the owner's photo 72): asphalt up to the wall, with no kerb across it. */
+export const SAFETY_LOT: Pt[] = [[341.6, 564], [311.5, 585.5], [317.2, 593.4], [347.3, 572]];
+
+/**
+ * Walled service yards south of Lot T, by the Housing Storage Warehouse (both stone), and beside the Physics Building
+ * (brick, round the radio tower) and Physics Annex (concrete). OSM has their walls and locked metal gates but no height or surface; the owner asked for full-height yards on concrete (2026-12-27).
+ * The 3 m and the concrete are guesses. Gate positions are OSM's unless noted (ways 1212443093 to 1212443120, 1210264089 and 1210878778).
+ */
+const YARD_HEIGHT = 3;
+const YARD_GATES: Pt[][] = [
+  [[-292.27, 675.05], [-292.32, 672.02]], [[-280.51, 673.45], [-277.06, 676.66]], [[-299.02, 582.91], [-295.73, 585.97]],
+  [[-256.83, 576.03], [-256.9, 573.11]], [[-228.61, 575.85], [-226.02, 575.81]], [[-230.96, 586.63], [-228.02, 583.52]],
+  [[-33.87, 410.81], [-33.86, 405.43]], [[36.76, 385.2], [28.83, 387.91]],
+  [[-87.44, 706.2], [-87.41, 710.6]],
+  // Not in OSM: the pens' walk-in entrances and the open end of the curved wall, closed at the owner's request.
+  [[-282.09, 672.05], [-281.01, 673.03]], [[-295.2, 586.43], [-294.26, 587.32]], [[-226.95, 582.14], [-227.7, 583.12]], [[-304.98, 582.32], [-299.02, 582.91]],
+];
+const YARD_FLOORS: Pt[][] = [
+  [[-87.49, 699.22], [-75.81, 699.13], [-75.27, 717.3], [-87.35, 717.58]],
+  [[-304.98, 582.32], [-305.01, 576.49], [-303.39, 571.63], [-300.15, 568.58], [-295.84, 567.24], [-290.01, 567.04], [-289.85, 573.24], [-292.92, 576.41], [-299.02, 582.91]],
+  [[-313.72, 685.44], [-314.02, 672.33], [-292.32, 672.02], [-292.12, 684.97]],
+  [[-283.29, 683.09], [-286.82, 679.74], [-282.01, 675.03], [-283.81, 673.26], [-282.39, 671.77], [-280.51, 673.45], [-277.06, 676.66]],
+  [[-299.02, 582.91], [-292.92, 576.41], [-289.44, 579.65], [-294.42, 584.68], [-292.64, 586.28], [-293.86, 587.63], [-295.73, 585.97]],
+  [[-292.64, 586.28], [-294.42, 584.68], [-289.44, 579.65], [-292.92, 576.41], [-289.85, 573.24], [-290.01, 567.04], [-257.08, 566.42], [-256.59, 585.57]],
+  [[-242.46, 576.05], [-242.86, 564.67], [-224.3, 564.38], [-224.12, 575.78]],
+  [[-230.97, 586.63], [-237.35, 580.55], [-234.26, 577.36], [-229.26, 581.99], [-227.95, 580.63], [-226.66, 581.83], [-228.02, 583.52]],
+  [[-9.21, 415.69], [-11.94, 416.28], [-14.84, 420.53], [-26.08, 424.6], [-28.34, 425.38], [-30.2, 425], [-31.87, 423.9], [-32.98, 422.59], [-33.5, 421.41],
+    [-33.87, 410.81], [-33.86, 405.43], [-26.46, 405.47], [-26.43, 401.36], [4.84, 401.48], [5.04, 410.66]],
+  [[28.83, 387.91], [36.76, 385.2], [43.68, 382.63], [47.77, 394.08], [32.95, 399.29]],
+];
+/** The yard east of Lot T is a closed ring in OSM (6.1 m high, no gate or material); its gate toward the lot is a guess. */
+const LOT_T_YARD: Pt[] = [[-87.44, 706.2], [-87.49, 699.22], [-75.81, 699.13], [-75.27, 717.3], [-87.35, 717.58], [-87.41, 710.6]];
+const inYards = ([x, y]: Pt) => x > -315 && x < -223 && ((y > 564 && y < 588) || (y > 671 && y < 686));
 
 /** Applies the site edits to freshly loaded campus data (no-op with ?noedits). */
 export function applySceneEdits(campus: CampusData) {
@@ -76,6 +112,32 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 546844546 && s.id !== 1209670609);
   // The stairs from Comets LANding to the mall are part of the Student Union's model (owner's photos 24-29).
   campus.steps = campus.steps.filter(s => s.id !== 1456807925);
+  // So are the steps on both sides of Founders North's bridge, and the Physics Annex's stair.
+  campus.steps = campus.steps.filter(s => ![1209670613, 1211157854, 1209968657].includes(s.id as number));
+  // And the walled stairs up to Founders' south-east door (owner's photos 20-23), and the long wooden benches
+  // north of Engineering and Computer Science North (photos 35 and 36).
+  campus.steps = campus.steps.filter(s => s.id !== 1210248139);
+  // Erik Jonsson's courtyard: its stone flights, landing and planter are part of the model (web photo confirmed
+  // 2026-12-26). The three mapped flights go; brick paving in front of them, one shade tree in the planter.
+  campus.steps = campus.steps.filter(s => !near([s.pts[0]], [153.04, 319.79], 0.1) && !near([s.pts[0]], [141.69, 318.88], 0.1) && !near([s.pts[0]], [124.94, 313.93], 0.1));
+  campus.areas.push({ kind: 'plaza', outer: [[129, 310.9], [150.2, 310.9], [150.2, 323.6], [129, 323.6]] },
+    { kind: 'brick', outer: [[150.2, 309.6], [161.9, 309.6], [161.9, 323.6], [150.2, 323.6]] });
+  campus.treeList.push([138.5, 313.5, 13.5, 5.5, 1]);
+  // The lot behind Safety and Grounds is asphalt (owner's photo 72); its stall lines are in the building's model.
+  campus.areas.push({ kind: 'roadfill', outer: SAFETY_LOT });
+  for (const b of campus.barriers) {
+    const brick = near([b.pts[0]], [-9.21, 415.69], 0.1), annex = near([b.pts[0]], [28.83, 387.91], 0.1), lotT = near([b.pts[0]], [-87.35, 717.58], 0.1);
+    if (b.kind !== 'wall' || !(brick || annex || lotT || inYards(b.pts[0]))) continue;
+    if (lotT) b.pts = LOT_T_YARD;
+    b.yard = brick ? 'brick' : 'stone'; b.h = YARD_HEIGHT;
+    if (near([b.pts[0]], [-277.06, 676.66], 0.1)) b.pts.shift(); // the shed closes this side itself
+  }
+  for (const pts of YARD_GATES) campus.barriers.push({ kind: 'gate', pts, h: YARD_HEIGHT });
+  for (const outer of YARD_FLOORS) campus.areas.push({ kind: 'apron', outer });
+  campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
+  // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.
+  campus.areas.push({ kind: 'apron', outer: [[164, 146.2], [170.5, 146.2], [170.5, 150], [164, 150]] });
+  campus.benches = campus.benches.filter(p => !near([[9, 155.6], [13.3, 163.6]], p, 1));
   campus.areas.push({ kind: 'apron', outer: [[120.4, 169.5], [126.4, 169.5], [126.4, 171.2], [120.4, 171.2]] });
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));
@@ -83,6 +145,20 @@ export function applySceneEdits(campus: CampusData) {
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [290, -260.23], 1.0)));
   // Its concrete forecourt (same photo) meets the mapped walk between the two Athenaeum buildings.
   campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
+  // The museum stands on legs over its forecourt: paving carries on under it (web photo 60, owner 2026-12-26).
+  campus.areas.push({ kind: 'plaza', outer: [[243.5, -189], [326, -186.6], [326, -254.5], [250, -249.8], [244, -232]] });
+  // Berkner Hall's south side (owner's photos 34, 38 to 40): paving up to the south-west doors, wider steps and a
+  // paved landing under the glass bridge, and shade trees behind the planter curb (three: more slows the walk).
+  // Drawn as wide walks, so that it gets the pebble paving of the walks around it.
+  campus.roads.push({ ...campus.roads.find(r => r.id === 1210248196)!, id: -1210248196, w: 19.6, pts: [[-51.79, 174.83], [-50.25, 177.5], [-50.25, 189.3]] });
+  for (const r of campus.roads) if (r.id === 1210248194) r.w = 8.4;
+  for (const s of campus.steps) if (s.id === 1211110393) { s.w = 6.4; s.force = true; s.pts[0] = [7.9, 177.5]; }
+  for (const [x, y] of [[-30.5, 183.4], [-18.5, 183.4], [-6.5, 183.4]]) campus.treeList.push([x, y, 9.5, 3.4, 1]);
+  // Clipped hedges in front of Village Building 12's east balconies (owner's photos 4 and 5).
+  const hedges: Pt[][] = [[[-365.66, -103.79], [-364.75, -100.83]], [[-363.69, -97.38], [-362.73, -94.23]], [[-369.53, -116.41], [-370.43, -119.37]], [[-371.49, -122.82], [-372.46, -125.97]]];
+  for (const pts of hedges) campus.barriers.push({ kind: 'hedge', pts, h: 1.05 });
+  // Paving under and just outside the new Student Union's arcade (photo of August 2026, owner 2026-12-26).
+  campus.areas.push({ kind: 'plaza', outer: [[310.8, 189], [310.8, 178.2], [367.6, 177.8], [328.6, 262], [325.5, 260.5], [318, 258], [349.5, 189]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
   // stair (it climbs to the existing flight): the walk stops at the junction, the flight
   // starts there. Further west, toward the benches, nothing changes.

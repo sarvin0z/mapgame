@@ -584,17 +584,17 @@ export function netTexture() {
   });
 }
 
-/** Weathered tan-brown hardwood boards (Student Union bleacher steps): one 1 m repeat. */
+/** Light oak-coloured hardwood boards (Student Union bleacher steps): one 1 m repeat. */
 export function timberTexture() {
   seed = 59;
   return canvas(256, 256, (g, w, h) => {
-    speckle(g, w, h, [168, 128, 88], 22, 8000, 1);
+    speckle(g, w, h, [222, 194, 152], 16, 8000, 1);
     for (let y = 0; y < h; y += 32) {
-      g.fillStyle = `rgba(${90 + rand() * 30},${60 + rand() * 20},40,0.25)`;
+      g.fillStyle = `rgba(${150 + rand() * 50},${112 + rand() * 40},70,0.22)`;
       g.fillRect(0, y, w, 32);
-      g.fillStyle = 'rgba(40,28,18,0.6)'; g.fillRect(0, y, w, 2);
+      g.fillStyle = 'rgba(96,70,44,0.6)'; g.fillRect(0, y, w, 2);
     }
-    g.strokeStyle = 'rgba(70,48,30,0.2)';
+    g.strokeStyle = 'rgba(130,94,58,0.22)';
     for (let i = 0; i < 60; i++) { const y = rand() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 3, w * 0.6, y - 3, w, y + 1); g.stroke(); }
   });
 }

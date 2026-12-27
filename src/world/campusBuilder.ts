@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ChunkContent } from './chunks.ts';
 import { CHUNK_SIZE, chunkOf } from './chunks.ts';
 import { DRIVABLE, MALL_BEDS, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
-import { MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addDrapedDisc, resample, ribbonEdges, ensureCCW } from './geometry.ts';
+import { type HeightSource, MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addDrapedDisc, resample, ribbonEdges, ensureCCW } from './geometry.ts';
 import { bumpSolid, stairBlocks, maxInset, insetRing } from './features.ts';
 import { simplify } from './curbs.ts';
 import type { Terrain } from './terrain.ts';
@@ -239,6 +239,8 @@ export class CampusMaterials {
   stairs = matte({ map: tex.concreteTexture(), color: 0xd0ccc4 });
   fence: THREE.MeshStandardMaterial;
   wall = matte({ map: tex.pavingTexture(), color: 0xd8cbb6, vertexColors: true });
+  /** The lawn's grass on raised planters and banks that belong to building models. */
+  turf: THREE.MeshLambertMaterial;
   hedge = matte({ map: tex.hedgeTexture(), color: 0xb0b89a, vertexColors: true });
   hvac = new THREE.MeshStandardMaterial({ color: 0xb4b8bb, roughness: 0.5, metalness: 0.5 });
   // Retroreflective sheeting: a touch of self-light so the red face stays vivid in shade and dusk.
@@ -300,7 +302,9 @@ export class CampusMaterials {
   })();
   net = matte({ map: tex.netTexture(), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
   windscreen = matte({ color: 0x14301f, side: THREE.DoubleSide });
-  fountainWater = new THREE.MeshStandardMaterial({ color: 0x5f8a95, roughness: 0.05, metalness: 0.1, envMapIntensity: 4 });
+  fountainWater = new THREE.MeshPhongMaterial({ color: 0x1c3238, emissive: 0x0d161c, specular: 0x51606c, shininess: 90 });
+  /** Leaf sprays of the vines on the Plinth's posts. */
+  vine = matte({ map: this.leafMap, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true });
   mist = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     transparent: true, depthWrite: false,
@@ -324,6 +328,7 @@ export class CampusMaterials {
     // Tinted toward a watered, lush green (the texture alone reads as late-summer dry turf).
     const lawn = grass instanceof THREE.CanvasTexture ? new THREE.Color(0.8, 0.98, 0.66) : new THREE.Color(0.8, 0.8, 0.66);
     this.terrain = matte({ map: grass, color: lawn });
+    this.turf = matte({ map: grass, color: lawn, vertexColors: true });
     macroVariation(this.terrain, 0.55, [1.25, 1.08, 0.78]);
     this.roof = matte({ map: tex.roofTexture(), vertexColors: true });
     this.shingle = matte({ map: tex.shingleTexture(), vertexColors: true });
@@ -372,6 +377,8 @@ const AREA_STYLE: Record<string, { layer: keyof typeof LAYER; mat: string; color
   // Asphalt where a divided road splits (sceneEdits.roadFlares).
   roadfill: { layer: 'road', mat: 'road', color: [1, 1, 1], uv: 8 },
   plaza: { layer: 'plaza', mat: 'plaza', color: [1, 1, 1], uv: 3 },
+  // Red brick, laid as part of the plaza surface so it adds no draw call.
+  brick: { layer: 'plaza', mat: 'plaza', color: [0.5, 0.29, 0.22], uv: 1.6 },
   // Plain concrete aprons, in the same surface as the walks they join.
   apron: { layer: 'path', mat: 'path', color: [1, 1, 1], uv: 1.5 },
   water: { layer: 'water', mat: 'water', color: [0.035, 0.07, 0.085], uv: 4 },
@@ -382,6 +389,17 @@ const PATH_COLOR: Record<string, number[]> = { default: [1, 1, 1], cycleway: [0.
 const AGGREGATE = [0.98, 0.8, 0.58];
 /** The original campus core, where walks are pebble paving (reference photos of the three buildings). */
 const CORE_HALLS = ['Karl Hoblitzelle Hall', 'Cecil H. Green Hall', 'Lloyd V. Berkner Hall', 'Founders Building'];
+/**
+ * Service yard walls: colours of the wall, its base course and its cap, and the texture's scale (0 = smooth). The
+ * colours undo the wall material's tan, so they are bluer and brighter than they look.
+ */
+interface YardStyle { wall: number[]; base: number[]; cap: number[]; uv: number }
+const YARD: Record<'stone' | 'brick', YardStyle> = {
+  stone: { wall: [1.3, 1.75, 2.6], base: [0.95, 1.3, 1.95], cap: [1.5, 2.05, 3.1], uv: 0.4 },
+  brick: { wall: [1.25, 1.25, 1.35], base: [1.3, 1.75, 2.6], cap: [1.5, 2.05, 3.1], uv: 1 },
+};
+/** Blue enough that the low sun leaves the gates a cool gray instead of brown. */
+const YARD_GATE = [0.11, 0.42, 1.15], YARD_GATE_RIB = [0.17, 0.62, 1.7];
 const YELLOW = lin([0.93, 0.74, 0.16]), WHITE = lin([0.95, 0.95, 0.93]);
 
 // ---------- Shared instanced geometry ----------
@@ -634,10 +652,12 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       return Infinity;
     },
   };
+  const turf = new MeshBuilder();
   let nb = 0;
   const ao = new MeshBuilder();
   for (const b of c.buildings) {
-    if (b.style !== 'canopy') wallSkirt(ao, b.outer, T);
+    // (not the Crow Museum or the new Student Union: they stand on legs, clear of the ground along their outline)
+    if (b.style !== 'canopy' && b.id !== 'w1128100173' && b.id !== 'w1482479187') wallSkirt(ao, b.outer, T);
     const access = b.name && ctx.models?.get(slugOf(b.modelName ?? b.name) + '_access');
     if (access) {
       const ring = b.outer;
@@ -658,6 +678,15 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       for (let i = 0; i < signs.length; i += 6) {
         const [x, y, nx, ny, h, size] = signs.slice(i, i + 6);
         numberPlaque(kit.numbers, { a: [x, y], u: [-ny, nx], n: [nx, ny] }, 0, lv.base + h, Number(b.name), size);
+      }
+      // Planted banks and planters: four corners each (map point, height), drawn with the lawn's grass.
+      const green: number[] = m.children[0]?.userData.turf ?? [];
+      for (let i = 0; i < green.length; i += 12) {
+        const q = [0, 3, 6, 9].map(k => [green[i + k], lv.base + green[i + k + 2], -green[i + k + 1]]);
+        const s = q[2].map((v, k) => v - q[0][k]), t = q[3].map((v, k) => v - q[1][k]);
+        const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], len = Math.hypot(...n) || 1;
+        const up = Math.abs(n[1]) > len * 0.5, east = Math.abs(n[0]) > Math.abs(n[2]);
+        turf.quad(q[0], q[1], q[2], q[3], n.map(v => v / len), q.map(p => up ? [p[0] / 6, -p[2] / 6] : [p[east ? 2 : 0] / 6, p[1] / 6]), [1, 1, 1]);
       }
       if (m.children[0]?.userData.ownBase) continue; // walls reach below the ground, floors are modelled
       // Foundation from the lowest ground to the ground floor, so no model ever floats on a slope.
@@ -681,6 +710,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     if (++nb % 2 === 0) yield;
   }
   for (const [style, mb] of walls) addMesh(base, mb, mats.facades[style] ?? mats.facades.precast, { cast: true });
+  addMesh(base, turf, mats.turf);
   addMesh(base, kit.roofs, mats.roof, { cast: true });
   addMesh(base, kit.shingles, mats.shingle, { cast: true });
   addMesh(base, kit.white, mats.whiteV, { cast: true });
@@ -906,6 +936,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
 
   yield;
   const fence = new MeshBuilder(), fencePosts = new MeshBuilder(), wallB = new MeshBuilder(), hedge = new MeshBuilder();
+  const piers: Pt[] = [];
   let nBar = 0;
   for (const b of c.barriers) {
     if (++nBar % 6 === 0) yield;
@@ -926,6 +957,9 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       const last = rp[rp.length - 1];
       boxInto(fencePosts, [last[0], T.heightAt(last[0], last[1]) + h / 2, -last[1]], [0.06, h + 0.05, 0.06], 0, [1, 1, 1]);
     } else if (b.kind === 'hedge') addDrapedStrip(hedge, b.pts, 1.0, b.h ?? 1.2, T, 0, [1, 1, 1]);
+    // Service yards and their gates go in the same mesh as the low walls.
+    else if (b.yard) yardWall(wallB, b.pts, b.h!, T, YARD[b.yard], piers);
+    else if (b.kind === 'gate') yardGate(wallB, b.pts[0], b.pts[b.pts.length - 1], b.h!, T);
     // Garden and retaining walls: low stone seat walls (OSM rarely maps their height).
     else addDrapedStrip(wallB, b.pts, b.kind === 'retaining_wall' ? 0.35 : 0.3, Math.min(b.h ?? 0.6, 0.9), T, 0, lin([0.8, 0.74, 0.64]));
   }
@@ -1068,7 +1102,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
  */
 function tallFirst(g: THREE.Group, mats: CampusMaterials) {
   const tall = new Set<THREE.Material>([
-    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber,
+    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber, mats.turf,
     mats.bark, mats.leaves, mats.leavesFar, mats.blob, mats.carBody, mats.carBodyFar,
   ]);
   g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && tall.has(m.material as THREE.Material)) m.renderOrder = LAYER.tall; });
@@ -1206,7 +1240,7 @@ function dashes(mb: MeshBuilder, pts: Pt[], T: Terrain, color: number[]) {
   }
 }
 
-export function boxInto(mb: MeshBuilder, c: number[], size: number[], yaw: number, color: number[]) {
+export function boxInto(mb: MeshBuilder, c: number[], size: number[], yaw: number, color: number[], uv = 1) {
   const [hx, hy, hz] = size.map(v => v / 2);
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   // Map-space yaw (counter-clockwise from east) -> world: x' = x cos - y sin (east), north' = x sin + y cos.
@@ -1219,7 +1253,75 @@ export function boxInto(mb: MeshBuilder, c: number[], size: number[], yaw: numbe
     [P(-hx, -hy, hz), P(hx, -hy, hz), P(hx, hy, hz), P(-hx, hy, hz), N(0, 1)],
     [P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, hy, -hz), P(-hx, hy, -hz), N(0, -1)],
   ];
-  for (const [a, b, cc, d, n] of f) mb.quad(a, b, cc, d, n, [[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]], color);
+  for (const [a, b, cc, d, n] of f) mb.quad(a, b, cc, d, n, [[0, 0], [size[0] * uv, 0], [size[0] * uv, size[1] * uv], [0, size[1] * uv]], color);
+}
+
+/** Half-section of a yard wall or pier of half-width `w`: [half-width, height, colour of the face up to the next point]. */
+function yardSection(w: number, h: number, s: YardStyle): [number, number, number[]][] {
+  return [[w + 0.06, -0.3, s.base], [w + 0.06, 0.45, s.cap], [w, 0.51, s.wall], [w, h, s.cap], [w + 0.07, h, s.cap], [w + 0.07, h + 0.12, s.cap], [0, h + 0.17, s.cap]];
+}
+
+/** One face of a section between two plan edges, given the plan points of its lower and upper edge. */
+function yardFace(mb: MeshBuilder, lo: [Pt, Pt], hi: [Pt, Pt], z: number[], u: [number, number], v: [number, number], color: number[], uv: number) {
+  const q = [[lo[0][0], z[0], -lo[0][1]], [lo[1][0], z[1], -lo[1][1]], [hi[1][0], z[2], -hi[1][1]], [hi[0][0], z[3], -hi[0][1]]];
+  const s = q[2].map((c, k) => c - q[0][k]), t = q[3].map((c, k) => c - q[1][k]);
+  const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], len = Math.hypot(...n) || 1;
+  const at = (x: number, y: number) => uv ? [x * uv, y * uv] : [0.06, 0.06]; // smooth: one plain spot of the texture
+  mb.quad(q[0], q[1], q[2], q[3], n.map(c => c / len), [at(u[0], v[0]), at(u[1], v[0]), at(u[1], v[1]), at(u[0], v[1])], color);
+}
+
+/** A service yard's wall: base course, wall and sloped cap, with capped piers at its ends, at its corners and every 6 m or so. */
+function yardWall(mb: MeshBuilder, pts: Pt[], h: number, T: HeightSource, style: YardStyle, piers: Pt[]) {
+  const line: Pt[] = [], turn: [Pt, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 6)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (let k = 0; k < n; k++) {
+      const p: Pt = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+      line.push(p); turn.push([p, yaw]);
+    }
+    if (i === pts.length - 2) { line.push(b); turn.push([b, yaw]); }
+  }
+  const ground = line.map(p => T.heightAt(p[0], p[1])), section = yardSection(0.15, h, style);
+  const sides = section.map(([w]) => ribbonEdges(line, w * 2));
+  let u = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const len = Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+    for (let k = 0; k < section.length - 1; k++) {
+      const z0 = section[k][1], z1 = section[k + 1][1], lo = sides[k], hi = sides[k + 1];
+      const v: [number, number] = [z0, z0 === z1 ? z0 + 0.07 : z1];
+      yardFace(mb, [lo.right[i], lo.right[i + 1]], [hi.right[i], hi.right[i + 1]], [ground[i] + z0, ground[i + 1] + z0, ground[i + 1] + z1, ground[i] + z1], [u, u + len], v, section[k][2], style.uv);
+      yardFace(mb, [lo.left[i + 1], lo.left[i]], [hi.left[i + 1], hi.left[i]], [ground[i + 1] + z0, ground[i] + z0, ground[i] + z1, ground[i + 1] + z1], [u + len, u], v, section[k][2], style.uv);
+    }
+    u += len;
+  }
+  const post = yardSection(0.25, h + 0.12, style);
+  turn.forEach(([p, yaw], i) => {
+    if (piers.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 1.2)) return;
+    piers.push(p);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const corner = (w: number, k: number): Pt => { const x = [-w, w, w, -w][k % 4], y = [-w, -w, w, w][k % 4]; return [p[0] + x * c - y * s, p[1] + x * s + y * c]; };
+    for (let k = 0; k < post.length - 1; k++) for (let e = 0; e < 4; e++) {
+      const [w0, z0, color] = post[k], [w1, z1] = post[k + 1], g = ground[i];
+      yardFace(mb, [corner(w0, e), corner(w0, e + 1)], [corner(w1, e), corner(w1, e + 1)], [g + z0, g + z0, g + z1, g + z1], [0, 2 * w0], [z0, z1], color, style.uv);
+    }
+  });
+}
+
+/** Metal gate across an opening in a yard's wall: sheet, frame and upright ribs. */
+function yardGate(mb: MeshBuilder, a: Pt, b: Pt, h: number, T: HeightSource) {
+  const yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(yaw), s = Math.sin(yaw), span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  // One leaf for a walk-in gate, two for a wide one. They run the full width, into the piers, so ends without a pier close too.
+  const narrow = span < 2, leaf = narrow ? span : span / 2;
+  const foot = Math.max(T.heightAt(a[0], a[1]), T.heightAt(b[0], b[1])) + 0.08, top = h - 0.3;
+  const box = (x: number, y: number, size: number[], color: number[]) =>
+    boxInto(mb, [(a[0] + b[0]) / 2 + c * x, foot + y, -((a[1] + b[1]) / 2 + s * x)], size, yaw, color, 0);
+  for (const side of narrow ? [0] : [-1, 1]) {
+    const mid = side * leaf / 2, w = leaf - 0.04;
+    box(mid, top / 2, [w, top, 0.04], YARD_GATE);
+    for (const y of [0.05, top / 2, top - 0.05]) box(mid, y, [w, 0.1, 0.12], YARD_GATE_RIB);
+    const ribs = Math.max(2, Math.round(w / 0.45));
+    for (let i = 0; i <= ribs; i++) box(mid + (i / ribs - 0.5) * (w - 0.08), top / 2, [i % ribs ? 0.04 : 0.08, top, i % ribs ? 0.09 : 0.13], YARD_GATE_RIB);
+  }
 }
 
 /** 5 cm bar between two world points (rails, fence tops, crossbars); slopes with them. */

@@ -2,7 +2,7 @@
 import math
 
 from atlas_buildings import along, side
-from campus_forms import BASE, CAST, Forms, bays, lerp, rect
+from campus_forms import BASE, CAST, Forms, bays, lerp, rect, stone
 
 
 def edges(ring):
@@ -382,11 +382,66 @@ def arts_technology(m):
 
 
 # ---------------------------------------------------------------------- Natural Science and Engineering Research Lab
+def nserl_corner(m, f):
+    """North-west corner: a curved screen of fine metal ribs on concrete feet, red stairs in the gap beside it.
+
+    From the owner's photos 63 to 66. The outline of the notch behind it is from the map; the curve, the storey
+    heights and the size of the stairs are estimated by eye. The screen is drawn solid, though it is see-through.
+    """
+    cx, cy, radius, low, high = -24.6, 759.6, 13.4, .9, 19.0
+    at = lambda deg, r=radius: (cx + r * math.cos(math.radians(deg)), cy + r * math.sin(math.radians(deg)))
+    first, last, count = 88, 166, 14
+    for i in range(count):                                   # fine dark metal ribs, ten to a panel
+        s, e = (last - (last - first) * k / count for k in (i, i + 1))
+        for k in range(4):
+            z0, z1 = (low + (high - low) * v / 4 for v in (k, k + 1))
+            f.flat([(at(s), z0), (at(e), z0), (at(e), z1), (at(s), z1)], "ribs")
+    rings = 11
+    for z in (low, 5.0, 9.5, 14.0, high - .16):
+        for i in range(rings):
+            s, e = (last - (last - first) * k / rings for k in (i, i + 1))
+            f.flat([(at(s, radius + .16), z), (at(e, radius + .16), z), (at(e, radius + .16), z + .16),
+                    (at(s, radius + .16), z + .16)], "charcoal")
+    for i in range(4):                                       # back of the screen, seen from the stairs
+        s, e = (last - (last - first) * k / 4 for k in (i, i + 1))
+        f.flat([(at(e, radius - .1), low), (at(s, radius - .1), low), (at(s, radius - .1), high),
+                (at(e, radius - .1), high)], "charcoal")
+    for deg in (96, 113, 130, 147, 163):
+        x, y = at(deg)
+        f.box(x - .4, y - .4, x + .4, y + .4, BASE, low - .1, "soffit", roof="soffit", collide=False)
+    f.solid([at(d) for d in (first, 104, 120, 136, 152, last)] + [(-31.5, 759.0), (-24.6, 770.0)], -1.2, high)
+
+    # Red stairs: a landing on every floor and a flight up to the next, behind a steel rail.
+    X0, X1, Y0, Y1 = -36.6, -32.2, 757.6, 762.6
+    for k, z in enumerate((4.75, 9.5, 14.25)):
+        f.box(X0, Y0, X1, Y1, z - .45, z, "maroon", roof="maroon", bottom=True, soffit="maroon", collide=False)
+        for h in (.35, .7, 1.05):
+            f.wall((X0, Y1), (X0, Y0), z + h - .05, z + h, "maroon")
+        for y in (Y0 + .06, (Y0 + Y1) / 2, Y1 - .06):
+            f.wall((X0, y + .05), (X0, y - .05), z, z + 1.05, "maroon", out=.02)
+    for k, z in enumerate((0, 4.75, 9.5)):
+        a, b = ((Y1 - .3, Y0 + .5) if k % 2 else (Y0 + .5, Y1 - .3))
+        x0, x1 = X0 + .5, X0 + 2.0
+        f.flat([((x0, a), z), ((x1, a), z), ((x1, b), z + 4.4), ((x0, b), z + 4.4)][::1 if b > a else -1], "maroon")
+        side = [((x0, a), z - .35), ((x0, b), z + 4.05), ((x0, b), z + 4.45), ((x0, a), z + .05)]
+        f.flat(side if b < a else side[::-1], "maroon")
+        f.flat([((x0, a), z - .35), ((x1, a), z - .35), ((x1, b), z + 4.05), ((x0, b), z + 4.05)][::-1 if b > a else 1], "maroon")
+    for x, y in ((X0 + .1, Y0 + .1), (X0 + .1, Y1 - .1)):
+        f.box(x - .1, y - .1, x + .1, y + .1, BASE, 18.5, "steel", roof=None, collide=False)
+    f.doors((-33.6, 757.55), (-1, 0), (0, 1), z=.05, width=1.1, height=2.2)
+
+    # Pairs of tan flues on the roof.
+    for x, y in ((-6.0, 763.5), (-8.7, 763.5), (-16.0, 744.0), (-18.7, 744.0)):
+        f.prism([(x + .95 * math.cos(k * math.tau / 8), y + .95 * math.sin(k * math.tau / 8)) for k in range(8)],
+                24.1, 28.2, "canopy", roof="bronze", collide=False)
+
+
 def nserl(m):
     """Iridescent shingled tower and pavilion beside a curved four-storey glass wing.
 
     Photo 03 shows the south-east side. The scan gives the folded roof, the tower, the plant
-    screens and the canopies. The north and west sides have no photograph.
+    screens and the canopies. The north side and the north-west corner follow the owner's photos 63 to 66
+    (night, from the intersection); the west side repeats the north side's panels and window strips.
     """
     f = Forms(m)
     ROOF, TOP = 20.2, 21.0
@@ -402,9 +457,13 @@ def nserl(m):
                 f.glass(a, b, -.4 + k * 4.75, 4.35 + k * 4.75, "curtain", 3.2)
             f.wall(a, b, BASE, -.4, "soffit")
         else:
-            rows = [(z, z + 2.0, bays(length, 5.6, 2.6), "pane", 2.8, .35) for z in (1.4, 6.2, 11.0, 15.8)]
-            f.facade(a, b, 4.4, rows[:1] if length > 9 else [], "ashlar")
-            f.facade(a, b, TOP - .15, rows[1:] if length > 9 else [], "stucco", base=4.4)
+            # Tall plain panels between four thin strips of window.
+            joints = round(length / 6) if length > 9 and a not in ((-24.1, 770.4), (-25.1, 758.7)) else 0
+            rows = [(z, z + .6, [(.6, length - .6)], "pane", 6.0, .3) for z in (2.6, 7.6, 12.6, 17.6)]
+            f.facade(a, b, TOP - .15, rows if joints else [], "stucco")
+            for k in range(1, joints):
+                t = length * k / joints
+                f.wall(along(a, u, n, t - .09), along(a, u, n, t + .09), BASE, 18.2, "joint", out=.04, scale=40)
     f.solid(main, -1.2, TOP)
     f.slab(main, ROOF, "roof")
     plain = main[len(arc):] + main[:2]
@@ -437,9 +496,11 @@ def nserl(m):
         f.flat([(b1, ROOF), (a1, ROOF), (a1, ya), (b1, yb)], "steel")
 
     # Plant screens and the lift tower.
-    for x0, y0, x1, y1, z in ((-29.8, 713, -13.5, 737, 24.3), (-24, 741, -13.5, 767, 24.2), (-13.5, 752, 21.5, 767, 24.3)):
-        f.box(x0, y0, x1, y1, ROOF - .1, z, "seam", collide=False)
-    f.box(-31.5, 751.5, -21.5, 761.0, BASE, 30.2, "stucco", roof="soffit")
+    for x0, y0, x1, y1, z, tile in ((-29.8, 713, -13.5, 737, 24.3, "charcoal"), (-24, 741, -13.5, 767, 24.2, "stucco"),
+                                    (-13.5, 752, 21.5, 767, 24.3, "charcoal")):
+        f.box(x0, y0, x1, y1, ROOF - .1, z, tile, collide=False)
+    f.box(-31.5, 751.5, -21.5, 761.0, BASE, 30.2, "charcoal", roof="soffit")
+    nserl_corner(m, f)
     f.box(-34.0, 705.5, -13.4, 712.4, 4.8, 24.8, "stucco", roof="soffit", bottom=True, soffit="soffit")
 
     # Shingled tower with the glass stair projecting from its east face.
@@ -677,7 +738,10 @@ def union_platform(f):
     WEST, LEVEL, EAST = 101.0, 111.0, 157.0
 
     def floor(points, tile="stucco"):
-        f.flat(points, tile)
+        if tile:
+            f.flat(points, tile)
+        else:
+            m.turf(points)
         m.solids["paving"].append([[*p, z] for p, z in points])
 
     def top(x, y):                                           # meets the lawn at the west end
@@ -690,7 +754,7 @@ def union_platform(f):
         if x == S0:
             continue
         lawn = lambda e: m.ground((e, FOOT)) + .02          # planted bank down to the lawn
-        floor([((x, EDGE), top(x, EDGE)), ((w, EDGE), top(w, EDGE)), ((w, FOOT), lawn(w)), ((x, FOOT), lawn(x))], "hedge")
+        floor([((x, EDGE), top(x, EDGE)), ((w, EDGE), top(w, EDGE)), ((w, FOOT), lawn(w)), ((x, FOOT), lawn(x))], None)
         union_rail(f, (x, EDGE - .15), (w, EDGE - .15), top(x, EDGE), top(w, EDGE))
     for x, w in ((143.4, 150.2), (150.2, EAST)):            # under the loggia
         for y, v in ((146.4, 152.5), (152.5, FACE)):
@@ -699,8 +763,6 @@ def union_platform(f):
     for y, w in ((146.4, 149.8), (149.8, 155.8), (155.8, 161.8), (161.8, EDGE)):
         foot = min(m.ground((EAST, y)), m.ground((EAST, w))) - 1.4   # the plaza beside it is levelled lower
         f.flat([((EAST, y), foot), ((EAST, w), foot), ((EAST, w), TOP), ((EAST, y), TOP)], "stucco")
-        if y == 161.8:
-            union_rail(f, (EAST - .12, y), (EAST - .12, w), TOP, TOP, 1.7)
     low = m.ground((EAST, FOOT))
     f.flat([((EAST, EDGE), low - .5), ((EAST, FOOT), low - .5), ((EAST, FOOT), low + .02), ((EAST, EDGE), TOP)], "stucco")
 
@@ -713,10 +775,10 @@ def union_platform(f):
     path = [(y, z)]
     for i in range(count):
         z -= rise
-        f.flat([((S1, y), z), ((S0, y), z), ((S0, y), z + rise), ((S1, y), z + rise)], "soffit")
+        stone(m, "roof", [((S1, y), z), ((S0, y), z), ((S0, y), z + rise), ((S1, y), z + rise)])
         deep = foot - EDGE - run * (count - 2) if i == first - 1 else run
         if i < count - 1:
-            f.flat([((S0, y), z), ((S1, y), z), ((S1, y + deep), z), ((S0, y + deep), z)], "stucco")
+            stone(m, "roof", [((S0, y), z), ((S1, y), z), ((S1, y + deep), z), ((S0, y + deep), z)])
             if i == first - 1:
                 path += [(y, z), (y + deep, z)]
             y += deep
@@ -731,26 +793,42 @@ def union_platform(f):
             f.flat(wall, "stucco")
             f.flat(wall[::-1], "stucco")
 
-    # concrete stairs down to the arcade, between the Union's wall and the timber seating (mapped, with 24 steps)
-    A0, A1, END, risers = 146.4, 149.8, 165.0, 24
+    # concrete stairs either side of the timber seating (both mapped, with 24 steps): down to the arcade by the
+    # Union's wall, and down to the Plinth beside a tall concrete wall with a date display (owner's photo 77)
+    END, risers = 165.0, 24
     ground = UNION_FLOOR + .05
     rise, run = (TOP - ground) / risers, (END - EAST) / (risers - 1)
-    for i in range(risers):
-        x, z = EAST + run * i, TOP - rise * (i + 1)
-        f.flat([((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)], "soffit")
-        if i == risers - 1:                                  # carried below the ground, which falls away to the plaza
-            f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
+    for A0, A1 in ((146.4, 149.8), (161.85, 165.0)):
+        for i in range(risers):
+            x, z = EAST + run * i, TOP - rise * (i + 1)
+            stone(m, "roof", [((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)])
+            if i == risers - 1:                              # carried below the ground, which falls away to the plaza
+                f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
+            else:
+                stone(m, "roof", [((x + run, A0), z), ((x + run, A1), z), ((x, A1), z), ((x, A0), z)])
+        if A0 < 150:
+            f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
         else:
-            f.flat([((x, A0), z), ((x + run, A0), z), ((x + run, A1), z), ((x, A1), z)], "stucco")
-    f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
-    m.solids["paving"].append([[*p, z] for p, z in
-                               (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
-    for y in (A0 + .12, A1 - .1):
-        union_rail(f, (EAST, y), (END, y), TOP, ground, 2.1)
+            f.flat([((EAST, A0), ground - .6), ((END, A0), ground - .6), ((END, A0), ground), ((EAST, A0), TOP)], "stucco")
+        m.solids["paving"].append([[*p, z] for p, z in
+                                   (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
+        for y in (A0 + .12, A1 - .1):
+            union_rail(f, (EAST, y), (END, y), TOP, ground, 2.1)
+    W0, W1, CREST = 156.6, 166.2, 5.3
+    wall = rect(W0, 165.05, W1, 165.5)
+    for a, b in edges(wall):
+        f.wall(a, b, -2.4, CREST, "stucco")
+    f.slab(wall, CREST, "stucco")
+    f.solid(wall, -2.4, CREST)
+    f.wall((162.7, 164.98), (165.2, 164.98), 3.72, 4.42, "charcoal")
+    f.wall((162.76, 164.96), (165.14, 164.96), 3.78, 4.36, "bronze")
+    f.letters("THURSDAY NOV 11", (163.95, 164.94), (0, -1), 3.93, .3, 2.2, "red", sign=True)
 
     # planting against Comets LANding's glass, between its doors
     for x, w in ((108.4, 113.2), (116.8, 120.9), (125.9, 131.4)):
-        f.box(x, FACE, w, FACE + .9, TOP, TOP + .4, "hedge", roof="hedge", collide=False)
+        ring = rect(x, FACE, w, FACE + .9)
+        m.turf([(p, TOP + .4) for p in ring],
+               *([(p, TOP), (q, TOP), (q, TOP + .4), (p, TOP + .4)] for p, q in edges(ring)[1:]))
     # tables outside the Starbucks, three with closed green parasols
     for x, y, shade in ((146.2, 160.6, True), (150.0, 160.6, True), (153.8, 160.6, True), (153.2, 149.8, False),
                         (150.6, 155.6, False)):

@@ -261,6 +261,25 @@ def sciences_building(m):
         slope = (hb - ha) / 4.6
         m.beam(p, q, ha + .25 - .7 * slope, hb + .3 + 4.6 * slope * .8, .09, .24, "timber")
 
+    # ------------------------------------------------------------------ raised bed beside the canopy (owner's photo 81)
+    # The photo is taken across the bed from under the canopy: a low wall of long stone blocks with a smooth cap,
+    # filled with plain lawn. The photo's grasses and small trees are left out: the owner had them removed (2026-12-27).
+    bed = [(12.3, 288.95), (25.0, 288.95), (22.9, 297.85)]
+    top = max(m.ground(p) for p in bed) + .5
+    middle = tuple(sum(p[k] for p in bed) / 3 for k in range(2))
+    inner = [tuple(p[k] + (middle[k] - p[k]) * .62 / math.dist(p, middle) * (1.9 if i == 0 else 1.25) for k in range(2))
+             for i, p in enumerate(bed)]
+    rim = [tuple(p[k] + (p[k] - middle[k]) * .09 / math.dist(p, middle) for k in range(2)) for p in bed]
+    for (a, b), (c, d), (e, g) in zip(edges(bed), edges(inner), edges(rim)):
+        foot = min(m.ground(a), m.ground(b)) - .15
+        f.wall(a, b, foot, top - .1, "rib", scale=2.4)
+        sheet(e, g, top - .1, top, "pale")
+        f.flat([(e, top), (g, top), (d, top), (c, top)], "pale")
+        sheet(d, c, top - .14, top, "pale")
+    f.solid(bed, -1.2, top)
+    a, b, c = inner                                          # a triangle, as the four corners the game's grass needs
+    m.turf([(q, top - .12) for q in (a, b, c, tuple((c[k] + a[k]) / 2 for k in range(2)))])
+
     # ------------------------------------------------------------------ collision
     f.solid(rect(W, S, MID, P), -1.2, MIDTOP)
     f.solid(rect(X, S, -27.1, 286.8), -1.2, 22.2)

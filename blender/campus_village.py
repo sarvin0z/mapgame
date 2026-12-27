@@ -63,6 +63,7 @@ class Quarter:
         self.flip = sx * sy < 0
         self.dx = 0                                          # moves the parts outwards, metres
         self.pickets = .2                                    # spacing in railings, metres
+        self.edge = "trim"                                   # finish of roof edges
 
     def at(self, x, y):
         x, y, u = (x + self.dx) * self.sx, y * self.sy, self.u
@@ -190,7 +191,7 @@ class Quarter:
     def eave(self, a, b, inward, drop=.2):
         """Fascia below an eave, and the soffit back to the wall."""
         A, B = ((*p[:2], p[2] - drop) for p in (a, b))
-        self.face("trim", [A, B, b, a])
+        self.face(self.edge, [A, B, b, a])
         c, d = ((p[0] + inward[0], p[1] + inward[1], p[2]) for p in (A, B))
         self.face("soffit", [B, A, c, d])
 
@@ -985,9 +986,10 @@ def rake(q, height, x, y0, y1, s):
         q.face(tile, quad if s > 0 else quad[::-1])
 
 
-def steep_quarter(q, stairs, outer):
+def steep_quarter(q, stairs, outer, porch=False):
     """Quarter of the Phase 1 type: a low side under the long roof, then a gabled wing with a stair passage.
-    `outer` puts the stair on the passage's outer side, so that it keeps clear of the footpath."""
+    `outer` puts the stair on the passage's outer side, so that it keeps clear of the footpath. `porch` opens the
+    balconies to the passage as well, each with a corner pier (the owner's photos 4 and 5 of Building 12)."""
     storey, top, low, ridge = 2.65, 7.72, 5.4, 11.65
     front, side = 9.95, 9.5                                 # walls of the gabled wing and of the low sides
     q.pickets = .48
@@ -1025,8 +1027,10 @@ def steep_quarter(q, stairs, outer):
     l, r = 9.9, 13.1
     for x0, x1 in ((7.35, 9.25), (13.75, 15.65)):
         balconies(q, x0, x1, front - .02, 8.3, (x0 + x1) / 2, storey=storey, top=top)
-        stucco((x0, 8.3), (x0, front))
-        stucco((x1, front), (x1, 8.3))
+        if not porch or x0 > 11:
+            stucco((x1, front), (x1, 8.3))
+        if not porch or x0 < 11:
+            stucco((x0, 8.3), (x0, front))
     for x0, x1 in ((6.2, 7.35), (9.25, l), (r, 13.75), (15.65, 16.8)):
         stucco((x1, front), (x0, front))
     stucco((6.2, front), (6.2, side), low)
@@ -1065,8 +1069,12 @@ def steep_quarter(q, stairs, outer):
     # Stair passage, open from side to side
     lane, back, lip = 11.9 if outer else 11.2, 4.1, 8.35
     walk, climb = ((l, lane), (lane, r)) if outer else ((lane, r), (l, lane))
-    stucco((l, 0), (l, front))
-    stucco((r, front), (r, 0))
+    if porch:
+        for s in (1, -1):
+            open_side(q, s, 9.25, l, 8.3, 9.3, front, storey, top)
+    else:
+        stucco((l, 0), (l, front))
+        stucco((r, front), (r, 0))
     head = top - .3
     q.face("trim", [(r, front, head), (l, front, head), (l, front, top), (r, front, top)])
     q.face("shade", [(l, front, head), (r, front, head), (r, 0, head), (l, 0, head)])
@@ -1106,12 +1114,44 @@ def steep_quarter(q, stairs, outer):
         solid(*climb, back, lip - .5, foot, 1.4)
 
 
+def open_side(q, s, inner, lane, back, pier, front, storey, top):
+    """Side of a stair passage (s = 1 at low x, -1 mirrored about x = 11.5) with the balcony open to it."""
+    X = lambda x: x if s > 0 else 23.0 - x
+    beam = top - .53
+
+    def wall(a, b, z0=BASE, z1=top):
+        a, b = (X(a[0]), a[1]), (X(b[0]), b[1])
+        q.wall(*((a, b) if s > 0 else (b, a)), z0, z1, "stucco", 5.4)
+
+    def face(tile, points):
+        points = [(X(p[0]), *p[1:]) for p in points]
+        q.face(tile, points if s > 0 else points[::-1])
+
+    wall((lane, 0), (lane, back))
+    wall((lane, pier), (lane, front))
+    wall((inner, front), (inner, pier))
+    wall((inner, pier), (lane, pier), z1=beam)
+    wall((lane, back), (inner, back), z1=beam)
+    wall((lane, back), (lane, pier), beam)
+    wall((inner, pier), (inner, back), beam)
+    face("shade", [(inner, pier, beam), (lane, pier, beam), (lane, back, beam), (inner, back, beam)])
+    for floor in range(3):
+        z = floor * storey + .05
+        face("deck", [(inner, back, z), (lane, back, z), (lane, pier, z), (inner, pier, z)])
+        if floor:
+            face("shade", [(inner, pier, z - .42), (lane, pier, z - .42), (lane, back, z - .42), (inner, back, z - .42)])
+        face("trim", [(lane, back, z - .42), (lane, pier, z - .42), (lane, pier, z), (lane, back, z)])
+        a, b = (X(lane - .05), back), (X(lane - .05), pier)
+        q.rail(*((a, b) if s > 0 else (b, a)), z)
+
+
 def steep(m):
     signs = m.solids["numberSigns"] = []
     for sx in (1, -1):
         for sy in (1, -1):
             q = Quarter(m, m.recipe["place"], sx, sy)
-            steep_quarter(q, sy > 0, m.recipe["stairOuter"][0 if sx > 0 else 1])
+            steep_quarter(q, sy * m.recipe.get("stairSide", 1) > 0, m.recipe["stairOuter"][0 if sx > 0 else 1],
+                          m.recipe.get("porch", False))
             for p, out in [((16.22, 9.95), (16.22, 10.95))] + ([((21.6, 6.7), (22.6, 6.7))] if sy > 0 else []):
                 p, out = q.at(*p), q.at(*out)
                 signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(4.1), 1.0)])
@@ -1796,7 +1836,7 @@ def club_end(q, a, b, profile, tile, foot, vent=.3, over=.4):
         q.face(tile, [(*at(t), h) for t, h in piece], [(t / size - n, min(1, (h - foot) / size)) for t, h in piece])
     for (l, h0), (r, h1) in zip(profile, profile[1:]):
         p, e = at(l, over), at(r, over)
-        q.face("trim", [(*p, h0 - .24), (*e, h1 - .24), (*e, h1), (*p, h0)])
+        q.face(q.edge, [(*p, h0 - .24), (*e, h1 - .24), (*e, h1), (*p, h0)])
         q.face("soffit", [(*at(l), h0 - .24), (*at(r), h1 - .24), (*e, h1 - .24), (*p, h0 - .24)])
     if vent:
         ring = [(math.cos(i * math.tau / 10), math.sin(i * math.tau / 10)) for i in range(10)]
@@ -2161,6 +2201,82 @@ def club_laundry(m):
     block_solid(q, x0, x1, y0, y1, BASE + .4, low)
 
 
+def mail_shelter(m):
+    """Mail shelter: an open porch with a wall of mailboxes, and a brick room behind it.
+
+    The owner's photo 48 (the one beside Building 67) shows the front and one side; the owner says all the shelters
+    look alike. Roof sizes, heights and directions are from the scan, where Phases 2 and 3 have a pyramid instead of
+    gables. The back is in no photo. The open end faces the nearest street or walk, which only photo 48 confirms.
+    """
+    place, wide, deep, peak = (m.recipe[k] for k in ("place", "wide", "deep", "peak"))
+    q = Quarter(m, place, 1, 1)
+    q.edge = "white"
+    OVER, LOW, OPEN = .4, 2.75, 2.45
+    x1, y1 = wide / 2 - OVER, deep / 2 - OVER
+    x0, y0 = -x1, -y1                                        # the front is y0
+    back = y0 + min(3.2, (y1 - y0) * .52)                    # wall with the mailboxes
+    front, rear = ((x0, y0), (x1, y0)), ((x1, y1), (x0, y1))
+    a, b, c, d = ((x, y, LOW) for x, y in ((x0 - OVER, y0 - OVER), (x1 + OVER, y0 - OVER), (x1 + OVER, y1 + OVER), (x0 - OVER, y1 + OVER)))
+    if m.recipe.get("hipped"):
+        top = (0, 0, peak)
+        for p, r, axis, inward in ((a, b, 0, (0, OVER)), (b, c, 1, (-OVER, 0)), (c, d, 0, (0, -OVER)), (d, a, 1, (OVER, 0))):
+            q.shingles(axis, [p, r, top])
+            q.eave(p, r, inward)
+        q.wall(*front, OPEN, LOW, "stucco", 5.4)
+        q.wall(*rear, BASE, LOW, "brick", 2.9)
+    else:
+        f, g = (0, y0 - OVER, peak), (0, y1 + OVER, peak)
+        q.shingles(1, [b, c, g, f])
+        q.shingles(1, [d, a, f, g])
+        q.eave(b, c, (-OVER, 0))
+        q.eave(d, a, (OVER, 0))
+        club_gable(q, *front, LOW, peak, "stucco", OPEN, vent=.27)
+        q.wall(*rear, BASE, LOW, "brick", 2.9)
+        club_gable(q, *rear, LOW, peak, "brick", LOW, vent=0)
+        rise = (peak - LOW) * OVER / (x1 + OVER)              # closes the ends of the eaves
+        for s, y in ((1, y0), (-1, y1)):
+            q.face("white", [(s * x1, y, LOW - .2), (s * (x1 + OVER), y, LOW - .2), (s * x1, y, LOW + rise)])
+            q.face("white", [(-s * x1, y, LOW + rise), (-s * (x1 + OVER), y, LOW - .2), (-s * x1, y, LOW - .2)])
+    # porch: ceiling, corner posts, beams over the open sides
+    q.face("soffit", [(x0, back, OPEN), (x1, back, OPEN), (x1, y0, OPEN), (x0, y0, OPEN)])
+    q.wall((x1, y0), (x1, back), OPEN, LOW, "stucco", 5.4)
+    q.wall((x0, back), (x0, y0), OPEN, LOW, "stucco", 5.4)
+    for l, r in ((x0, x0 + .6), (x1 - .6, x1)):
+        n = y0 + .5
+        for p, s in (((l, y0), (r, y0)), ((r, y0), (r, n)), ((r, n), (l, n)), ((l, n), (l, y0))):
+            q.wall(p, s, BASE, OPEN, "stucco", 5.4)
+        block_solid(q, l, r, y0, n, BASE + .4, OPEN)
+    club_floor(q, m, x0 + .03, x1 - .03, y0 + .03, back)      # just inside the posts' faces
+    # wall of mailboxes in its white frame, with a notice board beside it
+    q.wall((x0, back), (x1, back), .05, OPEN, "stucco", 5.4)
+    half, mid = min(1.55, x1 - .75), .3
+    for grow, out, tile in ((.1, .04, "white"), (0, .07, "mail")):
+        q.face(tile, [(mid - half - grow, back - out, .85 - grow), (mid + half + grow, back - out, .85 - grow),
+                      (mid + half + grow, back - out, 1.8 + grow), (mid - half - grow, back - out, 1.8 + grow)])
+    l, r = mid - half - .7, mid - half - .2
+    q.face("white", [(l, back - .05, .8), (r, back - .05, .8), (r, back - .05, 1.85), (l, back - .05, 1.85)])
+    q.face("ring", [(l + .05, back - .07, .85), (r - .05, back - .07, .85), (r - .05, back - .07, 1.8), (l + .05, back - .07, 1.8)])
+    # brick room: a tall louvre on one side, a door on the other
+    q.wall((x1, back), (x1, y1), BASE, LOW, "brick", 2.9)
+    q.wall((x0, y1), (x0, back), BASE, LOW, "brick", 2.9)
+    at = club_frame(q, (x1, back), (x1, y1))
+    t = (y1 - back) * .45
+    q.face("louvre", [(*at(t - .4, .04), .85), (*at(t + .4, .04), .85), (*at(t + .4, .04), 2.45), (*at(t - .4, .04), 2.45)])
+    if y1 - back > 1.6:
+        club_door(q, (x0, y1), (x0, back), (y1 - back) / 2, .95)
+    block_solid(q, x0, x1, back, y1, BASE + .4, LOW)
+    club_lamp(q, *front, x1 - x0 - .3, 1.95)
+    club_post(q, (x1, y0), (x1, back), .12, 0, OPEN, .05, .08)
+    q.face("rail", [(x1 - .5, y0 - .03, 1.5), (x1 - .1, y0 - .03, 1.5), (x1 - .1, y0 - .03, 1.78), (x1 - .5, y0 - .03, 1.78)])
+    # roof vent
+    x, y = x1 * .3, (back + y1) / 2
+    z = LOW + (peak - LOW) * min(1 - abs(x) / (x1 + OVER), 1 - abs(y) / (y1 + OVER) if m.recipe.get("hipped") else 1)
+    ring = [(x - .13, y - .13), (x + .13, y - .13), (x + .13, y + .13), (x - .13, y + .13)]
+    for p, r in zip(ring, ring[1:] + ring[:1]):
+        q.face("shade", [(*p, z - .12), (*r, z - .12), (*r, z + .45), (*p, z + .45)])
+    q.face("shade", [(*p, z + .45) for p in ring])
+
+
 def clubhouse(m):
     {"phase_4": club_phase_4, "phase_2": club_phase_2, "laundry": club_laundry}[m.recipe["club"]](m)
 
@@ -2169,4 +2285,4 @@ FORMS = {"village_walk_up": walk_up, "village_wings": winged, "village_pavilions
          "village_gabled": gabled, "village_steep": steep,
          "village_tall": tall, "village_compact": compact,
          "village_offset": offset, "village_square": square, "village_twin": twin,
-         "village_club": clubhouse}
+         "village_club": clubhouse, "village_mail": mail_shelter}

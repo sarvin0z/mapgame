@@ -15,7 +15,7 @@ import { pointInRing } from './spatial.ts';
 import { LAYER, LIFT, addMesh, boxInto, railSegment, hash, instanced, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
 import type { Terrain } from './terrain.ts';
 import { blob } from './occlusion.ts';
-import { clippedRows, plinthLayout } from './overheadStructures.ts';
+import { clippedRows, plinthLayout, plinthPlaza } from './overheadStructures.ts';
 
 const lin = (c: number[]) => c.map(v => Math.pow(v, 2.2));
 const WHITE = lin([0.95, 0.95, 0.93]);
@@ -486,7 +486,8 @@ function buildRockGarden(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGro
   const q = new THREE.Quaternion();
   for (let du = -f.L / 2 + 2; du < f.L / 2 - 1; du += 3.2) for (let dv = -f.W / 2 + 2; dv < f.W / 2 - 1; dv += 3.2) {
     const p = at(f, du + (hash(`ru${du}`) - 0.5) * 1.2, dv + (hash(`rv${dv}${du}`) - 0.5) * 1.2);
-    if (!pointInRing(p, a.outer) || rocks.length >= 16) continue;
+    // clear of Founders North's terrace and steps (blender/campus_core.py)
+    if (!pointInRing(p, a.outer) || rocks.length >= 16 || p[1] > 238.4 || p[0] > 98.4 || (p[0] > 94 && p[1] > 234.5)) continue;
     const y = T.heightAt(p[0], p[1]);
     peds.push(new THREE.Matrix4().compose(new THREE.Vector3(p[0], y, -p[1]), q.identity(), new THREE.Vector3(1, 1, 1)));
     const s = 0.35 + hash(`rs${p[0]}`) * 0.35;
@@ -641,8 +642,8 @@ function buildDoors(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials, g
 
 /**
  * The Plinth (Student Union plaza): a white louvered canopy whose concentric
- * slats let light through, around a stepped round pool with a tall concrete
- * mist column (reference photos). Canopy outline and the open ring in it come
+ * slats let light through, around a stepped round pool of gray granite with a dark
+ * mist column, timber decks and vines on the posts (the owner's photos 74, 76, 77 and 82). Canopy outline and the open ring in it come
  * from OSM; the fountain is centered in that open ring.
  */
 function buildPlinth(b: Building, T: Terrain, mats: CampusMaterials, g: ExtraGroups) {
@@ -671,54 +672,111 @@ function buildPlinth(b: Building, T: Terrain, mats: CampusMaterials, g: ExtraGro
     boxInto(steel, [x, (y + columnTop) / 2, -north],
       [width, columnTop - y, width], yaw, [.95, .96, .96]);
   }
-  addMesh(g.detail, steel, plinthSteel, { cast: true });
+  // Vines climb every third post and fan out under the slats; banners hang beside others.
+  const leaves = new MeshBuilder();
+  columns.forEach(({ point: [x, north] }, i) => {
+    const y = T.heightAt(x, north);
+    if (i % 3 === 0) vine(steel, leaves, x, north, y, top, i);
+    else if (i % 6 === 1) boxInto(steel, [x + Math.cos(yaw) * .45, y + 3.5, -(north + Math.sin(yaw) * .45)], [.62, 1.7, .03], yaw, i % 4 === 1 ? [.72, .16, .03] : [.05, .17, .12]);
+  });
+  addMesh(g.detail, leaves, mats.vine);
+  // Gray pavers across the whole plaza, under the pool as well, so no lawn shows round it.
   const floor = new MeshBuilder();
-  addDrapedPolygon(floor, b.outer, openings, T, LIFT.plaza + .006, [.95, .94, .92], 2);
+  addDrapedPolygon(floor, b.outer, [], T, LIFT.plaza + .006, [.62, .68, .74], 2);
   addMesh(g.base, floor, mats.layers.path, { order: LAYER.plaza + 1 });
-  if (!hole) return;
-  let rh = 0;
-  for (const p of hole) rh += Math.hypot(p[0] - c[0], p[1] - c[1]) / hole.length;
-  if (rh < 3 || rh > 25) return;
-  // The pool sits level with the highest ground inside the ring, so the lawn model never shows through it.
-  const R = Math.min(rh * 0.8, 9);
-  let poolTop = -Infinity;
-  for (let r = 0; r <= R + 0.6; r += 1) for (let a = 0; a < 16; a++) poolTop = Math.max(poolTop, T.heightAt(c[0] + Math.cos(a / 16 * Math.PI * 2) * r, c[1] + Math.sin(a / 16 * Math.PI * 2) * r));
-  buildFountain(c, R, poolTop, mats, g);
+  const plaza = plinthPlaza(b, T);
+  if (plaza) buildPool(plaza, steel, mats, g);
+  addMesh(g.detail, steel, plinthSteel, { cast: true });
 }
 
-function buildFountain(c: Pt, R: number, y: number, mats: CampusMaterials, g: ExtraGroups) {
-  const steps = new MeshBuilder();
-  const ring = (r0: number, r1: number, h: number, seg = 48) => {
-    for (let k = 0; k < seg; k++) {
-      const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
-      const p = (r: number, a: number, yy: number) => [c[0] + Math.cos(a) * r, yy, -(c[1] + Math.sin(a) * r)];
-      steps.quad(p(r1, a0, h), p(r0, a0, h), p(r0, a1, h), p(r1, a1, h), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.92, 0.9, 0.86]);
-      const n = [Math.cos((a0 + a1) / 2), 0, -Math.sin((a0 + a1) / 2)];
-      steps.quad(p(r1, a0, h - 0.18), p(r1, a1, h - 0.18), p(r1, a1, h), p(r1, a0, h), [-n[0], 0, -n[2]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.8, 0.78, 0.74]);
+/** A woody vine: three stems wound round the post that fan out into branches under the slats, and its leaf sprays. */
+function vine(wood: MeshBuilder, leaves: MeshBuilder, x: number, north: number, y: number, top: number, seed: number) {
+  const h = (k: string | number) => hash(`vine ${seed} ${k}`);
+  const BARK = [[.1, .07, .05], [.07, .05, .035], [.13, .095, .07]];
+  /** Three-sided stem between two points, thinner at the far end. */
+  const stem = (a: number[], b: number[], ra: number, rb: number, tone: number) => {
+    for (let k = 0; k < 3; k++) {
+      const t0 = k / 3 * Math.PI * 2, t1 = (k + 1) / 3 * Math.PI * 2, m = (t0 + t1) / 2;
+      const q = (c: number[], r: number, t: number) => [c[0] + Math.cos(t) * r, c[1], c[2] - Math.sin(t) * r];
+      wood.quad(q(a, ra, t0), q(a, ra, t1), q(b, rb, t1), q(b, rb, t0), [Math.cos(m), 0, -Math.sin(m)], [[0, 0], [1, 0], [1, 1], [0, 1]], BARK[(k + tone) % 3]);
     }
   };
-  // A full raised stone ring round the basin, then three seating steps down to the pool.
-  const stone = new MeshBuilder();
-  const seg = 64, r0 = R, r1 = R + 0.6, top = y + 0.45;
-  for (let k = 0; k < seg; k++) {
-    const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
-    const p = (r: number, a: number, yy: number) => [c[0] + Math.cos(a) * r, yy, -(c[1] + Math.sin(a) * r)];
-    const n0 = [Math.cos((a0 + a1) / 2), 0, -Math.sin((a0 + a1) / 2)];
-    stone.quad(p(r1, a0, top), p(r0, a0, top), p(r0, a1, top), p(r1, a1, top), [0, 1, 0], [[0, 0], [0.6, 0], [0.6, 1], [0, 1]], [0.86, 0.8, 0.7]);
-    stone.quad(p(r1, a0, y - 0.1), p(r1, a1, y - 0.1), p(r1, a1, top), p(r1, a0, top), n0, [[0, 0], [1, 0], [1, 0.5], [0, 0.5]], [0.78, 0.72, 0.62]);
-    stone.quad(p(r0, a1, y - 0.1), p(r0, a0, y - 0.1), p(r0, a0, top), p(r0, a1, top), [-n0[0], 0, -n0[2]], [[0, 0], [1, 0], [1, 0.5], [0, 0.5]], [0.74, 0.68, 0.58]);
+  /** A leaf spray: a square card of the leaf photo, lit as part of the round crown. */
+  const spray = (c: number[], size: number, turn: number, tilt: number, tone: number) => {
+    const u = [Math.cos(turn) * size / 2, 0, -Math.sin(turn) * size / 2];
+    const v = [-Math.sin(turn) * Math.cos(tilt) * size / 2, Math.sin(tilt) * size / 2, -Math.cos(turn) * Math.cos(tilt) * size / 2];
+    const at = (i: number, j: number) => [c[0] + u[0] * i + v[0] * j, c[1] + v[1] * j, c[2] + u[2] * i + v[2] * j];
+    const n = [c[0] - x, 1.2, c[2] + north], l = Math.hypot(n[0], n[1], n[2]);
+    leaves.quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), n.map(q => q / l), [[0, 0], [1, 0], [1, 1], [0, 1]], [tone * .95, tone * 1.05, tone * .7]);
+  };
+  const fork = y + (top - y) * .62, STEPS = 5;
+  for (let strand = 0; strand < 3; strand++) {
+    const at = (k: number) => { const t = strand * 2.1 + seed + k * 1.25, r = .2 - k * .012; return [x + Math.cos(t) * r, y - .05 + (fork - y) * k / STEPS, -north - Math.sin(t) * r]; };
+    for (let k = 0; k < STEPS; k++) stem(at(k), at(k + 1), .085 - k * .008, .077 - k * .008, strand);
+    for (let limb = 0; limb < 3; limb++) {
+      const turn = (strand * 3 + limb) / 9 * Math.PI * 2 + h('t' + strand + limb) * .5, reach = 1.5 + h('r' + strand + limb) * 1.3;
+      const root = at(STEPS), out = (f: number, z: number) => [x + Math.cos(turn) * reach * f, z, -north - Math.sin(turn) * reach * f];
+      const elbow = out(.38, fork + (top - fork) * .55), tip = out(1, top - .12);
+      stem(root, elbow, .045, .03, strand);
+      stem(elbow, tip, .03, .015, strand);
+      // Sprays along the limb, just under the slats and through them.
+      for (let k = 0; k < 5; k++) {
+        const f = .3 + k * .18, key = `${strand}${limb}${k}`;
+        const c = out(f, top - .42 + f * .32 + h('z' + key) * .3);
+        c[0] += (h('x' + key) - .5) * .7; c[2] += (h('y' + key) - .5) * .7;
+        spray(c, 1.3 + h('s' + key) * .7, h('a' + key) * 6.3, .35 + h('i' + key) * .95, .75 + h('c' + key) * .45);
+      }
+    }
   }
-  addMesh(g.detail, stone, mats.stoneV, { cast: true });
-  const poolR = R - 0.02; // fills the basin inside the stone ring
-  addMesh(g.detail, steps, mats.curb, { cast: true });
-  const water = new THREE.Mesh(new THREE.CircleGeometry(poolR, 48).rotateX(-Math.PI / 2), mats.fountainWater);
-  // A shallow pool level with the plaza (the ground model has no basin).
-  water.position.set(c[0], y + 0.04, -c[1]);
+  for (let k = 0; k < 7; k++) {   // and a sleeve of leaves up the stems
+    const t = k * 2.4 + seed, z = y + 1.9 + (fork - y - 1.2) * k / 6;
+    spray([x + Math.cos(t) * .16, z, -north - Math.sin(t) * .16], .75 + h('w' + k) * .4, t, 1.25, .65 + h('g' + k) * .35);
+  }
+}
+
+function buildPool(plaza: NonNullable<ReturnType<typeof plinthPlaza>>, steel: MeshBuilder, mats: CampusMaterials, g: ExtraGroups) {
+  const { center: c, R, ground: y, decks, deckTop } = plaza;
+  const uv = [[0, 0], [1, 0], [1, 1], [0, 1]], SEG = 48;
+  const p = (r: number, k: number, z: number, seg = SEG) => { const a = k / seg * Math.PI * 2; return [c[0] + Math.cos(a) * r, z, -(c[1] + Math.sin(a) * r)]; };
+  // Gray granite: a broad rim and two steps down from it, sawn slabs with fine joints, darker on the risers.
+  for (let k = 0; k < SEG; k++) {
+    const a = (k + .5) / SEG * Math.PI * 2, n = [Math.cos(a), 0, -Math.sin(a)];
+    const slab = [.3, .27, .33, .29, .31, .26][(k >> 2) % 6];
+    for (let step = 0; step < 3; step++) {
+      const r0 = R + step * .55, r1 = r0 + .55, z = y + .48 - step * .16, foot = step < 2 ? z - .16 : y - .1;
+      const f = slab * (1 - step * .06);
+      steel.quad(p(r1, k, z), p(r0, k, z), p(r0, k + 1, z), p(r1, k + 1, z), [0, 1, 0], uv, [f * .82, f, f * 1.2]);
+      steel.quad(p(r1, k, foot), p(r1, k + 1, foot), p(r1, k + 1, z), p(r1, k, z), n, uv, [f * .42, f * .56, f * .72]);
+    }
+    steel.quad(p(R, k + 1, y), p(R, k, y), p(R, k, y + .48), p(R, k + 1, y + .48), [-n[0], 0, -n[2]], uv, [.035, .045, .055]);
+  }
+  const water = new THREE.Mesh(new THREE.CircleGeometry(R + .01, SEG).rotateX(-Math.PI / 2), mats.fountainWater);
+  water.position.set(c[0], y + .38, -c[1]);
   g.detail.add(water);
-  const column = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.2, 0.9), mats.concrete);
-  column.position.set(c[0], y + 3.6, -c[1]);
-  column.castShadow = true;
-  g.detail.add(column);
+  // The dark metal column the mist comes off.
+  for (let k = 0; k < 14; k++) {
+    const a = (k + .5) / 14 * Math.PI * 2, n = [Math.cos(a), 0, -Math.sin(a)];
+    steel.quad(p(.46, k, y, 14), p(.46, k + 1, y, 14), p(.46, k + 1, y + 6.4, 14), p(.46, k, y + 6.4, 14), n, uv, [.05, .08, .115]);
+    steel.quad(p(.46, k, y + 6.4, 14), p(.46, k + 1, y + 6.4, 14), p(0, 0, y + 6.4), p(0, 0, y + 6.4), [0, 1, 0], uv, [.05, .06, .075]);
+  }
+  // Ipe decks: long boards with dark gaps on top, four laid on edge round the sides.
+  const IPE = [[.14, .085, .055], [.17, .105, .068], [.12, .072, .046], [.155, .095, .06]];
+  for (const { x, y: north, w, d } of decks) {
+    boxInto(steel, [x, deckTop - .29, -north], [w - .06, .54, d - .06], 0, [.03, .015, .01]);
+    const boards = Math.round(w / .3);
+    for (let i = 0; i < boards; i++) {
+      const x0 = x - w / 2 + w * i / boards + .012, x1 = x - w / 2 + w * (i + 1) / boards - .012;
+      steel.quad([x0, deckTop, -(north - d / 2)], [x1, deckTop, -(north - d / 2)], [x1, deckTop, -(north + d / 2)], [x0, deckTop, -(north + d / 2)], [0, 1, 0], uv, IPE[(i * 3) % 4]);
+    }
+    for (let i = 0; i < 4; i++) {
+      const z1 = deckTop - i * .14, z0 = z1 - .125, tone = IPE[(i + 1) % 4];
+      const X0 = x - w / 2, X1 = x + w / 2, N0 = -(north - d / 2), N1 = -(north + d / 2);
+      steel.quad([X0, z0, N0], [X1, z0, N0], [X1, z1, N0], [X0, z1, N0], [0, 0, 1], uv, tone);
+      steel.quad([X1, z0, N0], [X1, z0, N1], [X1, z1, N1], [X1, z1, N0], [1, 0, 0], uv, tone);
+      steel.quad([X1, z0, N1], [X0, z0, N1], [X0, z1, N1], [X1, z1, N1], [0, 0, -1], uv, tone);
+      steel.quad([X0, z0, N1], [X0, z0, N0], [X0, z1, N0], [X0, z1, N1], [-1, 0, 0], uv, tone);
+    }
+  }
   // Mist: particles drifting out from the column base and rising, animated in the vertex shader.
   const n = 420;
   const seeds = new Float32Array(n * 3);
@@ -728,7 +786,7 @@ function buildFountain(c: Pt, R: number, y: number, mats: CampusMaterials, g: Ex
   pg.setAttribute('seed', new THREE.BufferAttribute(seeds, 3));
   pg.boundingSphere = new THREE.Sphere(new THREE.Vector3(c[0], y + 2, -c[1]), R + 4);
   const mist = new THREE.Points(pg, mats.mist);
-  mist.position.set(c[0], y - 0.4, -c[1]);
+  mist.position.set(c[0], y, -c[1]);
   mist.onBeforeRender = () => { mats.mist.uniforms.uTime.value = performance.now() / 1000; };
   g.detail.add(mist);
 }

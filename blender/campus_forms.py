@@ -340,6 +340,53 @@ def ribbon(f, a, b, levels, top, base=BASE, bay=6.7, reveal=1.0):
 
 
 # ---------------------------------------------------------------------- Lloyd V. Berkner Hall
+def berkner_bridge(m, f):
+    """Bent glass bridge to Engineering and Computer Science North, on round columns.
+
+    From the owner's photos 34 to 37: metal bands above and below three rows of panes. Outline from the map,
+    roof height from the scan, underside estimated from the photos.
+    """
+    LOW, SILL, HEAD, HIGH = 3.77, 4.72, 7.62, 8.67
+    east = [(4.82, 148.6), (4.8, 150.8), (5.0, 158.9), (7.7, 170.6), (10.9, 183.5), (11.0, 185.6), (10.95, 188.7)]
+    west = [(1.95, 147.8), (1.98, 150.8), (2.1, 159.4), (4.9, 170.7), (8.0, 182.6), (8.3, 184.2), (8.3, 187.75)]
+    for line in (east, west[::-1]):
+        for a, b in zip(line, line[1:]):
+            f.wall(a, b, LOW, SILL, "panel")
+            f.glass(a, b, SILL, HEAD, "lobby", 3.0)
+            f.wall(a, b, HEAD, HIGH, "panel")
+    for a, b, c, d in zip(west, east, east[1:], west[1:]):
+        f.slab([a, b, c, d], HIGH, "roof")
+        f.slab([a, b, c, d], LOW, "sill", down=True)
+        f.solid([a, b, c, d], LOW, HIGH)
+    for p in ((3.6, 159.5), (6.1, 169.8), (9.5, 183.9)):
+        m.post(p, LOW, .42, "sill", sides=12)
+
+
+def berkner_walk(m, f):
+    """Planter curb and black stone wall along the south walk, and two bins at the south-west doors.
+
+    From the owner's photos 38 to 40 and photo 89, by eye: lengths and exact places are estimates.
+    """
+    def curb(points, height, thick, tile):
+        for a, b in zip(points, points[1:]):
+            length, u, n = side(a, b)
+            count = max(1, round(length / 5))
+            for i in range(count):
+                p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+                P, Q = (along(v, u, n, 0, -thick) for v in (p, q))
+                zp, zq = m.ground(p) + height, m.ground(q) + height
+                f.flat([(p, zp - height - .3), (q, zq - height - .3), (q, zq), (p, zp)], tile)
+                f.flat([(p, zp), (q, zq), (Q, zq), (P, zp)], tile)
+                f.flat([(Q, zq - height - .3), (P, zp - height - .3), (P, zp), (Q, zq)], tile)
+                f.solid([p, q, Q, P], min(zp, zq) - height - .5, max(zp, zq))
+
+    curb([(-37.0, 187.4), (-37.0, 179.9), (3.0, 179.9), (3.0, 187.4)], .42, .4, "sill")
+    curb([(-40.4, 186.4), (-40.4, 179.9)], .6, .7, "screen")
+    for x in (-46.2, -42.2):
+        f.prism([(x + .27 * math.cos(k * math.tau / 6), 187.0 + .27 * math.sin(k * math.tau / 6)) for k in range(6)],
+                m.ground((x, 187.0)) - .05, m.ground((x, 187.0)) + 1.0, "dark", roof="dark", collide=False)
+
+
 def berkner_hall(m):
     """Three low storeys of hammered and smooth precast, four stair cores, two rooftop rooms.
 
@@ -348,6 +395,7 @@ def berkner_hall(m):
     """
     f = Forms(m)
     TOP, CORE = 8.95, 11.5
+    berkner_bridge(m, f)
     X0, X1, Y0, Y1 = -46.72, 11.8, 187.72, 232.9     # long body
     EX0, EX1, EY0, EY1 = -57.3, 26.95, 198.2, 222.5  # end pavilions
     DOOR = 5.1
@@ -358,11 +406,17 @@ def berkner_hall(m):
         ribbon(f, at(DOOR), at(length - DOOR), [(.75, 2.75), (4.75, 6.85)], TOP)
         # Recessed entrances beside the stair cores.
         for s, e, wall_at in ((0, DOOR, 0), (length - DOOR, length, length)):
-            f.wall(at(s), at(e), 6.9, TOP, CAST)
-            f.wall(at(s), at(e), 3.0, 6.9, ROUGH)
+            f.wall(at(s), at(e), 7.2, TOP, CAST)
+            f.wall(at(s), at(e), 4.5, 7.2, ROUGH)
+            f.wall(at(s), at(e), 3.0, 4.5, CAST)
             c, d = f.niche(at(s), at(e), 0, 3.0, 4.7, tile="rough_a", floor="paving")
             f.glass(c, d, .02, 3.0, "storefront", 2.6)
-            f.doors(along(c, u, n, DOOR / 2, 0), u, n)
+            # Three door leaves (the owner's photo 40): the tile's pair and one more half of it.
+            f.doors(along(c, u, n, DOOR / 2 - .47, 0), u, n)
+            p, q = (along(c, u, n, DOOR / 2 + v, .05) for v in (.48, 1.43))
+            m.quad("doors", [(p, .03), (q, .03), (q, 2.33), (p, 2.33)], ((0, 0), (.5, 0), (.5, 1), (0, 1)))
+            for v, w in ((.12, DOOR / 2 - 1.45), (DOOR / 2 + 1.46, DOOR - .12)):
+                f.wall(along(c, u, n, v), along(c, u, n, w), .95, 1.13, "timber", out=.05)
             f.letters("BERKNER HALL", at((s + e) / 2, .04), n, 3.35, .34, 3.7, "letters")
     for x, y0, y1, flip in ((EX0, EY0, EY1, True), (EX1, EY0, EY1, False)):
         a, b = ((x, y1), (x, y0)) if flip else ((x, y0), (x, y1))
@@ -415,13 +469,14 @@ def berkner_hall(m):
     for x0, y0, x1, y1 in ((-52.65, 189.38, X0 + .02, EY0 + .02), (-52.65, EY1 - .02, X0 + .02, 231.8),
                            (X1 - .02, 188.67, 17.92, EY0 + .02), (X1 - .02, EY1 - .02, 17.92, 231.42)):
         r = rect(x0, y0, x1, y1)
-        for lo, hi, finish in ((BASE, 4.5, ROUGH), (4.5, 5.4, CAST), (5.4, 9.5, ROUGH), (9.5, CORE, CAST)):
+        for lo, hi, finish in ((BASE, 3.0, ROUGH), (3.0, 4.5, CAST), (4.5, 9.5, ROUGH), (9.5, CORE, CAST)):
             f.prism(r, lo, hi, finish, roof="roof" if hi == CORE else None, collide=False)
         f.solid(r, -1.2, CORE)
     for y0, y1 in ((191.0, 201.8), (217.4, 228.9)):
-        f.box(-32.3, y0, -8.6, y1, TOP - .1, 13.05, CAST)
+        f.box(-32.3, y0, -8.6, y1, TOP - .1, 13.05, "metal")
     # Cross-roof duct run that the scan shows over the middle.
     f.box(-39.0, 208.6, -2.0, 211.0, TOP - .1, 11.6, "metal", roof="metal", collide=False)
+    berkner_walk(m, f)
     f.ramps()
 
 
@@ -543,17 +598,112 @@ def mcdermott_library(m):
 
 
 # ---------------------------------------------------------------------- Founders Building
+def ribs(f, a, b, z0, z1, pitch=1.25, deep=.34, tile="cast_plain"):
+    """Deep vertical concrete ribs, as in the rock garden photo."""
+    length, u, n = side(a, b)
+    count = max(1, round(length / pitch))
+    step = length / count
+    for i in range(count):
+        l, r = i * step + step * .22, i * step + step * .78
+        p, q = along(a, u, n, l), along(a, u, n, r)
+        P, Q = along(a, u, n, l + .08, deep), along(a, u, n, r - .08, deep)
+        f.flat([(P, z0), (Q, z0), (Q, z1), (P, z1)], tile)
+        f.flat([(p, z0), (P, z0), (P, z1), (p, z1)], "soffit")
+        f.flat([(Q, z0), (q, z0), (q, z1), (Q, z1)], "soffit")
+    f.wall(a, b, z0, z1, "cast_plain")
+
+
+def stone(m, tile, points, slab=1.8, size=.24):
+    """Quad (sloped or level) laid with slabs of speckled stone, at a scale that shows the grain."""
+    (a, za), (b, zb), (c, zc), (d, zd) = points
+    across = max(1, math.ceil(math.dist(a, b) / slab - .05))
+    w, deep = math.dist(a, b) / across * size, min(.9, max(.1, math.dist((*a, za), (*d, zd))) * size)
+    for i in range(across):
+        l, r = i / across, (i + 1) / across
+        k = i * 5 + round(za * 7)                             # another part of the tile for every slab
+        u, v = .04 + (.92 - w) * (k % 4) / 3, .04 + (.92 - deep) * (k * 3 % 7) / 6
+        m.quad(tile, [(lerp(a, b, l), za), (lerp(a, b, r), zb), (lerp(d, c, r), zc), (lerp(d, c, l), zd)],
+               ((u, v), (u + w, v), (u + w, v + deep), (u, v + deep)))
+
+
+def founders_stairs(m, f):
+    """Walled stairs up the slope to the south-east door, with stone planters beside them.
+
+    From the owner's photos 20 to 23. Landing, wall and planter heights are from the laser scan; the number of
+    steps is counted from photo 22.
+    """
+    at = lambda z: z - 208.53                                 # scan elevation to height above the building's seat
+    W, E, FOOT, LAND, UP, HEAD, DOOR = 154.3, 156.8, 180.0, 182.3, 184.6, 192.0, 194.3
+    low, mid, high = m.ground((155.5, FOOT)) + .02, at(209.0), at(211.72)
+
+    def flight(y0, y1, z0, z1, x1, steps):
+        for i in range(steps):
+            y, z = y0 + (y1 - y0) * i / steps, z0 + (z1 - z0) * (i + 1) / steps
+            n = y0 + (y1 - y0) * (i + 1) / steps
+            stone(m, "roof", [((W, y), z - (z1 - z0) / steps), ((x1, y), z - (z1 - z0) / steps), ((x1, y), z), ((W, y), z)])
+            stone(m, "roof", [((W, y), z), ((x1, y), z), ((x1, n), z), ((W, n), z)])
+        m.solids["paving"].append([[W, y0, z0], [x1, y0, z0], [x1, y1, z1], [W, y1, z1]])
+
+    flight(FOOT, LAND, low, mid, E, 6)
+    flight(UP, HEAD, mid, high, E, 16)
+    for y0, y1, z in ((LAND, UP, mid), (HEAD, DOOR, high)):
+        stone(m, "roof", [((W, y0), z), ((E, y0), z), ((E, y1), z), ((W, y1), z)])
+        m.solids["paving"].append([[W, y0, z], [E, y0, z], [E, y1, z], [W, y1, z]])
+
+    def block(x0, y0, x1, y1, top):
+        f.box(x0, y0, x1, y1, BASE, at(top), "block", roof="sill")
+
+    for y0, y1, top in ((179.4, 180.7, 209.3), (180.7, 183.0, 210.3), (183.0, 187.0, 211.0), (187.0, 190.0, 212.0), (190.0, DOOR, 213.0)):
+        block(W - .42, y0, W, y1, top)
+    for y0, y1, top in ((181.3, 187.6, 210.85), (187.6, 190.0, 212.0), (190.0, DOOR, 213.0)):
+        block(E, y0, E + .4, y1, top)
+    block(E - .02, 180.85, E + .48, 181.35, 211.05)           # pier at the front of the wall
+    # Upper planter against the wall, a lower one in front of it and one beside the plaza.
+    for x0, y0, x1, y1, top, leaf in ((E + .4, 181.6, 161.3, 187.4, 210.85, .5), (E + .48, 180.4, 161.9, 181.6, 209.0, .45),
+                                      (161.3, 181.6, 165.4, 187.4, 208.1, .5)):
+        block(x0, y0, x1, y1, top)
+        l, r, s, e = x0 + .15, x1 - .15, y0 + .15, y1 - .1    # one planted mass with an uneven top
+        nx, ny = max(2, round((r - l) / .9)), max(1, round((e - s) / 1.4))
+        def at_grid(i, j, l=l, r=r, s=s, e=e, nx=nx, ny=ny, top=top, leaf=leaf):
+            x, y = l + (r - l) * i / nx, s + (e - s) * j / ny
+            rough = ((i * 7 + j * 11 + round(l)) % 5) / 5
+            inset = .1 + .08 * rough
+            x += inset * ((i == 0) - (i == nx))
+            y += inset * ((j == 0) - (j == ny))
+            return (x, y), at(top) + leaf * (.8 + .4 * rough)
+        for i in range(nx):
+            for j in range(ny):
+                m.turf([at_grid(i, j), at_grid(i + 1, j), at_grid(i + 1, j + 1), at_grid(i, j + 1)])
+        rim = [(i, 0) for i in range(nx)] + [(nx, j) for j in range(ny)] + [(i, ny) for i in range(nx, 0, -1)] + [(0, j) for j in range(ny, 0, -1)]
+        for (i, j), (k, n) in zip(rim, rim[1:] + rim[:1]):
+            p, q = ((l + (r - l) * g / nx, s + (e - s) * h / ny) for g, h in ((i, j), (k, n)))
+            m.turf([(p, at(top)), (q, at(top)), at_grid(k, n), at_grid(i, j)])
+    # Pale handrails on both sides.
+    for x in (W + .08, E - .08):
+        line = [(FOOT, low), (LAND, mid), (UP, mid), (HEAD, high)]
+        for (y0, z0), (y1, z1) in zip(line, line[1:]):
+            m.beam((x, y0), (x, y1), z0 + .9, z1 + .9, .05, .05, "fin")
+        m.beam((x, FOOT), (x, FOOT), low, low + .9, .05, .05, "fin")
+    # Door at the top, one storey above the pavilion's floor.
+    f.doors((155.5, DOOR), (1, 0), (0, -1), z=high + .02)
+    f.glass((154.5, DOOR - .05), (156.5, DOOR - .05), high + 2.36, high + 3.5, "pane", 2)
+
+
 def founders_building(m):
     """1960s concrete building with a renovated east pavilion of glass, metal fins and a broad roof.
 
     Photo 12 shows the pavilion and a corner of the older building behind it. The older
-    elevations have no photograph: they follow Berkner Hall, its contemporary.
+    elevations have no photograph: they follow Berkner Hall, its contemporary. The side towards
+    Founders North is ribbed beside the rock garden (web photos 73 and 83, confirmed by the owner).
     """
     f = Forms(m)
     TOP, GRADE = 11.85, 2.1
     X0, X1, Y0, Y1 = 67.35, 157.0, 188.6, 230.2
-    for a, b in (((X0, Y0), (105.9, Y0)), ((115.25, Y0), (X1 - 3.7, Y0)), ((X1 - 2.8, Y1), (X0, Y1))):
+    for a, b in (((X0, Y0), (105.9, Y0)), ((115.25, Y0), (X1 - 3.7, Y0)), ((X1 - 2.8, Y1), (115.9, Y1))):
         ribbon(f, a, b, [(3.1, 5.0), (7.4, 9.5)], TOP, base=BASE, bay=6.4)
+    ribs(f, (105.8, Y1), (X0, Y1), BASE, TOP)
+    f.wall((115.9, Y1), (105.8, Y1), BASE, TOP, CAST)       # under and above the bridge to Founders North
+    f.doors((110.7, Y1), (-1, 0), (0, 1), z=m.ground((102, 232)) + .71)       # on the raised floor there
     # South entrance set back between the two halves.
     f.wall((105.9, Y0), (105.9, 191.9), BASE, TOP, ROUGH)
     f.wall((115.25, 191.9), (115.25, Y0), BASE, TOP, ROUGH)
@@ -580,12 +730,20 @@ def founders_building(m):
     # East pavilion.
     x0, x1, y0, y1 = 161.3, 172.1, 192.7, 226.2
     base, band0, band1, soffit = -1.25, 1.95, 2.95, 10.6
+
+    def ground_glass(a, b, bay):                             # the lower two of the six rows of panes in the tile
+        length, u, n = side(a, b)
+        count = max(1, round(length / bay))
+        for i in range(count):
+            p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+            m.quad("curtain", [(p, base + .12), (q, base + .12), (q, band0), (p, band0)], ((0, 0), (1, 0), (1, 1 / 3), (0, 1 / 3)))
+
     faces = [((x0, y0), (x1, y0), 0), ((x1, y0), (x1, y1 - 3.0), 1), ((x1, y1), (x0, y1), 2)]
     for a, b, which in faces:
         length, u, n = side(a, b)
         at = lambda t, d=0: along(a, u, n, t, d)
         f.wall(a, b, BASE, base + .12, "cast_plain", out=-.5)
-        f.glass(at(0, -.5), at(length, -.5), base + .12, band0, "lobby", 2.8)
+        ground_glass(at(0, -.5), at(length, -.5), 2.8)
         if which == 2:
             a = at(3.0)
             length -= 3.0
@@ -595,7 +753,7 @@ def founders_building(m):
             t = min(length - .1, max(.1, length * i / count))
             f.plate(along(a, u, n, t, .12), u, n, band1 + .2, soffit - .3, 1.15, .16, "fin")
     f.wall((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), BASE, base + .12, "cast_plain")
-    f.glass((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), base + .12, band0, "lobby", 2.5)
+    ground_glass((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), 2.5)
     # Open corner bay on the north-east with its balcony.
     f.glass((x1 - 3.0, y1 - 3.0), (x1 - 3.0, y1 - .5), band1, soffit, "curtain", 2.8)
     f.glass((x1 - .5, y1 - 3.0), (x1 - 3.0, y1 - 3.0), band1, soffit, "curtain", 2.8)
@@ -627,6 +785,7 @@ def founders_building(m):
     f.solid(r_out, 11.2, 11.5)
     for p, u, n in (((x1 - .5, 209.88), (0, 1), (1, 0)), ((165.64, y0 + .5), (1, 0), (0, -1)), ((165.97, y1 - .5), (-1, 0), (0, 1))):
         f.doors(p, u, n, z=max(base + .12, m.ground(along(p, u, n, 0, 1)) + .04), width=2.4)
+    founders_stairs(m, f)
     f.ramps()
 
 

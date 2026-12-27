@@ -533,7 +533,8 @@
         "rail": "4b3d33",
         "step": "6b5a48",
         "door": "6a5741",
-        "ring": "b09f79"
+        "ring": "b09f79",
+        "white": "ddd8ca"
       }
     },
     "louvre": {
@@ -544,6 +545,15 @@
       "streaks": 0,
       "metres": 0.8,
       "reveals": 10
+    },
+    "mail": {
+      "color": "cfc9ba",
+      "pattern": "sheet",
+      "metres": 3,
+      "courses": [
+        14,
+        8
+      ]
     }
   },
   "northside": {
@@ -1047,10 +1057,14 @@
       "divisions": 5,
       "rows": 5
     },
-    "frame": {
-      "color": "33393c",
-      "pattern": "plain",
-      "material": "facade"
+    "buff": {
+      "color": "a39480",
+      "pattern": "brick",
+      "material": "facade",
+      "courses": [
+        8,
+        30
+      ]
     },
     "black": {
       "pattern": "darkGlass",
@@ -1077,12 +1091,11 @@
       "material": "metal",
       "divisions": 12
     },
-    "orange": {
-      "color": "b76942",
-      "pattern": "panels",
+    "cream": {
+      "color": "c8c5b8",
+      "pattern": "ribs",
       "material": "metal",
-      "divisions": 3,
-      "rows": 6
+      "divisions": 12
     },
     "ivory": {
       "color": "d6cec0",
@@ -1098,7 +1111,11 @@
         "stucco_low": "c9c8c4",
         "copper": "945a42",
         "brass": "b28f4c",
-        "soot": "2b2a2a"
+        "soot": "2b2a2a",
+        "frame": "33393c",
+        "orange": "b76942",
+        "render": "e0d0a4",
+        "hedge": "3f5a35"
       }
     }
   },
@@ -1122,8 +1139,13 @@
         "letters": "3a3632",
         "letters_white": "dcd9d0",
         "timber": "a9814f",
-        "screen": "14161b"
-      }
+        "screen": "14161b",
+        "tint": "4d6e61",
+        "metal": "85898c",
+        "hedge": "43603a",
+        "jack": "bd5b52"
+      },
+      "grid": 4
     },
     "cast_plain": {
       "color": "b8b3a7",
@@ -1198,8 +1220,8 @@
       "doors": true
     },
     "curtain": {
-      "color": "2f6467",
-      "pattern": "teal",
+      "color": "1c2023",
+      "pattern": "darkGlass",
       "material": "glass",
       "courses": [
         2,
@@ -1213,11 +1235,6 @@
         196,
         200,
         202
-      ],
-      "sky": [
-        96,
-        150,
-        172
       ],
       "bar": 0.07
     },
@@ -1253,12 +1270,13 @@
         3
       ]
     },
-    "metal": {
-      "color": "85898c",
-      "pattern": "sheet",
+    "block": {
+      "color": "c3b08c",
+      "pattern": "stone",
+      "material": "facade",
       "courses": [
-        2,
-        2
+        3,
+        8
       ]
     },
     "seam": {
@@ -1465,6 +1483,29 @@
     "timber": {
       "pattern": "boards",
       "color": "9a6b40"
+    },
+    "ribs": {
+      "within": "navy",
+      "seed": 160,
+      "color": "677f7d",
+      "pattern": "seam",
+      "material": "metal",
+      "divisions": 10,
+      "gap": 0.4,
+      "shadow": 44
+    },
+    "slate": {
+      "within": "window",
+      "seed": 141,
+      "color": "304856",
+      "pattern": "glass",
+      "material": "glass",
+      "divisions": 3,
+      "frame": [
+        66,
+        73,
+        74
+      ]
     }
   },
   "engineering": {
@@ -1549,29 +1590,10 @@
         0.3
       ]
     },
-    "pane": {
-      "pattern": "teal",
-      "material": "glass",
-      "color": "6e7f86",
-      "courses": [
-        3,
-        1
-      ],
-      "unit": [
-        3.2,
-        2.7
-      ],
-      "frame": [
-        38,
-        42,
-        43
-      ],
-      "sky": [
-        168,
-        182,
-        192
-      ],
-      "bar": 0.07
+    "tan_cast": {
+      "color": "cbb999",
+      "pattern": "cast",
+      "streaks": 12
     },
     "dusk": {
       "pattern": "darkGlass",
@@ -1722,6 +1744,32 @@
         112
       ],
       "bar": 0.08
+    },
+    "pane": {
+      "pattern": "teal",
+      "material": "glass",
+      "color": "6e7f86",
+      "courses": [
+        3,
+        1
+      ],
+      "unit": [
+        3.2,
+        2.7
+      ],
+      "frame": [
+        38,
+        42,
+        43
+      ],
+      "sky": [
+        168,
+        182,
+        192
+      ],
+      "bar": 0.07,
+      "within": "ribbon",
+      "seed": 129
     }
   },
   "sciences": {
