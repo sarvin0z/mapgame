@@ -382,11 +382,66 @@ def arts_technology(m):
 
 
 # ---------------------------------------------------------------------- Natural Science and Engineering Research Lab
+def nserl_corner(m, f):
+    """North-west corner: a curved screen of fine metal ribs on concrete feet, red stairs in the gap beside it.
+
+    From the owner's photos 63 to 66. The outline of the notch behind it is from the map; the curve, the storey
+    heights and the size of the stairs are estimated by eye. The screen is drawn solid, though it is see-through.
+    """
+    cx, cy, radius, low, high = -24.6, 759.6, 13.4, .9, 19.0
+    at = lambda deg, r=radius: (cx + r * math.cos(math.radians(deg)), cy + r * math.sin(math.radians(deg)))
+    first, last, count = 88, 166, 14
+    for i in range(count):                                   # fine dark metal ribs, ten to a panel
+        s, e = (last - (last - first) * k / count for k in (i, i + 1))
+        for k in range(4):
+            z0, z1 = (low + (high - low) * v / 4 for v in (k, k + 1))
+            f.flat([(at(s), z0), (at(e), z0), (at(e), z1), (at(s), z1)], "ribs")
+    rings = 11
+    for z in (low, 5.0, 9.5, 14.0, high - .16):
+        for i in range(rings):
+            s, e = (last - (last - first) * k / rings for k in (i, i + 1))
+            f.flat([(at(s, radius + .16), z), (at(e, radius + .16), z), (at(e, radius + .16), z + .16),
+                    (at(s, radius + .16), z + .16)], "charcoal")
+    for i in range(4):                                       # back of the screen, seen from the stairs
+        s, e = (last - (last - first) * k / 4 for k in (i, i + 1))
+        f.flat([(at(e, radius - .1), low), (at(s, radius - .1), low), (at(s, radius - .1), high),
+                (at(e, radius - .1), high)], "charcoal")
+    for deg in (96, 113, 130, 147, 163):
+        x, y = at(deg)
+        f.box(x - .4, y - .4, x + .4, y + .4, BASE, low - .1, "soffit", roof="soffit", collide=False)
+    f.solid([at(d) for d in (first, 104, 120, 136, 152, last)] + [(-31.5, 759.0), (-24.6, 770.0)], -1.2, high)
+
+    # Red stairs: a landing on every floor and a flight up to the next, behind a steel rail.
+    X0, X1, Y0, Y1 = -36.6, -32.2, 757.6, 762.6
+    for k, z in enumerate((4.75, 9.5, 14.25)):
+        f.box(X0, Y0, X1, Y1, z - .45, z, "maroon", roof="maroon", bottom=True, soffit="maroon", collide=False)
+        for h in (.35, .7, 1.05):
+            f.wall((X0, Y1), (X0, Y0), z + h - .05, z + h, "maroon")
+        for y in (Y0 + .06, (Y0 + Y1) / 2, Y1 - .06):
+            f.wall((X0, y + .05), (X0, y - .05), z, z + 1.05, "maroon", out=.02)
+    for k, z in enumerate((0, 4.75, 9.5)):
+        a, b = ((Y1 - .3, Y0 + .5) if k % 2 else (Y0 + .5, Y1 - .3))
+        x0, x1 = X0 + .5, X0 + 2.0
+        f.flat([((x0, a), z), ((x1, a), z), ((x1, b), z + 4.4), ((x0, b), z + 4.4)][::1 if b > a else -1], "maroon")
+        side = [((x0, a), z - .35), ((x0, b), z + 4.05), ((x0, b), z + 4.45), ((x0, a), z + .05)]
+        f.flat(side if b < a else side[::-1], "maroon")
+        f.flat([((x0, a), z - .35), ((x1, a), z - .35), ((x1, b), z + 4.05), ((x0, b), z + 4.05)][::-1 if b > a else 1], "maroon")
+    for x, y in ((X0 + .1, Y0 + .1), (X0 + .1, Y1 - .1)):
+        f.box(x - .1, y - .1, x + .1, y + .1, BASE, 18.5, "steel", roof=None, collide=False)
+    f.doors((-33.6, 757.55), (-1, 0), (0, 1), z=.05, width=1.1, height=2.2)
+
+    # Pairs of tan flues on the roof.
+    for x, y in ((-6.0, 763.5), (-8.7, 763.5), (-16.0, 744.0), (-18.7, 744.0)):
+        f.prism([(x + .95 * math.cos(k * math.tau / 8), y + .95 * math.sin(k * math.tau / 8)) for k in range(8)],
+                24.1, 28.2, "canopy", roof="bronze", collide=False)
+
+
 def nserl(m):
     """Iridescent shingled tower and pavilion beside a curved four-storey glass wing.
 
     Photo 03 shows the south-east side. The scan gives the folded roof, the tower, the plant
-    screens and the canopies. The north and west sides have no photograph.
+    screens and the canopies. The north side and the north-west corner follow the owner's photos 63 to 66
+    (night, from the intersection); the west side repeats the north side's panels and window strips.
     """
     f = Forms(m)
     ROOF, TOP = 20.2, 21.0
@@ -402,9 +457,13 @@ def nserl(m):
                 f.glass(a, b, -.4 + k * 4.75, 4.35 + k * 4.75, "curtain", 3.2)
             f.wall(a, b, BASE, -.4, "soffit")
         else:
-            rows = [(z, z + 2.0, bays(length, 5.6, 2.6), "pane", 2.8, .35) for z in (1.4, 6.2, 11.0, 15.8)]
-            f.facade(a, b, 4.4, rows[:1] if length > 9 else [], "ashlar")
-            f.facade(a, b, TOP - .15, rows[1:] if length > 9 else [], "stucco", base=4.4)
+            # Tall plain panels between four thin strips of window.
+            joints = round(length / 6) if length > 9 and a not in ((-24.1, 770.4), (-25.1, 758.7)) else 0
+            rows = [(z, z + .6, [(.6, length - .6)], "pane", 6.0, .3) for z in (2.6, 7.6, 12.6, 17.6)]
+            f.facade(a, b, TOP - .15, rows if joints else [], "stucco")
+            for k in range(1, joints):
+                t = length * k / joints
+                f.wall(along(a, u, n, t - .09), along(a, u, n, t + .09), BASE, 18.2, "joint", out=.04, scale=40)
     f.solid(main, -1.2, TOP)
     f.slab(main, ROOF, "roof")
     plain = main[len(arc):] + main[:2]
@@ -437,9 +496,11 @@ def nserl(m):
         f.flat([(b1, ROOF), (a1, ROOF), (a1, ya), (b1, yb)], "steel")
 
     # Plant screens and the lift tower.
-    for x0, y0, x1, y1, z in ((-29.8, 713, -13.5, 737, 24.3), (-24, 741, -13.5, 767, 24.2), (-13.5, 752, 21.5, 767, 24.3)):
-        f.box(x0, y0, x1, y1, ROOF - .1, z, "seam", collide=False)
-    f.box(-31.5, 751.5, -21.5, 761.0, BASE, 30.2, "stucco", roof="soffit")
+    for x0, y0, x1, y1, z, tile in ((-29.8, 713, -13.5, 737, 24.3, "charcoal"), (-24, 741, -13.5, 767, 24.2, "stucco"),
+                                    (-13.5, 752, 21.5, 767, 24.3, "charcoal")):
+        f.box(x0, y0, x1, y1, ROOF - .1, z, tile, collide=False)
+    f.box(-31.5, 751.5, -21.5, 761.0, BASE, 30.2, "charcoal", roof="soffit")
+    nserl_corner(m, f)
     f.box(-34.0, 705.5, -13.4, 712.4, 4.8, 24.8, "stucco", roof="soffit", bottom=True, soffit="soffit")
 
     # Shingled tower with the glass stair projecting from its east face.

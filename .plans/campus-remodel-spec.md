@@ -312,6 +312,10 @@ Berkner rough concrete; Green Hall and Library concrete; Founders panels; Scienc
 11. Parking Structures 1, 3 and 4: corners, entrances, one interior level
     - Parking Structure 1, **no photo found 2026-12-26**: each corner, the car entrance, the stair tower. Scan: deck 12.6 m up, four rows of solar panels at 16.5 m, sloping middle ramp.
     - Original Callier Center (811 Synergy Park Blvd), **no usable photo found**: the round green-domed corner at the north-west, the street side, the entrance. Scan: walls 5 m, round corner 7 m, dome top 10.4 m; the game shows two storeys, which is wrong.
+    - North Office Building, **no usable photo found** (2026-12-26): long south side with the windows, the west end facing the walk, the entrance. One storey, built 1966 (2018 master plan appendix).
+    - Service Building (2860 Facilities Circle), **no usable photo found**: the front with the office door, the side with the loading doors. Holds mail, receiving and surplus offices.
+    - University Surplus, **no usable photo found**: the parking-lot side with the big doors, one end.
+    - Facilities Management shop, **no usable photo found**: the side with the big doors, one end; is it really dark brown?
 12. Synergy Park North 2, Waterview Academic Center, Energy Plant, Classroom Building, Founders West Annex, Service Building
 13. Police and Safety and Grounds: the back lot
 
@@ -505,3 +509,19 @@ bay spacing at Safety and Grounds, the bed's outline, tower width, bracing and a
 Measured against the previous commit, both versions in turn, 1920 x 1080 full screen, phone preset: 40.5 to 40.2 fps, draw calls
 level except +1 in the Sciences courtyard (its two leafy trees, owner's choice) and +1 east of Parking Structure 3 (the tower),
 -1 at the SSB walk; triangles +0 to +4.3 % (most at the Plinth); models 6,182 to 6,207 KB.
+
+## Lab corner, Village Building 12 and Berkner's south side (2026-12-27)
+
+From the owner's photos 4, 5, 34, 38 to 40 and 63 to 66 (locations answered in the owner's Google Doc) and photo 89.
+
+- **Natural Science and Engineering Research Lab**: curved screen of thin dark metal ribs (`ribs`, sharing a square with `navy`), red stairs, dark lift tower and roof flues at the
+  north-west corner; plain panels between four thin window strips on the north side. Triangles 3,222 before, 3,162 after.
+- **Building 12**: the stairs climb from the east side, the balconies open to the stair passage, hedges in front. The other
+  buildings of its type (3, 7, 8, 9) are unchanged. 1,976 before, 2,392 after.
+- **Berkner Hall**: smooth band over all four corner entrances and round the stair cores, three door leaves, metal rooftop
+  rooms; on the south side a paved forecourt, planter curb, black stone wall, bins, three trees, and wider steps under the
+  bridge. 1,624 before, 1,766 after.
+
+Not verified: the lab's west side (repeats the north), the screen's exact curve and heights (drawn solid, really see-through),
+flue positions, daylight color of the screen; that Building 12's photos show its east side; the lengths and places of
+Berkner's planter, black wall and trees (the photo shows more trees; three keep the speed); its other three corner entrances.

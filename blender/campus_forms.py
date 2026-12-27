@@ -362,6 +362,31 @@ def berkner_bridge(m, f):
         m.post(p, LOW, .42, "sill", sides=12)
 
 
+def berkner_walk(m, f):
+    """Planter curb and black stone wall along the south walk, and two bins at the south-west doors.
+
+    From the owner's photos 38 to 40 and photo 89, by eye: lengths and exact places are estimates.
+    """
+    def curb(points, height, thick, tile):
+        for a, b in zip(points, points[1:]):
+            length, u, n = side(a, b)
+            count = max(1, round(length / 5))
+            for i in range(count):
+                p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+                P, Q = (along(v, u, n, 0, -thick) for v in (p, q))
+                zp, zq = m.ground(p) + height, m.ground(q) + height
+                f.flat([(p, zp - height - .3), (q, zq - height - .3), (q, zq), (p, zp)], tile)
+                f.flat([(p, zp), (q, zq), (Q, zq), (P, zp)], tile)
+                f.flat([(Q, zq - height - .3), (P, zp - height - .3), (P, zp), (Q, zq)], tile)
+                f.solid([p, q, Q, P], min(zp, zq) - height - .5, max(zp, zq))
+
+    curb([(-37.0, 187.4), (-37.0, 179.9), (3.0, 179.9), (3.0, 187.4)], .42, .4, "sill")
+    curb([(-40.4, 186.4), (-40.4, 179.9)], .6, .7, "screen")
+    for x in (-46.2, -42.2):
+        f.prism([(x + .27 * math.cos(k * math.tau / 6), 187.0 + .27 * math.sin(k * math.tau / 6)) for k in range(6)],
+                m.ground((x, 187.0)) - .05, m.ground((x, 187.0)) + 1.0, "dark", roof="dark", collide=False)
+
+
 def berkner_hall(m):
     """Three low storeys of hammered and smooth precast, four stair cores, two rooftop rooms.
 
@@ -381,11 +406,17 @@ def berkner_hall(m):
         ribbon(f, at(DOOR), at(length - DOOR), [(.75, 2.75), (4.75, 6.85)], TOP)
         # Recessed entrances beside the stair cores.
         for s, e, wall_at in ((0, DOOR, 0), (length - DOOR, length, length)):
-            f.wall(at(s), at(e), 6.9, TOP, CAST)
-            f.wall(at(s), at(e), 3.0, 6.9, ROUGH)
+            f.wall(at(s), at(e), 7.2, TOP, CAST)
+            f.wall(at(s), at(e), 4.5, 7.2, ROUGH)
+            f.wall(at(s), at(e), 3.0, 4.5, CAST)
             c, d = f.niche(at(s), at(e), 0, 3.0, 4.7, tile="rough_a", floor="paving")
             f.glass(c, d, .02, 3.0, "storefront", 2.6)
-            f.doors(along(c, u, n, DOOR / 2, 0), u, n)
+            # Three door leaves (the owner's photo 40): the tile's pair and one more half of it.
+            f.doors(along(c, u, n, DOOR / 2 - .47, 0), u, n)
+            p, q = (along(c, u, n, DOOR / 2 + v, .05) for v in (.48, 1.43))
+            m.quad("doors", [(p, .03), (q, .03), (q, 2.33), (p, 2.33)], ((0, 0), (.5, 0), (.5, 1), (0, 1)))
+            for v, w in ((.12, DOOR / 2 - 1.45), (DOOR / 2 + 1.46, DOOR - .12)):
+                f.wall(along(c, u, n, v), along(c, u, n, w), .95, 1.13, "timber", out=.05)
             f.letters("BERKNER HALL", at((s + e) / 2, .04), n, 3.35, .34, 3.7, "letters")
     for x, y0, y1, flip in ((EX0, EY0, EY1, True), (EX1, EY0, EY1, False)):
         a, b = ((x, y1), (x, y0)) if flip else ((x, y0), (x, y1))
@@ -438,13 +469,14 @@ def berkner_hall(m):
     for x0, y0, x1, y1 in ((-52.65, 189.38, X0 + .02, EY0 + .02), (-52.65, EY1 - .02, X0 + .02, 231.8),
                            (X1 - .02, 188.67, 17.92, EY0 + .02), (X1 - .02, EY1 - .02, 17.92, 231.42)):
         r = rect(x0, y0, x1, y1)
-        for lo, hi, finish in ((BASE, 4.5, ROUGH), (4.5, 5.4, CAST), (5.4, 9.5, ROUGH), (9.5, CORE, CAST)):
+        for lo, hi, finish in ((BASE, 3.0, ROUGH), (3.0, 4.5, CAST), (4.5, 9.5, ROUGH), (9.5, CORE, CAST)):
             f.prism(r, lo, hi, finish, roof="roof" if hi == CORE else None, collide=False)
         f.solid(r, -1.2, CORE)
     for y0, y1 in ((191.0, 201.8), (217.4, 228.9)):
-        f.box(-32.3, y0, -8.6, y1, TOP - .1, 13.05, CAST)
+        f.box(-32.3, y0, -8.6, y1, TOP - .1, 13.05, "metal")
     # Cross-roof duct run that the scan shows over the middle.
     f.box(-39.0, 208.6, -2.0, 211.0, TOP - .1, 11.6, "metal", roof="metal", collide=False)
+    berkner_walk(m, f)
     f.ramps()
 
 

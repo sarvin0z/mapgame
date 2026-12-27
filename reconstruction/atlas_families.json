@@ -1484,6 +1484,16 @@
       "pattern": "boards",
       "color": "9a6b40"
     },
+    "ribs": {
+      "within": "navy",
+      "seed": 160,
+      "color": "677f7d",
+      "pattern": "seam",
+      "material": "metal",
+      "divisions": 10,
+      "gap": 0.4,
+      "shadow": 44
+    },
     "slate": {
       "within": "window",
       "seed": 141,

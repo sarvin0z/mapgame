@@ -25284,7 +25284,7 @@
             -106.95,
             72.96
           ],
-          "stairOuter": [
+          "stairSide": -1, "porch": true, "stairOuter": [
             true,
             false
           ]

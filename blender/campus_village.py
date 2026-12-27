@@ -986,9 +986,10 @@ def rake(q, height, x, y0, y1, s):
         q.face(tile, quad if s > 0 else quad[::-1])
 
 
-def steep_quarter(q, stairs, outer):
+def steep_quarter(q, stairs, outer, porch=False):
     """Quarter of the Phase 1 type: a low side under the long roof, then a gabled wing with a stair passage.
-    `outer` puts the stair on the passage's outer side, so that it keeps clear of the footpath."""
+    `outer` puts the stair on the passage's outer side, so that it keeps clear of the footpath. `porch` opens the
+    balconies to the passage as well, each with a corner pier (the owner's photos 4 and 5 of Building 12)."""
     storey, top, low, ridge = 2.65, 7.72, 5.4, 11.65
     front, side = 9.95, 9.5                                 # walls of the gabled wing and of the low sides
     q.pickets = .48
@@ -1026,8 +1027,10 @@ def steep_quarter(q, stairs, outer):
     l, r = 9.9, 13.1
     for x0, x1 in ((7.35, 9.25), (13.75, 15.65)):
         balconies(q, x0, x1, front - .02, 8.3, (x0 + x1) / 2, storey=storey, top=top)
-        stucco((x0, 8.3), (x0, front))
-        stucco((x1, front), (x1, 8.3))
+        if not porch or x0 > 11:
+            stucco((x1, front), (x1, 8.3))
+        if not porch or x0 < 11:
+            stucco((x0, 8.3), (x0, front))
     for x0, x1 in ((6.2, 7.35), (9.25, l), (r, 13.75), (15.65, 16.8)):
         stucco((x1, front), (x0, front))
     stucco((6.2, front), (6.2, side), low)
@@ -1066,8 +1069,12 @@ def steep_quarter(q, stairs, outer):
     # Stair passage, open from side to side
     lane, back, lip = 11.9 if outer else 11.2, 4.1, 8.35
     walk, climb = ((l, lane), (lane, r)) if outer else ((lane, r), (l, lane))
-    stucco((l, 0), (l, front))
-    stucco((r, front), (r, 0))
+    if porch:
+        for s in (1, -1):
+            open_side(q, s, 9.25, l, 8.3, 9.3, front, storey, top)
+    else:
+        stucco((l, 0), (l, front))
+        stucco((r, front), (r, 0))
     head = top - .3
     q.face("trim", [(r, front, head), (l, front, head), (l, front, top), (r, front, top)])
     q.face("shade", [(l, front, head), (r, front, head), (r, 0, head), (l, 0, head)])
@@ -1107,12 +1114,44 @@ def steep_quarter(q, stairs, outer):
         solid(*climb, back, lip - .5, foot, 1.4)
 
 
+def open_side(q, s, inner, lane, back, pier, front, storey, top):
+    """Side of a stair passage (s = 1 at low x, -1 mirrored about x = 11.5) with the balcony open to it."""
+    X = lambda x: x if s > 0 else 23.0 - x
+    beam = top - .53
+
+    def wall(a, b, z0=BASE, z1=top):
+        a, b = (X(a[0]), a[1]), (X(b[0]), b[1])
+        q.wall(*((a, b) if s > 0 else (b, a)), z0, z1, "stucco", 5.4)
+
+    def face(tile, points):
+        points = [(X(p[0]), *p[1:]) for p in points]
+        q.face(tile, points if s > 0 else points[::-1])
+
+    wall((lane, 0), (lane, back))
+    wall((lane, pier), (lane, front))
+    wall((inner, front), (inner, pier))
+    wall((inner, pier), (lane, pier), z1=beam)
+    wall((lane, back), (inner, back), z1=beam)
+    wall((lane, back), (lane, pier), beam)
+    wall((inner, pier), (inner, back), beam)
+    face("shade", [(inner, pier, beam), (lane, pier, beam), (lane, back, beam), (inner, back, beam)])
+    for floor in range(3):
+        z = floor * storey + .05
+        face("deck", [(inner, back, z), (lane, back, z), (lane, pier, z), (inner, pier, z)])
+        if floor:
+            face("shade", [(inner, pier, z - .42), (lane, pier, z - .42), (lane, back, z - .42), (inner, back, z - .42)])
+        face("trim", [(lane, back, z - .42), (lane, pier, z - .42), (lane, pier, z), (lane, back, z)])
+        a, b = (X(lane - .05), back), (X(lane - .05), pier)
+        q.rail(*((a, b) if s > 0 else (b, a)), z)
+
+
 def steep(m):
     signs = m.solids["numberSigns"] = []
     for sx in (1, -1):
         for sy in (1, -1):
             q = Quarter(m, m.recipe["place"], sx, sy)
-            steep_quarter(q, sy > 0, m.recipe["stairOuter"][0 if sx > 0 else 1])
+            steep_quarter(q, sy * m.recipe.get("stairSide", 1) > 0, m.recipe["stairOuter"][0 if sx > 0 else 1],
+                          m.recipe.get("porch", False))
             for p, out in [((16.22, 9.95), (16.22, 10.95))] + ([((21.6, 6.7), (22.6, 6.7))] if sy > 0 else []):
                 p, out = q.at(*p), q.at(*out)
                 signs.append([round(v, 3) for v in (*p, out[0] - p[0], out[1] - p[1], m.level(4.1), 1.0)])

@@ -107,6 +107,16 @@ export function applySceneEdits(campus: CampusData) {
   campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
   // The museum stands on legs over its forecourt: paving carries on under it (web photo 60, owner 2026-12-26).
   campus.areas.push({ kind: 'plaza', outer: [[243.5, -189], [326, -186.6], [326, -254.5], [250, -249.8], [244, -232]] });
+  // Berkner Hall's south side (owner's photos 34, 38 to 40): paving up to the south-west doors, wider steps and a
+  // paved landing under the glass bridge, and shade trees behind the planter curb (three: more slows the walk).
+  // Drawn as wide walks, so that it gets the pebble paving of the walks around it.
+  campus.roads.push({ ...campus.roads.find(r => r.id === 1210248196)!, id: -1210248196, w: 19.6, pts: [[-51.79, 174.83], [-50.25, 177.5], [-50.25, 189.3]] });
+  for (const r of campus.roads) if (r.id === 1210248194) r.w = 8.4;
+  for (const s of campus.steps) if (s.id === 1211110393) { s.w = 6.4; s.force = true; s.pts[0] = [7.9, 177.5]; }
+  for (const [x, y] of [[-30.5, 183.4], [-18.5, 183.4], [-6.5, 183.4]]) campus.treeList.push([x, y, 9.5, 3.4, 1]);
+  // Clipped hedges in front of Village Building 12's east balconies (owner's photos 4 and 5).
+  const hedges: Pt[][] = [[[-365.66, -103.79], [-364.75, -100.83]], [[-363.69, -97.38], [-362.73, -94.23]], [[-369.53, -116.41], [-370.43, -119.37]], [[-371.49, -122.82], [-372.46, -125.97]]];
+  for (const pts of hedges) campus.barriers.push({ kind: 'hedge', pts, h: 1.05 });
   // Paving under and just outside the new Student Union's arcade (photo of August 2026, owner 2026-12-26).
   campus.areas.push({ kind: 'plaza', outer: [[310.8, 189], [310.8, 178.2], [367.6, 177.8], [328.6, 262], [325.5, 260.5], [318, 258], [349.5, 189]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
