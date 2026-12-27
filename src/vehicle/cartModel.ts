@@ -31,7 +31,7 @@ export interface CartModel {
   driverEye: THREE.Vector3;
 }
 
-const GREEN = '#0f7a3e', ORANGE = '#e8702a';
+const GREEN = '#0f7a3e', ORANGE = '#e8702a', SEAL_BLUE = '#1d4fa3';
 
 function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, transparent = false) {
   const c = document.createElement('canvas');
@@ -44,6 +44,51 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   t.anisotropy = 8;
   t.flipY = false; // glTF UVs have their origin at the top left
   return t;
+}
+
+/**
+ * UEMR seal: green ring with lettering, orange inner ring, Star of Life, "CAMPUS EMS" banner.
+ */
+function drawSeal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number) {
+  g.fillStyle = GREEN;
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f7f4ea'; g.beginPath(); g.arc(cx, cy, R * 0.74, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = ORANGE; g.lineWidth = R * 0.07; g.beginPath(); g.arc(cx, cy, R * 0.78, 0, Math.PI * 2); g.stroke();
+  // The banner lies across the foot of the ring, with a pale edge.
+  g.fillStyle = GREEN; g.strokeStyle = '#f7f4ea'; g.lineWidth = R * 0.025; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(cx - R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.25, cy + R * 0.55); g.lineTo(cx + R * 1.05, cy + R * 1.15); g.lineTo(cx - R * 1.05, cy + R * 1.15); g.closePath(); g.fill(); g.stroke();
+  const arcText = (text: string, start: number, end: number, flip: boolean) => {
+    g.save();
+    g.fillStyle = '#ffffff';
+    g.font = `bold ${Math.round(R * 0.125)}px Arial, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) {
+      const a = start + (end - start) * (i + 0.5) / text.length;
+      g.save();
+      g.translate(cx + Math.cos(a) * R * 0.88, cy + Math.sin(a) * R * 0.88);
+      g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2));
+      g.fillText(text[i], 0, 0);
+      g.restore();
+    }
+    g.restore();
+  };
+  arcText('UNIVERSITY EMERGENCY MEDICAL RESPONSE', Math.PI * 0.86, Math.PI * 2.14, false);
+  g.fillStyle = '#ffffff';
+  g.font = `bold ${Math.round(R * 0.26)}px Arial, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('CAMPUS EMS', cx, cy + R * 0.86);
+  g.save();
+  g.translate(cx, cy - R * 0.05);
+  g.fillStyle = SEAL_BLUE;
+  const s = R / 100;
+  for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * Math.PI / 3); g.fillRect(-12 * s, -44 * s, 24 * s, 88 * s); g.restore(); }
+  g.fillStyle = '#ffffff';
+  g.fillRect(-2.5 * s, -36 * s, 5 * s, 72 * s);
+  g.lineWidth = 3 * s; g.strokeStyle = '#ffffff';
+  g.beginPath();
+  for (let t = 0; t <= 1; t += 0.05) { const y = -28 * s + t * 56 * s, x = Math.sin(t * Math.PI * 3) * 8 * s; t ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  g.restore();
 }
 
 /**
@@ -66,6 +111,7 @@ export function frontLivery() {
       band(s, 0.165, 0.215, 0.026, ORANGE);
       band(s, 0.205, 0.262, 0.048, GREEN);
     }
+    drawSeal(g, X(0), Y(0.885), 82);
     g.fillStyle = GREEN;
     g.textAlign = 'center';
     g.font = 'bold 26px Georgia, serif';
@@ -84,6 +130,7 @@ export function rearLivery() {
     g.textAlign = 'center';
     g.font = 'bold 22px Georgia, serif';
     g.fillText('EMERGENCY', U(0.33), Y(0.75));
+    drawSeal(g, U(0.8), Y(0.745), 30);
   });
 }
 
