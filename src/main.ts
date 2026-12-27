@@ -368,7 +368,8 @@ async function main() {
     s.nearDistance = p.nearDistance * auto.detail;
     // Crowns change over in a dotted blend, which is plain to see any closer than this.
     s.treeFullDistance = Math.min(p.treeFullDistance, Math.max(50, p.treeFullDistance * auto.detail));
-    s.carFullDistance = p.carFullDistance * auto.detail;
+    // So do parked cars, and a car is only a few thousand triangles: never closer than 28 m.
+    s.carFullDistance = Math.max(Math.min(p.carFullDistance, 28), p.carFullDistance * auto.detail);
   }
 
   function applyQuality(name: QualityName) {
