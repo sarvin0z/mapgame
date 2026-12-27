@@ -8,7 +8,7 @@ import { baseLevel } from '../world/buildings.ts';
 import type { ChunkContent } from '../world/chunks.ts';
 import { CHUNK_SIZE, chunkOf } from '../world/chunks.ts';
 import { ensureCCW, ensureCW, resample, ribbonEdges } from '../world/geometry.ts';
-import { canopyColumns, overheadLevels, plinthLayout } from '../world/overheadStructures.ts';
+import { canopyColumns, overheadLevels, plinthLayout, plinthPlaza } from '../world/overheadStructures.ts';
 import { bumpSolid, insetRing, stairBlocks } from '../world/features.ts';
 import type { Terrain } from '../world/terrain.ts';
 import { MALL_BEDS, type Pt } from '../world/campusData.ts';
@@ -119,6 +119,12 @@ export class PhysicsWorld {
           const ground = T.heightAt(x, y);
           W.createCollider(R.ColliderDesc.cuboid(width / 2, (columnTop - ground) / 2, width / 2)
             .setTranslation(x, (columnTop + ground) / 2, -y).setRotation(yawQ(yaw)), body);
+        }
+        const plaza = plinthPlaza(b, T);
+        if (plaza) {
+          const { center: [x, y], outer, ground, decks, deckTop } = plaza;
+          W.createCollider(R.ColliderDesc.cylinder(.3, outer).setTranslation(x, ground + .15, -y), body);
+          for (const k of decks) W.createCollider(R.ColliderDesc.cuboid(k.w / 2, .3, k.d / 2).setTranslation(k.x, deckTop - .3, -k.y), body);
         }
         continue;
       }

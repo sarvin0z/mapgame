@@ -27,7 +27,7 @@ export type TerrainEdit =
 
 export const TERRAIN_EDITS: TerrainEdit[] = [
   // Note 6: the slope between the two Plinth stair flights, levelled to the plaza for the Ipe steps.
-  { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 163.0], [159.5, 163.0]], h: -4.2, edge: 2.5 },
+  { kind: 'level', poly: [[159.5, 148.5], [172.5, 148.5], [172.5, 165.4], [159.5, 165.4]], h: -4.2, edge: 2.5 },
   // Student Union arcade: one flat floor, level with the mall (UNION_FLOOR in blender/campus_landmarks.py).
   { kind: 'level', poly: [[163, 95], [173, 95], [173, 149], [163, 149]], h: -4.1, edge: 2.5 },
   // Note 11 (the swale across the road east of the Science Learning Center) needs no edit any more: it was the
@@ -70,6 +70,9 @@ export function walkHeight(p: Pt, ground: number) {
   return Math.max(ground, ground * (1 - t) + SEATING_STEPS.deck * t);
 }
 
+/** The lot behind Safety and Grounds (the owner's photo 72): asphalt up to the wall, with no kerb across it. */
+export const SAFETY_LOT: Pt[] = [[341.6, 564], [311.5, 585.5], [317.2, 593.4], [347.3, 572]];
+
 /** Applies the site edits to freshly loaded campus data (no-op with ?noedits). */
 export function applySceneEdits(campus: CampusData) {
   if (!EDITS_ON) return;
@@ -89,6 +92,8 @@ export function applySceneEdits(campus: CampusData) {
   campus.areas.push({ kind: 'plaza', outer: [[129, 310.9], [150.2, 310.9], [150.2, 323.6], [129, 323.6]] },
     { kind: 'brick', outer: [[150.2, 309.6], [161.9, 309.6], [161.9, 323.6], [150.2, 323.6]] });
   campus.treeList.push([138.5, 313.5, 13.5, 5.5, 1]);
+  // The lot behind Safety and Grounds is asphalt (owner's photo 72); its stall lines are in the building's model.
+  campus.areas.push({ kind: 'roadfill', outer: SAFETY_LOT });
   campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
   // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.
   campus.areas.push({ kind: 'apron', outer: [[164, 146.2], [170.5, 146.2], [170.5, 150], [164, 150]] });

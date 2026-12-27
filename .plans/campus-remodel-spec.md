@@ -483,3 +483,25 @@ the block's south-east wall curves in to the wing and leaves an open notch with 
 **New Student Union** (`student_center`): photo of August 2026 and web photo 64. Arcade on two sides, round columns, striped metal bands, paving. 1,540 to 2,799 triangles.
 A trimmed pair (1,985 and 2,129 triangles) was tried; the owner asked not to trim for now.
 Unverified: Bookstore north wall, window sizes, east window of the south block, canopy (drawn solid, really louvred); new Union west and north sides, all heights, column spacing, stairs under the arcade and the planted forecourt (not built).
+
+## Photos 71 to 83: Plinth, Union stairs, SSB walk, Safety and Grounds lot, Sciences courtyard, tower (2026-12-27)
+
+Places confirmed by the owner: 72 Safety and Grounds, 79 in front of Parking Structure 3, 81 Sciences courtyard, 83 under
+the Student Services walkway, 74/76/77/82 the Plinth (details allowed; canopy and fountain keep their shape). Placed by us:
+71 Andromeda Hall, 73 the Bookstore's round tower, 78/80 Sciences Building. 82 and 83 are for comparison only.
+
+- Plinth (`buildPlinth`, `buildPool`, `vine` in `src/world/extras.ts`; layout and collision share `plinthPlaza`): gray granite
+  steps, dark water, dark column, L-shaped timber decks, vines on every third post, banners, paving under the whole canopy.
+- Union (`union_platform`): a second concrete flight north of the timber steps and the tall wall with the date display (77).
+- Student Services: stone ledge under the glass, concrete walk, five tables with fixed chairs.
+- Safety and Grounds: window, two doors, three open bays, bollards, pipe, stalls, light mast. The kerb across the lot is cut.
+- Bookstore tower: white columns down to the ground and stone blocks. Sciences: raised bed beside the timber canopy.
+- TAGER Tower, the lattice mast behind the Physics Building: place from the map, 50 m from the 2018 scan (the map says 89 m).
+- Andromeda Hall, Parking Structure 3 and the Sciences walls already agreed with their photos; not changed.
+
+Unverified: deck size and place, which posts have vines or banners, wall height and length at the stairs, table count, door and
+bay spacing at Safety and Grounds, the bed's outline, tower width, bracing and aerials.
+
+Measured against the previous commit, both versions in turn, 1920 x 1080 full screen, phone preset: 40.5 to 40.2 fps, draw calls
+level except +1 in the Sciences courtyard (its two leafy trees, owner's choice) and +1 east of Parking Structure 3 (the tower),
+-1 at the SSB walk; triangles +0 to +4.3 % (most at the Plinth); models 6,182 to 6,207 KB.

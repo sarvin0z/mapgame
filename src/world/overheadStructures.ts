@@ -38,7 +38,8 @@ export function plinthLayout(b: Building, terrain: Terrain) {
   const top = terrain.minAlong(b.outer) + (b.h + 1.5) * PLINTH_HEIGHT_SCALE;
   const ring = insetRing(b.outer, 1.2) ?? b.outer;
   const columns = resample([...ring, ring[0]], 6.8).slice(0, -1)
-    .filter(p => !onSeatingSteps(p, .5)).map(point => ({ point, width: .235 }));
+    .filter(p => !onSeatingSteps(p, .5) && !(p[0] < 166 && p[1] > 161.4 && p[1] < 166))   // nor on the stairs beside them
+    .map(point => ({ point, width: .235 }));
   let length = 0, yaw = 0;
   for (const [i, a] of b.outer.entries()) {
     const end = b.outer[(i + 1) % b.outer.length];
@@ -49,6 +50,26 @@ export function plinthLayout(b: Building, terrain: Terrain) {
     }
   }
   return { top, columnTop: top - .14, center, hole, columns, yaw };
+}
+
+/** The pool in the canopy's ring (photo 82) and the timber decks beside it (photos 74 and 76), for drawing and physics. */
+export function plinthPlaza(b: Building, terrain: Terrain) {
+  const hole = b.holes?.[0];
+  if (!hole) return null;
+  const center = centroid(hole);
+  let rh = 0;
+  for (const p of hole) rh += Math.hypot(p[0] - center[0], p[1] - center[1]) / hole.length;
+  if (rh < 3 || rh > 25) return null;
+  const R = Math.min(rh * .8, 9) - .3, outer = R + 1.65;
+  // The pool sits level with the highest ground inside the ring, so the lawn model never shows through it.
+  let ground = -Infinity;
+  for (let r = 0; r <= outer; r += 1) for (let a = 0; a < 16; a++) ground = Math.max(ground, terrain.heightAt(center[0] + Math.cos(a / 16 * Math.PI * 2) * r, center[1] + Math.sin(a / 16 * Math.PI * 2) * r));
+  // Two decks that meet in an L, open toward the pool.
+  const x = center[0] - outer - 2.6, y = center[1] - 7;
+  const decks = [{ x: x - 2.6, y, w: 5.2, d: 8 }, { x: x + 1.8, y: y - 2.4, w: 3.6, d: 3.2 }];
+  let deckTop = -Infinity;
+  for (const k of decks) for (const i of [-.5, 0, .5]) for (const j of [-.5, 0, .5]) deckTop = Math.max(deckTop, terrain.heightAt(k.x + i * k.w, k.y + j * k.d));
+  return { center, R, outer, ground, decks, deckTop: deckTop + .46 };
 }
 
 /** Clip a row of steel bars to the OSM perimeter and opening with even-odd crossings. */

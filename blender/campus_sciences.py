@@ -261,6 +261,36 @@ def sciences_building(m):
         slope = (hb - ha) / 4.6
         m.beam(p, q, ha + .25 - .7 * slope, hb + .3 + 4.6 * slope * .8, .09, .24, "timber")
 
+    # ------------------------------------------------------------------ raised bed beside the canopy (owner's photo 81)
+    # The photo is taken across the bed from under the canopy: a low wall of long stone blocks with a smooth cap,
+    # grasses and small trees behind it.
+    bed = [(12.3, 288.95), (25.0, 288.95), (22.9, 297.85)]
+    top = max(m.ground(p) for p in bed) + .5
+    middle = tuple(sum(p[k] for p in bed) / 3 for k in range(2))
+    inner = [tuple(p[k] + (middle[k] - p[k]) * .62 / math.dist(p, middle) * (1.9 if i == 0 else 1.25) for k in range(2))
+             for i, p in enumerate(bed)]
+    rim = [tuple(p[k] + (p[k] - middle[k]) * .09 / math.dist(p, middle) for k in range(2)) for p in bed]
+    for (a, b), (c, d), (e, g) in zip(edges(bed), edges(inner), edges(rim)):
+        foot = min(m.ground(a), m.ground(b)) - .15
+        f.wall(a, b, foot, top - .1, "rib", scale=2.4)
+        sheet(e, g, top - .1, top, "pale")
+        f.flat([(e, top), (g, top), (d, top), (c, top)], "pale")
+        sheet(d, c, top - .14, top, "pale")
+    f.solid(bed, -1.2, top)
+    # The grasses are part of the building's mesh (the game's own grass would cost a draw call); the trees are in campusData.ts.
+    f.slab(inner, top - .12, "dark")
+    for i in range(16):                                      # clumps of tall grass, leaning outward
+        s, t = (i * .618) % 1, (.12 + .76 * ((i * .381) % 1))
+        q = tuple(inner[0][k] * (1 - t) + (inner[1][k] * (1 - s) + inner[2][k] * s) * t for k in range(2))
+        for j in range(8):
+            r = j * math.tau / 8 + i
+            across, lean, high = (-math.sin(r) * .05, math.cos(r) * .05), (math.cos(r) * (.2 + .16 * (j % 3)), math.sin(r) * (.2 + .16 * (j % 3))), .85 - .13 * (j % 3) + .05 * (i % 4)
+            a, b = ((q[0] + s_ * across[0], q[1] + s_ * across[1]) for s_ in (-1, 1))
+            c, d = ((q[0] + lean[0] + s_ * across[0] * .2, q[1] + lean[1] + s_ * across[1] * .2) for s_ in (1, -1))
+            blade = [(a, top - .14), (b, top - .14), (c, top - .14 + high), (d, top - .14 + high)]
+            f.flat(blade, "plain" if (i + j) % 3 else "paving")
+            f.flat(blade[::-1], "plain" if (i + j) % 3 else "paving")
+
     # ------------------------------------------------------------------ collision
     f.solid(rect(W, S, MID, P), -1.2, MIDTOP)
     f.solid(rect(X, S, -27.1, 286.8), -1.2, 22.2)

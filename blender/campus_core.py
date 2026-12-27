@@ -720,6 +720,46 @@ def student_services(m):
     for i in range(6):
         p = (E + REACH - 1.25, y0 + .2 + (y1 - y0 - .4) * i / 5)
         m.post(p, TIERS[2] - .3, .21, "white", sides=8)
+    # The walk under the pergola (photo 83): concrete from the glass to beyond the columns, a low wall of long tan
+    # courses under the glass with a sloped cap, and round cafe tables with four fixed chairs.
+    f.pave(E + .02, y0 - .6, E + REACH + 2.4, y1 + .4, "concrete", step=3.6, lift=.07)
+    doors = sorted(c["point"][1] for c in m.recipe.get("access", []) if abs(c["point"][0] - E) < 1.5)
+    ends = [y0] + [v for d in doors for v in (d - 1.5, d + 1.5)] + [y1]
+    for p, q in zip(ends[::2], ends[1::2]):
+        if q - p < .5:
+            continue
+        z = m.ground((E + .5, p)) - .2
+        for k, reach in enumerate((.5, .47, .44, .41)):       # four courses, each a little further back
+            low, high = (z if k == 0 else .13 * k), .13 * (k + 1)
+            f.sheet((E + reach, p), (E + reach, q), low, high - .012, ("tan_cast", "rock", "lime_plain", "rock")[k])
+            f.flat([((E + reach - .03, p), high - .012), ((E + reach, p), high - .012), ((E + reach, q), high - .012),
+                    ((E + reach - .03, q), high - .012)], "soffit")
+        f.flat([((E, p), .66), ((E + .42, p), .52), ((E + .42, q), .52), ((E, q), .66)], "rock")
+        for y, a, b in ((p, E, E + .5), (q, E + .5, E)):
+            f.sheet((a, y), (b, y), z, .52, "lime_plain")
+        f.solid(rect(E, p, E + .5, q), -1.2, .6)
+
+    def both(points, tile):
+        f.flat(points, tile)
+        f.flat(points[::-1], tile)
+
+    for k, y in enumerate((-2.0, 3.6, 9.6, 15.4, 21.4)):
+        x = E + REACH + (.55 if k % 2 else 1.0)
+        z = m.ground((x, y)) + .07
+        m.post((x, y), z + .72, .06, "screen_low", sides=6)
+        disc = [(x + .6 * math.cos(math.tau * i / 10), y + .6 * math.sin(math.tau * i / 10)) for i in range(10)]
+        for a, b in edges(disc):
+            f.sheet(a, b, z + .7, z + .75, "zinc")
+        f.slab(disc, z + .75, "screen_low")
+        f.slab(disc, z + .7, "screen_low", down=True)
+        for i in range(4):                                    # mesh seats on arms from the middle post
+            t = math.tau * (i + .5) / 4 + .2 * k
+            n, u = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+            at = lambda o, s: (x + n[0] * o + u[0] * s, y + n[1] * o + u[1] * s)
+            both([(at(.72, -.23), z + .45), (at(1.14, -.23), z + .43), (at(1.14, .23), z + .43), (at(.72, .23), z + .45)][::-1], "screen_low")
+            both([(at(1.14, -.23), z + .43), (at(1.14, .23), z + .43), (at(1.27, .23), z + .86), (at(1.27, -.23), z + .86)], "screen_low")
+            m.beam(at(0, 0), at(.95, 0), z + .1, z + .1, .05, .05, "screen_low")
+            m.beam(at(.95, 0), at(.95, 0), z + .02, z + .43, .05, .05, "screen_low")
     shade((E, N), (E - 10.5, N), 1.3, 1.75, 8)
     shade((W, S), (E, S), 1.1, 2.4, 8)
     shade((W, 12.4), (W, S), 1.1, 2.4, 8)

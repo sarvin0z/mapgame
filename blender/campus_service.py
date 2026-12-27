@@ -395,13 +395,76 @@ def safety_grounds(m):
         f.slab(hedge, 1.15, "hedge")
         f.solid(hedge, -.6, 1.15)
     m.access({**front, "finish": z})
-    for i, (a, b) in enumerate(edges(ring)):
-        if i % 2:
-            f.openings(a, b, 1.0, 2.3, "black", 1.5, 8.2, frame="white")
     p, n = tuple(back["point"]), back["normal"]
+    yard = (p, n)
+    for i, (a, b) in enumerate(edges(ring)):
+        if i % 2 and sum(k * j for k, j in zip(side(a, b)[2], n)) < .9:     # the lot side has its own doors
+            f.openings(a, b, 1.0, 2.3, "black", 1.5, 8.2, frame="white")
+    back_lot(f, m, *yard)
     z = max(.05, m.ground(along(p, (-n[1], n[0]), n, 0, .6)) + .06)
     plain_doors(f, p, n, z)
     m.access({**back, "finish": z})
+
+
+def back_lot(f, m, p, n):
+    """The long wall on the lot: doors under teal signs, roll-up doors, yellow bollards, marked stalls with wheel
+    stops and a light mast. From the owner's photo 72; the spacing is estimated.
+    """
+    u = (-n[1], n[0])
+    if u[0] > 0:                                            # run north-west, along the wall away from the mapped door
+        u = (-u[0], -u[1])
+    at = lambda t, out: (p[0] + u[0] * t + n[0] * out, p[1] + u[1] * t + n[1] * out)
+    floor = lambda q: m.ground(q) + .03
+
+    def quad(t0, t1, z0, z1, tile, out):
+        a, b = at(t0, out), at(t1, out)
+        if (b[0] - a[0]) * -n[1] + (b[1] - a[1]) * n[0] < 0:
+            a, b = b, a
+        base = floor(at((t0 + t1) / 2, .2))
+        f.sheet(a, b, base + z0, base + z1, tile)
+
+    quad(14.9, 15.8, 1.0, 2.45, "frame", .04)                # one window, then two doors with a sign over each
+    quad(14.98, 15.72, 1.08, 2.37, "black", .06)
+    for t in (17.4, 21.0):
+        quad(t - .55, t + .55, 0, 2.2, "frame", .05)
+        quad(t - .16, t + .16, 1.2, 1.75, "black", .07)
+        quad(t - .5, t + .5, 2.42, 2.92, "glass", .05)
+    for t in (25.8, 31.4, 37.0):                             # open bays, dark inside
+        quad(t - 1.95, t + 1.95, 0, 3.4, "lightmetal", .03)
+        quad(t - 1.75, t + 1.75, 0, 3.2, "black", .05)
+    for t in (13.6, 23.2, 34.2):
+        quad(t - .06, t + .06, 0, 4.4, "shade", .1)           # downspouts
+    quad(.2, 41.5, 4.42, 4.62, "shade", .09)                 # dark gutter
+    for t in (16.4, 18.5, 19.9, 22.2, 23.6, 28.3, 33.9, 39.4):
+        x, y = at(t, .6)
+        m.post((x, y), floor((x, y)) + 1.05, .1, "brass", sides=6)
+    for t in (15.9, 16.2):                                   # green backflow pipe by the first door
+        a = at(t, .45)
+        m.beam(a, a, floor(a), floor(a) + .75, .07, .07, "hedge")
+    a, b = at(15.1, .45), at(16.2, .45)
+    m.beam(a, b, floor(a) + .75, floor(b) + .75, .07, .07, "hedge")
+
+    def lay(t0, t1, o0, o1, tile, lift):
+        ring = ccw([at(t0, o0), at(t1, o0), at(t1, o1), at(t0, o1)])
+        f.flat([(q, m.ground(q) + lift) for q in ring], tile)
+
+    for k in range(5):                                       # stall lines and a wheel stop to each stall
+        t = 1.6 + k * 2.85
+        for o in (1.6, 3.6, 5.6):
+            lay(t - .06, t + .06, o, o + 2.0, "white", .11)
+        if k < 4:
+            a, b = at(t + .55, 1.75), at(t + 2.3, 1.75)
+            top = m.ground(at(t + 1.4, 1.75)) + .17
+            ring = ccw([at(t + .55, 1.65), at(t + 2.3, 1.65), at(t + 2.3, 1.95), at(t + .55, 1.95)])
+            for c, d in edges(ring):
+                f.sheet(c, d, top - .25, top, "white")
+            f.slab(ring, top, "white")
+    q = at(42.6, 3.0)
+    head = floor(q) + 12.0
+    m.post(q, head, .13, "metal", sides=6)
+    for s in (-.55, .55):
+        x, y = q[0] + u[0] * s, q[1] + u[1] * s
+        f.box(x - .28, y - .28, x + .28, y + .28, head - .25, head, "shade", roof="shade", collide=False, bottom=True, soffit="shade")
 
 
 def low_office(f, a, b, spots, foot=1.0, sill=1.05, head=2.6):
@@ -628,6 +691,46 @@ def physics_annex(m):
     f.ramps()
 
 
+def lattice_tower(f, m, x, y, top):
+    """TAGER Tower, the lattice radio mast behind the Physics Building (owner's photo 78).
+
+    Place: map. Height: the 2018 scan (50 m). Width, bracing and aerials: estimated from the photo.
+    """
+    foot = m.ground((x, y)) - .3
+    half = lambda z: 1.75 - .75 * (z - foot) / (top - foot)
+    corner = lambda k, z: (x + (1, -1, -1, 1)[k % 4] * half(z), y + (1, 1, -1, -1)[k % 4] * half(z))
+
+    def bar(a, za, b, zb, wide, tile="frame"):
+        """Flat strip between two points, seen from both sides."""
+        run, rise = math.dist(a, b), zb - za
+        l = math.hypot(run, rise)
+        if run < .3 * l:                                     # upright: widen it sideways
+            ux, uy = (1, 0)
+            pts = [((a[0] - wide / 2, a[1]), za), ((a[0] + wide / 2, a[1]), za), ((b[0] + wide / 2, b[1]), zb), ((b[0] - wide / 2, b[1]), zb)]
+            f.flat(pts, tile); f.flat(pts[::-1], tile)
+            pts = [((a[0], a[1] - wide / 2), za), ((a[0], a[1] + wide / 2), za), ((b[0], b[1] + wide / 2), zb), ((b[0], b[1] - wide / 2), zb)]
+        else:
+            pts = [(a, za), (b, zb), (b, zb + wide * l / run), (a, za + wide * l / run)]
+        f.flat(pts, tile); f.flat(pts[::-1], tile)
+
+    PANELS = 13
+    level = [foot + (top - 3 - foot) * i / PANELS for i in range(PANELS + 1)]
+    for k in range(4):
+        bar(corner(k, foot), foot, corner(k, level[-1]), level[-1], .2)
+        for i, (z0, z1) in enumerate(zip(level, level[1:])):
+            a, b = (k, k + 1) if (i + k) % 2 else (k + 1, k)
+            bar(corner(a, z0), z0, corner(b, z1), z1, .09)
+            bar(corner(k, z1), z1, corner(k + 1, z1), z1, .09)
+    for k in range(3):                                       # whips on top, panel aerials below
+        q = (x + (-.8, 0, .8)[k], y)
+        bar(q, level[-1], q, top - (.9, 0, 1.6)[k], .07)
+    for k in range(4):
+        cx, cy = corner(k, level[-3])
+        for z in (level[-3], level[-5] + .4):
+            f.box(cx - .16, cy - .16, cx + .16, cy + .16, z, z + 1.9, "stucco_low", roof="stucco_low", collide=False)
+    f.solid(rect(x - 1.8, y - 1.8, x + 1.8, y + 1.8), -1.2, 6)
+
+
 def physics(m):
     """Buff brick with pale courses and a round glass lobby on the north-west: the owner's photo 54.
 
@@ -635,6 +738,7 @@ def physics(m):
     block behind the lobby.
     """
     f = Kit(m, "buff", "white", door="entry")
+    lattice_tower(f, m, -12.6, 407.2, 49.9 - m.site.base)
 
     def brick(a, b, top, bands):
         """Pale brick foot, buff brick above, thin pale courses, white roof edge."""
@@ -656,9 +760,9 @@ def physics(m):
             if ring is south or i != 4:                       # no windows beside the lobby
                 f.openings(a, b, 1.05, 2.75, "glass", 1.3, 4.6, frame="white")
         f.solid(ring, -1.2, TOP)
-    f.slab(south, TOP, "roof")
-    f.slab(north, TOP, "roof")
-    f.block(rect(-12.6, 379.6, 3.4, 392.4), TOP, HIGH, "buff", edge="white")
+    f.slab(south, TOP, "stucco_low")
+    f.slab(north, TOP, "stucco_low")
+    f.block(rect(-12.6, 379.6, 3.4, 392.4), TOP, HIGH, "buff", roof="stucco_low", edge="white")
     # taller block behind the lobby
     w, e = (.347, .938), (.938, -.347)
     at = lambda s, t: (-9.2 + w[0] * s + e[0] * t, 415.7 + w[1] * s + e[1] * t)
@@ -667,7 +771,7 @@ def physics(m):
         f.wall(p, q, TOP - .3, 5.75, "buff", scale=3)
         f.sheet(p, q, 5.75, 6.0, "white")
     f.band(tall[3], tall[0], 4.7, 4.8, "stucco_low", out=.02)
-    f.slab(tall, 6.0, "roof")
+    f.slab(tall, 6.0, "stucco_low")
     # north lobby: glass bay under a round concrete hood on two columns
     c, out = (-8.45, 424.0), (-.937, .349)
     u = (-out[1], out[0])
@@ -681,7 +785,7 @@ def physics(m):
         f.sheet(a, b, 3.2, 4.0, "concrete")
     for a, b in zip(lip, lip[1:]):                            # thin metal edge standing out at the top
         f.sheet(a, b, 4.0, 4.22, "stucco_low")
-    f.slab(lip, 4.22, "roof")
+    f.slab(lip, 4.22, "stucco_low")
     f.slab(lip, 4.0, "stucco_low", down=True)
     f.slab(hood, 3.2, "white", down=True)
     f.slab(pad, .04, "concrete")
@@ -1007,6 +1111,17 @@ def activity_bookstore(m):
     for i in range(1, 16, 2):
         p = far[i]
         m.beam(p, p, 2.95, TOP, .06, .06, "white")
+    gates = [tuple(c_["point"]) for c_ in m.recipe.get("access", [])]
+    inside = lambda q: 67 < q[0] < 86 and -147 < q[1] < -129.2
+    for i in range(20):                                       # white columns under the rings (owner's photo 73)
+        t = math.radians(-128 + 256 * i / 19)
+        q = (c[0] + (R + .95) * math.cos(t), c[1] + (R + .95) * math.sin(t))
+        if inside(q) or min(math.dist(q, g) for g in gates) < 1.75:
+            continue
+        m.post(q, 3.0, .1, "white", sides=6)
+        if i in (4, 8, 13, 16):                               # stone blocks to sit on, just inside them
+            s = (c[0] + (R + .45) * math.cos(t + .11), c[1] + (R + .45) * math.sin(t + .11))
+            f.box(s[0] - .32, s[1] - .32, s[0] + .32, s[1] + .32, -.3, m.ground(s) + .5, "stucco", roof="stucco", collide=False)
     f.entries()
 
 

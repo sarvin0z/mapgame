@@ -1,5 +1,5 @@
 import type { LatLon } from '../geo/projection.ts';
-import { applySceneEdits, PLINTH_HEIGHT_SCALE, roadFlares, trimCurbs } from './sceneEdits.ts';
+import { applySceneEdits, PLINTH_HEIGHT_SCALE, roadFlares, SAFETY_LOT, trimCurbs } from './sceneEdits.ts';
 
 export type Pt = [number, number]; // [east, north] meters
 
@@ -107,6 +107,8 @@ const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.
  * 2026-12-26. The photos show five or so; more than three slows the walk past them. */
 const FOUNDERS_GARDEN: Tree[] = [[70, 238.2], [84, 237.6], [96, 236.2]]
   .map(([x, y], i) => [x, y, 9.5 + (i % 3) * 0.5, 3, 1] as Tree);
+/** Small trees in the raised bed beside the Sciences courtyard's timber canopy (the owner's photo 81). */
+const SCIENCES_COURT: Tree[] = [[17.6, 290.9], [21.6, 292.6]].map(([x, y], i) => [x, y, 3.5 + i * .3, .9, 1] as Tree);
 export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
 
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
@@ -116,7 +118,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN];
+  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN, ...SCIENCES_COURT];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);
@@ -127,7 +129,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   // Divided roads keep their full width where they split (campus-wide fix; see sceneEdits.ts).
   const flares = roadFlares(campus.roads);
   campus.areas.push(...flares);
-  campus.curbs = trimCurbs(campus.curbs, flares);
+  campus.curbs = trimCurbs(campus.curbs, [...flares, { outer: SAFETY_LOT }]);
   campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});

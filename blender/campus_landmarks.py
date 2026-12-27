@@ -702,8 +702,6 @@ def union_platform(f):
     for y, w in ((146.4, 149.8), (149.8, 155.8), (155.8, 161.8), (161.8, EDGE)):
         foot = min(m.ground((EAST, y)), m.ground((EAST, w))) - 1.4   # the plaza beside it is levelled lower
         f.flat([((EAST, y), foot), ((EAST, w), foot), ((EAST, w), TOP), ((EAST, y), TOP)], "stucco")
-        if y == 161.8:
-            union_rail(f, (EAST - .12, y), (EAST - .12, w), TOP, TOP, 1.7)
     low = m.ground((EAST, FOOT))
     f.flat([((EAST, EDGE), low - .5), ((EAST, FOOT), low - .5), ((EAST, FOOT), low + .02), ((EAST, EDGE), TOP)], "stucco")
 
@@ -734,22 +732,36 @@ def union_platform(f):
             f.flat(wall, "stucco")
             f.flat(wall[::-1], "stucco")
 
-    # concrete stairs down to the arcade, between the Union's wall and the timber seating (mapped, with 24 steps)
-    A0, A1, END, risers = 146.4, 149.8, 165.0, 24
+    # concrete stairs either side of the timber seating (both mapped, with 24 steps): down to the arcade by the
+    # Union's wall, and down to the Plinth beside a tall concrete wall with a date display (owner's photo 77)
+    END, risers = 165.0, 24
     ground = UNION_FLOOR + .05
     rise, run = (TOP - ground) / risers, (END - EAST) / (risers - 1)
-    for i in range(risers):
-        x, z = EAST + run * i, TOP - rise * (i + 1)
-        stone(m, "roof", [((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)])
-        if i == risers - 1:                                  # carried below the ground, which falls away to the plaza
-            f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
+    for A0, A1 in ((146.4, 149.8), (161.85, 165.0)):
+        for i in range(risers):
+            x, z = EAST + run * i, TOP - rise * (i + 1)
+            stone(m, "roof", [((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)])
+            if i == risers - 1:                              # carried below the ground, which falls away to the plaza
+                f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
+            else:
+                stone(m, "roof", [((x + run, A0), z), ((x + run, A1), z), ((x, A1), z), ((x, A0), z)])
+        if A0 < 150:
+            f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
         else:
-            stone(m, "roof", [((x + run, A0), z), ((x + run, A1), z), ((x, A1), z), ((x, A0), z)])
-    f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
-    m.solids["paving"].append([[*p, z] for p, z in
-                               (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
-    for y in (A0 + .12, A1 - .1):
-        union_rail(f, (EAST, y), (END, y), TOP, ground, 2.1)
+            f.flat([((EAST, A0), ground - .6), ((END, A0), ground - .6), ((END, A0), ground), ((EAST, A0), TOP)], "stucco")
+        m.solids["paving"].append([[*p, z] for p, z in
+                                   (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
+        for y in (A0 + .12, A1 - .1):
+            union_rail(f, (EAST, y), (END, y), TOP, ground, 2.1)
+    W0, W1, CREST = 156.6, 166.2, 5.3
+    wall = rect(W0, 165.05, W1, 165.5)
+    for a, b in edges(wall):
+        f.wall(a, b, -2.4, CREST, "stucco")
+    f.slab(wall, CREST, "stucco")
+    f.solid(wall, -2.4, CREST)
+    f.wall((162.7, 164.98), (165.2, 164.98), 3.72, 4.42, "charcoal")
+    f.wall((162.76, 164.96), (165.14, 164.96), 3.78, 4.36, "bronze")
+    f.letters("THURSDAY NOV 11", (163.95, 164.94), (0, -1), 3.93, .3, 2.2, "red", sign=True)
 
     # planting against Comets LANding's glass, between its doors
     for x, w in ((108.4, 113.2), (116.8, 120.9), (125.9, 131.4)):

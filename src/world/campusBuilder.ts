@@ -302,7 +302,9 @@ export class CampusMaterials {
   })();
   net = matte({ map: tex.netTexture(), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
   windscreen = matte({ color: 0x14301f, side: THREE.DoubleSide });
-  fountainWater = new THREE.MeshStandardMaterial({ color: 0x5f8a95, roughness: 0.05, metalness: 0.1, envMapIntensity: 4 });
+  fountainWater = new THREE.MeshPhongMaterial({ color: 0x1c3238, emissive: 0x0d161c, specular: 0x51606c, shininess: 90 });
+  /** Leaf sprays of the vines on the Plinth's posts. */
+  vine = matte({ map: this.leafMap, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true });
   mist = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     transparent: true, depthWrite: false,
