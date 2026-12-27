@@ -796,5 +796,4 @@ FORMS = {
     "housing_storage": plain_block(5.2, "metal", ((1.0, 2.6),), pitch=5.2, width=2.2, trim="white"),
     "north_office": plain_block(4.25, "panel", ((1.0, 2.5),)),
     "physics_annex": physics_annex,
-    "classroom": plain_block(3.95, "stucco", ((.9, 2.5),), "window", 5.0, 1.3, "bronze", "doors"),
 }

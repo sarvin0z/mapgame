@@ -5,10 +5,12 @@ They use the shared `engineering` and `concrete_core` texture sheets, so none ad
 the 2018 USGS scan less each building's seat, unless a docstring says otherwise.
 """
 import math
+from copy import copy
+from functools import partial
 
 from atlas_buildings import along, side
 from campus_engineering import Levelled, edges
-from campus_forms import BASE, Forms, rect, ribs
+from campus_forms import BASE, Forms, rect, ribs, stone
 
 
 def ccw(ring):
@@ -227,45 +229,217 @@ def ecs_north(m):
 
 
 # ---------------------------------------------------------------------- Erik Jonsson Academic Center
-def jonsson(m):
-    """Two concrete blocks, four and three storeys, each with raised service cores at its corners.
+def finned(f, a, b, top, rows, pitch=2.0, depth=.55, ends=1.0, broad=False, base=None):
+    """Wall with rows of deep, dark windows between thin concrete fins (Erik Jonsson courtyard photo).
 
-    Shape: the scan and the map. No photo shows it up close; the walls follow the neighbouring 1970s
-    buildings (Founders, Green Hall) and the flat tan roofs behind the Student Center in web photo 64.
+    Fins are wedges of two faces; `broad` gives them a flat front, for walls seen from close by. Other walls start just
+    under the ground outside them and use larger panels, which saves triangles nobody sees.
+    """
+    length, u, n = side(a, b)
+    if base is None:
+        base = max(BASE, min(f.m.ground(along(a, u, n, length * k / 8, .3)) for k in range(9)) - .4)
+    if not broad:
+        plain, f = f, copy(f)
+        f.wall = partial(plain.wall, scale=6.0)
+    if length < 2 * ends + 2:
+        f.wall(a, b, base, top, f.stone)
+        return
+    count = max(1, round((length - 2 * ends) / pitch))
+    f.facade(a, b, top, [(z0, z1, [(ends, length - ends)], "pane", 2 * pitch, depth) for z0, z1 in rows],
+             f.stone, base=base, trim="soffit")
+    at = lambda t, out=0.0: along(a, u, n, t, out)
+    half = .09 if broad else 0
+    for i in range(1, count):
+        t = ends + (length - 2 * ends) * i / count
+        for z0, z1 in rows:
+            if broad:
+                f.sheet(at(t - half), at(t + half), z0, z1, "sill")
+            f.sheet(at(t - .13, -depth), at(t - half), z0, z1, "cast_plain")
+            f.sheet(at(t + half), at(t + .13, -depth), z0, z1, "cast_plain")
+
+
+def grounded_entries(f, floors):
+    """Mapped doors, each at its own floor: `floors` maps an entrance number to a height, or to None to leave it out.
+
+    Other doors stand on the ground outside them, so none is buried where the site climbs.
+    """
+    m = f.m
+    for i, cfg in enumerate(m.recipe.get("access", [])):
+        p, n = cfg["point"], cfg["normal"]
+        u, w = (-n[1], n[0]), cfg["width"] - .15
+        z = floors.get(i, max(.05, m.ground(along(p, u, n, 0, .6)) + .06))
+        if z is None:
+            continue
+        a, b = (along(p, u, n, s * w / 2, .06) for s in (-1, 1))
+        m.quad(f.door, [(a, z), (b, z), (b, z + 2.35), (a, z + 2.35)])
+        if i not in floors:
+            m.access({**cfg, "finish": z})
+
+
+def jonsson_court(m, f):
+    """The courtyard between the two blocks: stone flights, landing, planter and the red jack sculpture.
+
+    From one web photo the owner confirmed on 2026-12-26 (compared by eye, not traced). Positions of the flights are
+    from the map and the levels from the laser scan; the planter's and sculpture's exact places are estimated.
+    """
+    LOW, MID, DECK, HALL = -.72, .24, 1.16, 1.76
+    S, N = 316.2, 323.65                                      # planter wall and the recessed ground floor
+
+    def level(x0, y0, x1, y1, z, tile="paving"):
+        nx, ny = max(1, round((x1 - x0) / 4)), max(1, round((y1 - y0) / 4))
+        px, py = (lambda i: x0 + (x1 - x0) * i / nx), (lambda j: y0 + (y1 - y0) * j / ny)
+        for i in range(nx):
+            for j in range(ny):
+                f.slab(rect(px(i), py(j), px(i + 1), py(j + 1)), z, tile)
+        m.solids["paving"].append([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]])
+
+    def flight(x0, x1, y0, y1, z0, z1, steps):
+        """Climbs west from x0 to x1."""
+        for i in range(steps):
+            x, n = (x0 + (x1 - x0) * k / steps for k in (i, i + 1))
+            lo, hi = (z0 + (z1 - z0) * k / steps for k in (i, i + 1))
+            stone(m, "roof", [((x, y0), lo), ((x, y1), lo), ((x, y1), hi), ((x, y0), hi)], slab=3.8)
+            stone(m, "roof", [((x, y0), hi), ((x, y1), hi), ((n, y1), hi), ((n, y0), hi)], slab=3.8)
+        m.solids["paving"].append([[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]])
+
+    flight(153.0, 149.75, S, N, LOW, MID, 6)
+    level(141.7, S, 149.75, N, MID)
+    flight(141.7, 136.55, S, N, MID, DECK, 6)
+    level(129.0, S, 136.55, N, DECK)
+    level(123.95, 310.9, 129.0, N, DECK)
+    level(120.3, 308.6, 123.95, 324.5, DECK)
+    # South edge of the upper deck slopes down to the walk beside the theatre.
+    edge = [(124.2, 310.9), (129.0, 310.9)]
+    foot = [(129.0, 308.9), (124.2, 308.9)]
+    ramp = [(p, DECK) for p in edge[::-1]] + [(p, m.ground(p) + .05) for p in foot[::-1]]
+    f.flat([ramp[2], ramp[3], ramp[0], ramp[1]], "paving")
+    m.solids["paving"].append([[*p, z] for p, z in ramp])
+    f.sheet((129.0, 308.9), (129.0, 310.9), -.2, DECK, "cast_plain")
+    # Four steps up to the west block's doors.
+    flight(124.95, 123.7, 311.6, 316.3, DECK, HALL, 4)
+    level(120.3, 311.6, 123.7, 316.3, HALL)
+    for a, b in (((120.3, 311.6), (124.9, 311.6)), ((124.9, 316.3), (120.3, 316.3))):
+        f.sheet(a, b, DECK, HALL + .3, "cast_plain")
+        f.sheet(b, a, DECK, HALL + .3, "cast_plain")
+
+    # Steel handrails on the three flights.
+    for y in (S + .3, 319.6):
+        for (x0, z0), (x1, z1) in (((153.2, LOW), (149.6, MID)), ((141.9, MID), (136.4, DECK))):
+            m.beam((x0, y), (x1, y), z0 + .92, z1 + .92, .05, .05, "metal")
+            for x, z in ((x0, z0), (x1, z1)):
+                m.beam((x, y), (x, y), z, z + .92, .05, .05, "metal")
+
+    # Planter: split-face block in front, concrete side walls with sloped tops, planting that rises to the tree.
+    X0, X1, Y0, Y1, T = 129.0, 150.3, 310.9, S, .38
+    tops = ((X1, .5), (143.6, 1.75), (X0, 1.75))
+    f.wall((X1, Y0 + T), (X1, Y1 - T), BASE, .22, "block")
+    for y0, y1 in ((Y0, Y0 + T), (Y1 - T, Y1)):
+        f.sheet((X1, y0), (X1, y1), BASE, tops[0][1], "cast_plain")
+        for (xa, za), (xb, zb) in zip(tops, tops[1:]):
+            f.flat([((xb, y0), BASE), ((xa, y0), BASE), ((xa, y0), za), ((xb, y0), zb)], "cast_plain")
+            f.flat([((xa, y1), BASE), ((xb, y1), BASE), ((xb, y1), zb), ((xa, y1), za)], "cast_plain")
+            f.flat([((xb, y0), zb), ((xa, y0), za), ((xa, y1), za), ((xb, y1), zb)], "sill")
+    bed = lambda x: .2 + min(1.0, max(0, (X1 - x) / 7)) * 1.2
+    NX, NY = 7, 3
+    def leaf(i, j):
+        x, y = X1 - (X1 - X0) * i / NX, Y0 + T + (Y1 - Y0 - 2 * T) * j / NY
+        mound = .5 * ((i * 7 + j * 11) % 5) / 4 if 0 < j < NY and i else 0
+        return (x, y), bed(x) + mound
+    for i in range(NX):
+        for j in range(NY):
+            m.turf([leaf(i, j), leaf(i, j + 1), leaf(i + 1, j + 1), leaf(i + 1, j)])
+    f.solid(rect(X0, Y0, X1, Y1), -1.2, 1.2)
+
+    # The jack: three crossed pipes with a collar at each end, resting on three of its ends.
+    cx, cy, half, ground = 155.6, 313.1, 1.75, m.ground((155.6, 313.1)) + .05
+    tilt, r = math.asin(1 / math.sqrt(3)), .2
+    cz = ground + half * math.sin(tilt) + r * .8
+    for k in range(3):
+        turn = math.radians(20 + 120 * k)
+        d = (math.cos(turn) * math.cos(tilt), math.sin(turn) * math.cos(tilt), math.sin(tilt))
+        end = lambda t: ((cx + d[0] * t, cy + d[1] * t), cz + d[2] * t)
+        (p, zp), (q, zq) = end(-half), end(half)
+        m.beam(p, q, zp, zq, 2 * r, 2 * r, "jack", chamfer=.586)
+        for s in (-1, 1):
+            (p, zp), (q, zq) = end(s * (half - .22)), end(s * half)
+            m.beam(p, q, zp, zq, 2.5 * r, 2.5 * r, "jack", chamfer=.586)
+    f.solid(rect(cx - .9, cy - .9, cx + .9, cy + .9), -1.3, cz + 1.0)
+
+
+def jonsson(m):
+    """Two concrete blocks, four and two tall storeys, with raised service cores at their corners.
+
+    Plan and roof heights: the map and the laser scan. Courtyard side: a web photo the owner confirmed on 2026-12-26
+    (overhanging upper floor, deep windows between fins, recessed ground floor). No photo shows the other sides; they
+    repeat the same windows.
     """
     f = Kit(m, ["cast_a", "cast_b"], "soffit")
-    WEST, EAST = 16.4, 12.1
+    WEST, EAST, SOFFIT, DECK, HALL = 16.4, 12.1, 4.5, 1.16, 1.76
     west = [(81.1, 294.45), (115.35, 294.4), (115.35, 302.4), (120.3, 308.6), (120.3, 324.5), (122.0, 324.5),
             (122.15, 347.2), (87.35, 347.25), (87.35, 333.3), (85.0, 326.9), (85.0, 321.2), (81.2, 321.2)]
     east = [(123.9, 321.2), (158.35, 321.15), (158.35, 327.45), (174.2, 327.1), (174.25, 333.5), (176.9, 334.4),
             (176.9, 362.15), (148.35, 362.35), (148.35, 356.3), (123.95, 356.35)]
-    WR = ((1.0, 2.9), (5.1, 7.0), (9.2, 11.1), (13.1, 14.8))
-    ER = ((4.4, 6.4), (8.4, 10.4))
-    for ring, top, rows, hidden in ((west, WEST, WR, (2, 4, 8, 9)), (east, EAST, ER, ())):
-        for i, (a, b) in enumerate(edges(ring)):
-            if i in hidden:
-                f.wall(a, b, BASE, top - .2, "cast_plain")
-                continue
-            f.ribbon(a, b, top - .2, rows, "pane", 3.2, ends=1.1, depth=.5)
-            length, u, n = side(a, b)
-            if length > 14:                     # concrete piers across the window bands
-                count = round(length / 6.4)
-                for k in range(1, count):
-                    t = length * k / count
-                    p, q = along(a, u, n, t - .45, .02), along(a, u, n, t + .45, .02)
-                    f.sheet(p, q, rows[0][0] - .3, top - .8, "sill")
-        f.lid(ring, top, tile="sill", drop=.6)
-        f.solid(ring, -1.2, top)
+    WR, TALL = ((5.7, 7.9), (9.3, 11.5), (12.9, 15.1)), (6.2, 10.7)
+
+    for i, (a, b) in enumerate(edges(west)):
+        if i in (2, 4, 8, 9):
+            f.wall(a, b, BASE, WEST - .2, "cast_plain")
+        elif i == 3:                                          # the courtyard front, over its recessed doors
+            finned(f, a, b, WEST - .2, WR, 2.0, broad=True, base=4.7)
+            f.facade(a, b, 4.7, [(HALL, 4.5, [(2.4, 8.6)], "storefront", 3.1, 1.3)], f.stone, trim="soffit")
+            f.doors((119.0, 313.96), (0, 1), (1, 0), z=HALL + .02)
+        else:
+            finned(f, a, b, WEST - .2, WR, 2.9)
+    f.lid(west, WEST, tile="sill", drop=.6)
+    f.solid(west, -1.2, WEST)
+
+    for i, (a, b) in enumerate(edges(east)):
+        if i == 0:                                            # overhang: only the upper storey reaches the outline
+            finned(f, a, b, EAST - .2, (TALL,), 1.7, .8, broad=True, base=SOFFIT)
+        elif i == 1:
+            f.wall((a[0], 323.65), b, BASE, SOFFIT, f.stone)
+            f.wall(a, b, SOFFIT, EAST - .2, f.stone)
+        elif i == 9:
+            f.wall(a, b, BASE, EAST - .2, "cast_plain")
+        else:
+            finned(f, a, b, EAST - .2, ((1.4, 3.7), TALL), 2.9)
+    f.slab(rect(123.9, 321.2, 158.35, 323.65), SOFFIT, "cast_plain", down=True)
+    for k in range(8):                                        # lamps under the overhang
+        x = 126.2 + 4.1 * k
+        f.slab(rect(x, 322.0, x + .34, 322.34), SOFFIT - .02, "dark", down=True)
+    front = ((123.9, 323.65), (158.35, 323.65))
+    f.facade(*front, SOFFIT, [(DECK, 4.1, [(1.6, 6.0), (9.0, 13.6), (15.2, 19.6), (21.0, 26.4)], "storefront", 2.4, .8)],
+             f.stone, trim="soffit")
+    f.doors((135.27, 324.45), (1, 0), (0, -1), z=DECK + .02)
+    f.lid(east, EAST, tile="sill", drop=.6)
+    f.solid([(123.9, 323.65), (158.35, 323.65)] + east[2:], -1.2, EAST)
+    f.solid(rect(123.9, 321.2, 158.35, 323.65), SOFFIT, EAST)
+
     f.wall((122.1, 337.5), (123.95, 337.5), BASE, EAST, "cast_plain")       # the joint between the blocks
     f.wall((123.95, 324.5), (122.0, 324.5), BASE, EAST, "cast_plain")
+    f.wall((122.0, 324.5), (123.95, 324.5), BASE, EAST, "cast_plain")
     link = rect(121.9, 324.5, 124.1, 337.5)
     f.slab(link, EAST - .1, "roof")
     f.solid(link, -1.2, EAST)
-    for ring, top in ((rect(78.75, 326.9, 90.8, 333.35), 19.0), (rect(114.4, 302.35, 124.2, 308.6), 19.0),
-                      (rect(153.35, 359.0, 160.15, 370.85), 14.8), (rect(165.2, 318.65, 172.6, 328.8), 14.8)):
-        f.block(ring, BASE, top, ["rough_a", "rough_b"], edge="sill")
+    for k, (ring, top) in enumerate(((rect(78.75, 326.9, 90.8, 333.35), 19.0), (rect(114.4, 302.35, 124.2, 308.6), 19.0),
+                                     (rect(153.35, 359.0, 160.15, 370.85), 14.8), (rect(165.2, 318.65, 172.6, 328.8), 14.8))):
+        if k == 1:                                            # the tower over the courtyard has a deep slot near its top
+            for j, (a, b) in enumerate(edges(ring)):
+                if j == 1:
+                    f.facade(a, b, top - .2, [(16.3, 18.1, [(.9, 5.35)], "pane", 4.5, .7)], "cast_plain", trim="soffit")
+                else:
+                    f.wall(a, b, BASE, top - .2, "cast_plain")
+                f.sheet(a, b, top - .2, top, "sill")
+            f.slab(ring, top, "roof")
+        else:
+            for j, (a, b) in enumerate(edges(ring)):          # the side inside the block shows only above its roof
+                hidden = j == {0: 1, 2: 0, 3: 2}[k]
+                f.wall(a, b, (WEST if k == 0 else EAST) - .7 if hidden else BASE, top - .2, ["rough_a", "rough_b"])
+                f.sheet(a, b, top - .2, top, "sill")
+            f.slab(ring, top, "roof")
         f.solid(ring, -1.2, top)
-    f.entries()
+    jonsson_court(m, f)
+    grounded_entries(f, {4: None, 5: None, 7: DECK + .02})
 
 
 # ---------------------------------------------------------------------- Founders North and Founders West Annex
@@ -376,18 +550,43 @@ def founders_north(m):
 
 
 def founders_west_annex(m):
-    """Two narrow storeys beside Founders: ribbed ends as on Founders' garden side, ribbon windows along the sides."""
+    """Two narrow storeys beside Founders: ribbed ends as on Founders' garden side, deep dark windows along the sides.
+
+    Plan and parapet height from the map and the laser scan. No photo shows it: the walls follow its neighbours.
+    """
     f = Kit(m, ["cast_a", "cast_b"], "soffit")
-    TOP = 7.7
+    TOP = 8.5
     ring = [(32.6, 187.45), (43.08, 187.45), (43.08, 232.78), (32.6, 232.78)]
     for i, (a, b) in enumerate(edges(ring)):
         if i % 2:
-            f.ribbon(a, b, TOP - .2, ((.9, 2.8), (4.6, 6.5)), "pane", 3.0, ends=1.6, depth=.35)
+            finned(f, a, b, TOP - .2, ((.9, 3.0), (4.7, 6.9)), 3.0, .45, ends=1.6)
         else:
             ribs(f, a, b, BASE, TOP - .2)
-    f.lid(ring, TOP, tile="sill", drop=.15)
+    f.lid(ring, TOP, tile="sill", drop=.8)
     f.solid(ring, -1.2, TOP)
     f.entries(out=.4)
+
+
+def classroom_building(m):
+    """One long low storey: concrete walls, dark sunk windows between piers.
+
+    Plan and roof height from the map and the laser scan. No photo shows it: the walls follow the 1970s halls nearby.
+    """
+    f = Kit(m, "stucco", "bronze")
+    TOP = 4.25
+    ring = f.outline()
+    ring = [p for i, p in enumerate(ring) if math.dist(p, ring[i - 1]) > .6]
+    for a, b in edges(ring):
+        length, u, n = side(a, b)
+        f.ribbon(a, b, TOP - .2, ((.95, 2.75),), "pane", 3.6, ends=1.2, depth=.35)
+        count = round(length / 3.6)
+        for k in range(1, count if length > 8 else 0):
+            t = 1.2 + (length - 2.4) * k / count
+            p, q = (along(a, u, n, t + s * .3, .01) for s in (-1, 1))
+            f.sheet(p, q, .95, 2.75, "stucco")
+    f.lid(ring, TOP, tile="bronze", drop=.3)
+    f.solid(ring, -1.2, TOP)
+    grounded_entries(f, {})
 
 
 # ---------------------------------------------------------------------- Energy plant
@@ -703,6 +902,6 @@ def student_center(m):
 
 
 FORMS = {"ecs_north": ecs_north, "jonsson": jonsson, "founders_north": founders_north,
-         "founders_west_annex": founders_west_annex, "energy_plant": energy_plant,
+         "founders_west_annex": founders_west_annex, "classroom": classroom_building, "energy_plant": energy_plant,
          "student_services": student_services, "student_services_addition": student_services_addition,
          "student_center": student_center}

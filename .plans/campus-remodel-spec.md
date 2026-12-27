@@ -423,3 +423,23 @@ Also at the owner's request: dark glass on the rest of ECS North and on the Foun
 
 ECS North's walls have Berkner's weathered concrete in ECS North's tan (`tan_cast`), at the owner's request, instead of the
 panel joints in the photo. To make room on the `engineering` sheet, `pane` now shares a square with `ribbon` (`within`).
+
+## Off-limits (owner, 2026-12-26)
+
+Do not touch: Research and Operations Center, Research and Operations Center West, Waterview Science and Technology
+Center (also, from before: Northside, Waterview Academic Center, the Plinth).
+Next batch after Erik Jonsson, Founders West Annex and the Classroom Building: Modular Labs 1 and 2, Safety and Grounds,
+Energy Plant. Show the photos to the owner first.
+
+## Erik Jonsson, Founders West Annex, Classroom Building (2026-12-26)
+
+Erik Jonsson's courtyard follows one web photo (`wm-jonsson.jpg`, compared by eye; owner confirmed it still looks like
+that, red jack included). Stairs, landing and planter are in the model, so three mapped flights are dropped in
+`sceneEdits.ts`, which also adds the brick and the tree. Every door now stands on the ground outside it; before, the
+doors on the uphill south and west sides were buried.
+
+Unverified:
+- Erik Jonsson: all sides except the courtyard repeat its windows; step counts; planter and jack positions; the storey
+  split (one tall upper row on the east block); entrance floor heights.
+- Founders West Annex: no photo. Plan and 8.5 m parapet from map and scan; window and rib pattern guessed.
+- Classroom Building: no photo. Plan and height from map and scan; wall colour and windows guessed.

@@ -83,6 +83,12 @@ export function applySceneEdits(campus: CampusData) {
   // And the walled stairs up to Founders' south-east door (owner's photos 20-23), and the long wooden benches
   // north of Engineering and Computer Science North (photos 35 and 36).
   campus.steps = campus.steps.filter(s => s.id !== 1210248139);
+  // Erik Jonsson's courtyard: its stone flights, landing and planter are part of the model (web photo confirmed
+  // 2026-12-26). The three mapped flights go; brick paving in front of them, one shade tree in the planter.
+  campus.steps = campus.steps.filter(s => !near([s.pts[0]], [153.04, 319.79], 0.1) && !near([s.pts[0]], [141.69, 318.88], 0.1) && !near([s.pts[0]], [124.94, 313.93], 0.1));
+  campus.areas.push({ kind: 'plaza', outer: [[129, 310.9], [150.2, 310.9], [150.2, 323.6], [129, 323.6]] },
+    { kind: 'brick', outer: [[150.2, 309.6], [161.9, 309.6], [161.9, 323.6], [150.2, 323.6]] });
+  campus.treeList.push([138.5, 313.5, 13.5, 5.5, 1]);
   campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
   // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.
   campus.areas.push({ kind: 'apron', outer: [[164, 146.2], [170.5, 146.2], [170.5, 150], [164, 150]] });

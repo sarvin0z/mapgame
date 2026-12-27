@@ -375,6 +375,8 @@ const AREA_STYLE: Record<string, { layer: keyof typeof LAYER; mat: string; color
   // Asphalt where a divided road splits (sceneEdits.roadFlares).
   roadfill: { layer: 'road', mat: 'road', color: [1, 1, 1], uv: 8 },
   plaza: { layer: 'plaza', mat: 'plaza', color: [1, 1, 1], uv: 3 },
+  // Red brick, laid as part of the plaza surface so it adds no draw call.
+  brick: { layer: 'plaza', mat: 'plaza', color: [0.5, 0.29, 0.22], uv: 1.6 },
   // Plain concrete aprons, in the same surface as the walks they join.
   apron: { layer: 'path', mat: 'path', color: [1, 1, 1], uv: 1.5 },
   water: { layer: 'water', mat: 'water', color: [0.035, 0.07, 0.085], uv: 4 },
