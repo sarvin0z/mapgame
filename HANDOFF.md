@@ -63,7 +63,7 @@ Use the full path from bash. The npm scripts fail under cmd.exe because of the q
 ```bash
 "/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python blender/build_buildings.py -- reconstruction/specs.json public/models/buildings [slug]
 "/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python blender/build_cars.py -- public/models/cars.glb
-"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python blender/build_cart.py -- public/models/uemr_cart.glb
+"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b "$HOME/Downloads/UTD-EMS (1).blend" --disable-autoexec --python blender/optimize_cart.py -- public/models/uemr_cart.glb
 "/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python blender/to_webp.py -- public/textures
 ```
 

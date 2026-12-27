@@ -17,7 +17,7 @@
     "process-osm": "node scripts/process-osm.ts",
     "fetch-rasters": "node scripts/fetch-rasters.ts",
     "process-rasters": "node scripts/process-rasters.ts",
-    "build-cart": "\"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe\" -b --factory-startup --python blender/build_cart.py -- public/models/uemr_cart.glb",
+    "build-cart": "\"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe\" -b \"%USERPROFILE%/Downloads/UTD-EMS (1).blend\" --disable-autoexec --python blender/optimize_cart.py -- public/models/uemr_cart.glb",
     "reconstruction-plan": "node scripts/reconstruction-plan.ts",
     "build-buildings": "\"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe\" -b --factory-startup --python blender/build_buildings.py -- reconstruction/specs.json public/models/buildings"
   },

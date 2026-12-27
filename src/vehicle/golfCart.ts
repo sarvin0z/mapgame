@@ -167,9 +167,12 @@ export class GolfCart {
       const g = this.model.wheels[i];
       const c = this.vc.wheelChassisConnectionPointCs(i)!;
       const len = this.vc.wheelSuspensionLength(i) ?? this.cfg.suspensionRestLengthM;
-      g.position.set(c.x, c.y - len, c.z);
+      // Drawn where the model's own hubs are, rising and falling with the physics wheel. The two
+      // differ by a few centimetres; the handling was tuned on the physics sizes, so those stay.
+      const hub = this.model.hubs[i], R = this.model.wheelRadius;
+      g.position.set(hub.x, c.y - len - this.cfg.wheelRadiusM + R, hub.z);
       g.rotation.y = this.vc.wheelSteering(i) ?? 0;
-      g.children[0].rotation.x = this.vc.wheelRotation(i) ?? 0;
+      g.children[0].rotation.x = (this.vc.wheelRotation(i) ?? 0) * this.cfg.wheelRadiusM / R;
       if (i === 0) {
         const y = c.y - len - this.cfg.wheelRadiusM + 0.04;
         this.model.contactShadow.position.y = y;
@@ -207,8 +210,8 @@ export class GolfCart {
     this.lightTime += dt;
     let a = 0, b = 0, cross = 0;
     if (this.lightsOn) {
-      // Red/blue wig-wag, 1.0 s cycle: three quick flashes on the red (driver's) side, then three
-      // on the blue side; front and rear alternate in opposite phase and the side markers
+      // Wig-wag, 1.0 s cycle: three quick flashes on the driver's side, then three
+      // on the passenger's side; front and rear alternate in opposite phase and the side markers
       // run a slower steady alternation, as common US emergency light programs do.
       const p = (this.lightTime % 1.0) / 1.0;
       const triple = (start: number) => p >= start && p < start + 0.42 && Math.floor((p - start) / 0.07) % 2 === 0 ? 1 : 0;
@@ -216,15 +219,15 @@ export class GolfCart {
       b = triple(0.5);
       cross = p < 0.5 ? 1 : 0;
     }
-    // Rear heads run opposite to the front, side markers swap every half second.
-    m.leds.set(l => l.zone === 'side' ? (l.red ? cross : 1 - cross) * (this.lightsOn ? 10 : 0)
-      : (l.red === (l.zone === 'front') ? a : b) * 22);
-    const rb = a || b;
-    m.frontGlow.visible = m.rearGlow.visible = rb > 0;
-    m.frontGlow.material.color.setRGB(a ? 1 : 0.1, 0.08, b ? 1 : 0.1).multiplyScalar(GLOW);
-    m.rearGlow.material.color.setRGB(b ? 1 : 0.1, 0.08, a ? 1 : 0.1).multiplyScalar(GLOW * 0.75);
+    // Rear bars run opposite to the front, side markers swap every half second.
+    m.bars.set(l => l.zone === 'side' ? (this.lightsOn ? (l.left ? cross : 1 - cross) : 0) * 2
+      : (l.left === (l.zone === 'front') ? a : b) * 3);
+    // On the ground: blue and white ahead, as the front bars are, and red behind.
+    m.frontGlow.visible = m.rearGlow.visible = (a || b) > 0;
+    m.frontGlow.material.color.setRGB(a ? 0.45 : 0.1, a ? 0.45 : 0.12, 1).multiplyScalar(GLOW);
+    m.rearGlow.material.color.setRGB(1, 0.08, 0.1).multiplyScalar(GLOW * 0.75);
     m.headlight.visible = this.headlightsOn;
-    m.headlightMat.emissiveIntensity = this.headlightsOn ? 3 : 0.4;
+    m.headlightMat.emissiveIntensity = this.headlightsOn ? 3 : 0.08;
     m.brakeMat.emissiveIntensity = this.braking ? 4 : this.headlightsOn ? 0.8 : 0.1;
   }
 

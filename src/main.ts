@@ -54,7 +54,7 @@ async function main() {
   /** True while the dev comment tool (3D-Agentation-Editor) is in marking mode. */
   let marking = false;
   const params = new URLSearchParams(location.search);
-  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel(DEFAULT_CART)), track(loadCars().catch(() => [])), track((() => { const photos = Promise.all([loadPhotos(), loadGrounds().catch(e => console.warn('grounds models missing', e))]); return loadBuildingModels(undefined, photos); })())]);
+  const [data, terrain, R, cartModel, cars, models] = await Promise.all([track(loadCampus()), track(Terrain.load()), track(initRapier()), track(loadCartModel()), track(loadCars().catch(() => [])), track((() => { const photos = Promise.all([loadPhotos(), loadGrounds().catch(e => console.warn('grounds models missing', e))]); return loadBuildingModels(undefined, photos); })())]);
   const solids = await track(loadBuildingSolids());
   T_LOAD.fetched = performance.now();
   loader.set(52, 66, 'Building campus…');
