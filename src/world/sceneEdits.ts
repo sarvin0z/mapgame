@@ -73,6 +73,37 @@ export function walkHeight(p: Pt, ground: number) {
 /** The lot behind Safety and Grounds (the owner's photo 72): asphalt up to the wall, with no kerb across it. */
 export const SAFETY_LOT: Pt[] = [[341.6, 564], [311.5, 585.5], [317.2, 593.4], [347.3, 572]];
 
+/**
+ * Walled service yards south of Lot T, by the Housing Storage Warehouse (both stone), and beside the Physics Building
+ * (brick, round the radio tower) and Physics Annex (concrete). OSM has their walls and locked metal gates but no height or surface; the owner asked for full-height yards on concrete (2026-12-27).
+ * The 3 m and the concrete are guesses. Gate positions are OSM's unless noted (ways 1212443093 to 1212443120, 1210264089 and 1210878778).
+ */
+const YARD_HEIGHT = 3;
+const YARD_GATES: Pt[][] = [
+  [[-292.27, 675.05], [-292.32, 672.02]], [[-280.51, 673.45], [-277.06, 676.66]], [[-299.02, 582.91], [-295.73, 585.97]],
+  [[-256.83, 576.03], [-256.9, 573.11]], [[-228.61, 575.85], [-226.02, 575.81]], [[-230.96, 586.63], [-228.02, 583.52]],
+  [[-33.87, 410.81], [-33.86, 405.43]], [[36.76, 385.2], [28.83, 387.91]],
+  [[-87.44, 706.2], [-87.41, 710.6]],
+  // Not in OSM: the pens' walk-in entrances and the open end of the curved wall, closed at the owner's request.
+  [[-282.09, 672.05], [-281.01, 673.03]], [[-295.2, 586.43], [-294.26, 587.32]], [[-226.95, 582.14], [-227.7, 583.12]], [[-304.98, 582.32], [-299.02, 582.91]],
+];
+const YARD_FLOORS: Pt[][] = [
+  [[-87.49, 699.22], [-75.81, 699.13], [-75.27, 717.3], [-87.35, 717.58]],
+  [[-304.98, 582.32], [-305.01, 576.49], [-303.39, 571.63], [-300.15, 568.58], [-295.84, 567.24], [-290.01, 567.04], [-289.85, 573.24], [-292.92, 576.41], [-299.02, 582.91]],
+  [[-313.72, 685.44], [-314.02, 672.33], [-292.32, 672.02], [-292.12, 684.97]],
+  [[-283.29, 683.09], [-286.82, 679.74], [-282.01, 675.03], [-283.81, 673.26], [-282.39, 671.77], [-280.51, 673.45], [-277.06, 676.66]],
+  [[-299.02, 582.91], [-292.92, 576.41], [-289.44, 579.65], [-294.42, 584.68], [-292.64, 586.28], [-293.86, 587.63], [-295.73, 585.97]],
+  [[-292.64, 586.28], [-294.42, 584.68], [-289.44, 579.65], [-292.92, 576.41], [-289.85, 573.24], [-290.01, 567.04], [-257.08, 566.42], [-256.59, 585.57]],
+  [[-242.46, 576.05], [-242.86, 564.67], [-224.3, 564.38], [-224.12, 575.78]],
+  [[-230.97, 586.63], [-237.35, 580.55], [-234.26, 577.36], [-229.26, 581.99], [-227.95, 580.63], [-226.66, 581.83], [-228.02, 583.52]],
+  [[-9.21, 415.69], [-11.94, 416.28], [-14.84, 420.53], [-26.08, 424.6], [-28.34, 425.38], [-30.2, 425], [-31.87, 423.9], [-32.98, 422.59], [-33.5, 421.41],
+    [-33.87, 410.81], [-33.86, 405.43], [-26.46, 405.47], [-26.43, 401.36], [4.84, 401.48], [5.04, 410.66]],
+  [[28.83, 387.91], [36.76, 385.2], [43.68, 382.63], [47.77, 394.08], [32.95, 399.29]],
+];
+/** The yard east of Lot T is a closed ring in OSM (6.1 m high, no gate or material); its gate toward the lot is a guess. */
+const LOT_T_YARD: Pt[] = [[-87.44, 706.2], [-87.49, 699.22], [-75.81, 699.13], [-75.27, 717.3], [-87.35, 717.58], [-87.41, 710.6]];
+const inYards = ([x, y]: Pt) => x > -315 && x < -223 && ((y > 564 && y < 588) || (y > 671 && y < 686));
+
 /** Applies the site edits to freshly loaded campus data (no-op with ?noedits). */
 export function applySceneEdits(campus: CampusData) {
   if (!EDITS_ON) return;
@@ -94,6 +125,15 @@ export function applySceneEdits(campus: CampusData) {
   campus.treeList.push([138.5, 313.5, 13.5, 5.5, 1]);
   // The lot behind Safety and Grounds is asphalt (owner's photo 72); its stall lines are in the building's model.
   campus.areas.push({ kind: 'roadfill', outer: SAFETY_LOT });
+  for (const b of campus.barriers) {
+    const brick = near([b.pts[0]], [-9.21, 415.69], 0.1), annex = near([b.pts[0]], [28.83, 387.91], 0.1), lotT = near([b.pts[0]], [-87.35, 717.58], 0.1);
+    if (b.kind !== 'wall' || !(brick || annex || lotT || inYards(b.pts[0]))) continue;
+    if (lotT) b.pts = LOT_T_YARD;
+    b.yard = brick ? 'brick' : 'stone'; b.h = YARD_HEIGHT;
+    if (near([b.pts[0]], [-277.06, 676.66], 0.1)) b.pts.shift(); // the shed closes this side itself
+  }
+  for (const pts of YARD_GATES) campus.barriers.push({ kind: 'gate', pts, h: YARD_HEIGHT });
+  for (const outer of YARD_FLOORS) campus.areas.push({ kind: 'apron', outer });
   campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
   // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.
   campus.areas.push({ kind: 'apron', outer: [[164, 146.2], [170.5, 146.2], [170.5, 150], [164, 150]] });

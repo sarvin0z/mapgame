@@ -46,7 +46,8 @@ export interface Road {
 }
 
 export interface Area { kind: string; outer: Pt[]; sport?: string; name?: string }
-export interface Barrier { kind: string; pts: Pt[]; h?: number }
+/** `yard`: a full-height wall round a service yard (sceneEdits.ts); kind 'gate' is the metal gate in one. */
+export interface Barrier { kind: string; pts: Pt[]; h?: number; yard?: 'stone' | 'brick' }
 export interface Steps { id: number; pts: Pt[]; w: number; n?: number; handrail?: boolean; /** Always built as steps, however gentle the grade (a user's scene edit). */ force?: boolean }
 /** Traffic calming on a road node: `dir` is the road direction, `w` its width. */
 export interface Bump { p: Pt; kind: string; dir: Pt; w: number; len?: number }

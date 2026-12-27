@@ -510,6 +510,18 @@ Measured against the previous commit, both versions in turn, 1920 x 1080 full sc
 level except +1 in the Sciences courtyard (its two leafy trees, owner's choice) and +1 east of Parking Structure 3 (the tower),
 -1 at the SSB walk; triangles +0 to +4.3 % (most at the Plinth); models 6,182 to 6,207 KB.
 
+## Walled service yards (2026-12-27)
+
+The low brick outlines on the lawns were OSM walls with no mapped height, drawn as 0.6 m seat walls. They are now closed yards
+(`YARD_*` in `src/world/sceneEdits.ts`, `yardWall` and `yardGate` in `src/world/campusBuilder.ts`).
+
+- Places: south of Lot T, south of the Housing Storage Warehouse, beside the Physics Building (round the radio tower) and the Physics Annex.
+- Finish chosen by the owner from a render: pale stone blocks; tan brick with stone base and cap at Physics; cool blue-gray ribbed metal gates.
+- From OSM: wall lines, gate positions, material (stone, brick; concrete at the Annex, drawn as the stone).
+- Guesses: 3 m height, concrete floors, base course, caps, pier spacing, gate design. No photo of any of them.
+- Gates added where OSM has an opening (owner's request): the three pens' walk-in entrances and the end of the curved wall.
+- The yard east of Lot T at (-81, 708): OSM gives 6.1 m and no gate or material. Built at 3 m in stone (owner's choice), gate toward the lot is a guess.
+
 ## Lab corner, Village Building 12 and Berkner's south side (2026-12-27)
 
 From the owner's photos 4, 5, 34, 38 to 40 and 63 to 66 (locations answered in the owner's Google Doc) and photo 89.
