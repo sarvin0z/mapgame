@@ -29611,6 +29611,420 @@
         }
       },
       "priority": 80
+    },
+    {
+      "id": "w1281440936",
+      "name": "Phase 8 Mail",
+      "slug": "phase_8_mail",
+      "outer": [
+        [
+          -289.37,
+          335.65
+        ],
+        [
+          -289.4,
+          325.42
+        ],
+        [
+          -279.83,
+          325.39
+        ],
+        [
+          -279.83,
+          331.9
+        ],
+        [
+          -279.82,
+          335.63
+        ]
+      ],
+      "holes": [],
+      "h": 4.6,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -284.6,
+            330.75,
+            -0.2
+          ],
+          "wide": 5.3,
+          "deep": 8.8,
+          "peak": 4.6
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283101980",
+      "name": "Phase 3 Mail",
+      "slug": "phase_3_mail",
+      "outer": [
+        [
+          -294.12,
+          -86.52
+        ],
+        [
+          -294.07,
+          -89.58
+        ],
+        [
+          -291.11,
+          -89.53
+        ],
+        [
+          -288.66,
+          -89.5
+        ],
+        [
+          -288.64,
+          -86.63
+        ],
+        [
+          -288.73,
+          -84.04
+        ],
+        [
+          -294.15,
+          -84.12
+        ]
+      ],
+      "holes": [],
+      "h": 4.2,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -291.38,
+            -86.81,
+            90.8
+          ],
+          "wide": 5.46,
+          "deep": 5.48,
+          "peak": 4.2,
+          "hipped": true
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283164843",
+      "name": "Phase 2 Mail",
+      "slug": "phase_2_mail",
+      "outer": [
+        [
+          -549.28,
+          -404.33
+        ],
+        [
+          -545.14,
+          -407.87
+        ],
+        [
+          -541.73,
+          -403.91
+        ],
+        [
+          -545.87,
+          -400.39
+        ]
+      ],
+      "holes": [],
+      "h": 4.2,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -545.5,
+            -404.12,
+            49.5
+          ],
+          "wide": 5.23,
+          "deep": 5.47,
+          "peak": 4.2,
+          "hipped": true
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283203935",
+      "name": "Phase 4 Mail",
+      "slug": "phase_4_mail",
+      "outer": [
+        [
+          -477.32,
+          42.68
+        ],
+        [
+          -480.4,
+          44.82
+        ],
+        [
+          -483.43,
+          40.52
+        ],
+        [
+          -480.35,
+          38.37
+        ]
+      ],
+      "holes": [],
+      "h": 4.35,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -480.38,
+            41.6,
+            -35.1
+          ],
+          "wide": 3.76,
+          "deep": 5.28,
+          "peak": 4.35
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283400721",
+      "name": "Phase 5 Mail",
+      "slug": "phase_5_mail",
+      "outer": [
+        [
+          -394.55,
+          68.85
+        ],
+        [
+          -392.32,
+          72.61
+        ],
+        [
+          -399.88,
+          77.06
+        ],
+        [
+          -402.12,
+          73.3
+        ]
+      ],
+      "holes": [],
+      "h": 4.7,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -397.22,
+            72.96,
+            -120.4
+          ],
+          "wide": 4.38,
+          "deep": 8.8,
+          "peak": 4.7
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283839596",
+      "name": "Phase 6 Mail",
+      "slug": "phase_6_mail",
+      "outer": [
+        [
+          -390.43,
+          247.16
+        ],
+        [
+          -385.67,
+          247.14
+        ],
+        [
+          -385.64,
+          255.28
+        ],
+        [
+          -390.4,
+          255.29
+        ]
+      ],
+      "holes": [],
+      "h": 4.6,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -388.04,
+            251.22,
+            179.8
+          ],
+          "wide": 4.76,
+          "deep": 8.14,
+          "peak": 4.6
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1283839600",
+      "name": "Phase 7 Mail",
+      "slug": "phase_7_mail",
+      "outer": [
+        [
+          -503.19,
+          162.52
+        ],
+        [
+          -503.14,
+          153.49
+        ],
+        [
+          -497.81,
+          153.52
+        ],
+        [
+          -497.86,
+          162.54
+        ]
+      ],
+      "holes": [],
+      "h": 4.7,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -500.5,
+            158.02,
+            0.3
+          ],
+          "wide": 5.33,
+          "deep": 9.03,
+          "peak": 4.7
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1284300641",
+      "name": "Phase 8A Mail",
+      "slug": "phase_8a_mail",
+      "outer": [
+        [
+          -507.33,
+          375.9
+        ],
+        [
+          -507.35,
+          381.02
+        ],
+        [
+          -515.49,
+          380.99
+        ],
+        [
+          -515.47,
+          375.87
+        ]
+      ],
+      "holes": [],
+      "h": 4.3,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -511.41,
+            378.44,
+            90.2
+          ],
+          "wide": 5.12,
+          "deep": 8.14,
+          "peak": 4.3
+        }
+      },
+      "priority": 80
+    },
+    {
+      "id": "w1285087168",
+      "name": "Phase 9 Mail",
+      "slug": "phase_9_mail",
+      "outer": [
+        [
+          -120.97,
+          362.41
+        ],
+        [
+          -120.93,
+          356.95
+        ],
+        [
+          -112.61,
+          357.01
+        ],
+        [
+          -112.66,
+          362.48
+        ]
+      ],
+      "holes": [],
+      "h": 4.45,
+      "levels": 1,
+      "recipe": {
+        "atlasModel": {
+          "form": "village_mail",
+          "atlasFamily": "university_village",
+          "atlasSize": 1024,
+          "access": [],
+          "lift": 0.08,
+          "place": [
+            -116.79,
+            359.72,
+            90.4
+          ],
+          "wide": 5.47,
+          "deep": 8.32,
+          "peak": 4.45
+        }
+      },
+      "priority": 80
     }
   ]
 }

@@ -155,6 +155,8 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
  * level count or our inferred style is wrong. Logged in docs/ISSUES.md.
  */
 const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
+  // An open shelter like the other eight mail shelters, not a solid building.
+  'Phase 8A Mail': { kind: 'roof', style: 'canopy', h: 4.3, levels: 1 },
   // Two storeys with the orange accent panels of the 2016 renovation.
   'Callier Center Richardson': { levels: 2, h: 8.6, style: 'callier' },
   // OSM uses the district name for the museum's separate, mapped footprint.

@@ -396,3 +396,13 @@ group into views from across campus (about 10,000 extra triangles by the Founder
 Not verified by a photo or measurement: riser counts of the Founders stairs beyond what photo 22 shows; the height of
 the door at the top; the underside of the bridge (estimated from the photos); the west stair tower (copies the east
 one); the positions of the two long wooden benches.
+
+## University Village mail shelters (2026-12-26)
+
+One design (`mail_shelter` in `campus_village.py`) for all nine, from the owner's photo 48 (Phase 9, beside Building 67).
+The owner says they all look alike. Roof sizes and heights are from the scan, which shows a pyramid roof on Phases 2
+and 3 and gables on the rest. They share the village texture sheet: one mailbox tile and one white finish were added.
+
+Not verified: which end is open, except Phase 9 (the others face the nearest street or walk); the backs and the sides
+with the door; the Phase 8 roof, which trees mostly hide in the scan (its mapped outline is wider than the shelter
+drawn); how the porch looks under the two pyramid roofs.

@@ -533,7 +533,8 @@
         "rail": "4b3d33",
         "step": "6b5a48",
         "door": "6a5741",
-        "ring": "b09f79"
+        "ring": "b09f79",
+        "white": "ddd8ca"
       }
     },
     "louvre": {
@@ -544,6 +545,15 @@
       "streaks": 0,
       "metres": 0.8,
       "reveals": 10
+    },
+    "mail": {
+      "color": "cfc9ba",
+      "pattern": "sheet",
+      "metres": 3,
+      "courses": [
+        14,
+        8
+      ]
     }
   },
   "northside": {
