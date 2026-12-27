@@ -748,6 +748,10 @@ class Model:
         t = min(1, max(0, sum((p[i] - a[i]) * d[i] for i in range(2)) / length2))
         return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
 
+    def turf(self, *quads):
+        """Planted surfaces, as four (map point, height) corners each. The game draws them with its grass."""
+        self.solids.setdefault("turf", []).extend(quads)
+
     def build(self):
         if form := self.recipe.get("form"):
             import campus_athenaeum
@@ -784,6 +788,8 @@ class Model:
             root["ownBase"] = 1  # read by campusBuilder.ts: no separate foundation or floor slab
             if signs := solids.pop("numberSigns", None):  # also read there: building-number plaques
                 root["numberSigns"] = [v for sign in signs for v in sign]
+            if turf := solids.pop("turf", None):  # and there: planted surfaces, drawn with the lawn's texture
+                root["turf"] = [round(v, 3) for quad in turf for (x, y), z in quad for v in (x, y, self.level(z))]
             return root, self.solids
         for volume in self.recipe["volumes"]:
             self.volume(volume)

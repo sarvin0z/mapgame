@@ -1128,8 +1128,11 @@
         "letters_white": "dcd9d0",
         "timber": "a9814f",
         "screen": "14161b",
-        "tint": "4d6e61"
-      }
+        "tint": "4d6e61",
+        "metal": "85898c",
+        "hedge": "43603a"
+      },
+      "grid": 4
     },
     "cast_plain": {
       "color": "b8b3a7",
@@ -1259,12 +1262,13 @@
         3
       ]
     },
-    "metal": {
-      "color": "85898c",
-      "pattern": "sheet",
+    "block": {
+      "color": "c3b08c",
+      "pattern": "stone",
+      "material": "facade",
       "courses": [
-        2,
-        2
+        3,
+        8
       ]
     },
     "seam": {

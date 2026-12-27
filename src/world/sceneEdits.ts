@@ -80,6 +80,13 @@ export function applySceneEdits(campus: CampusData) {
   campus.steps = campus.steps.filter(s => s.id !== 1456807925);
   // So are the steps on both sides of Founders North's bridge, and the Physics Annex's stair.
   campus.steps = campus.steps.filter(s => ![1209670613, 1211157854, 1209968657].includes(s.id as number));
+  // And the walled stairs up to Founders' south-east door (owner's photos 20-23), and the long wooden benches
+  // north of Engineering and Computer Science North (photos 35 and 36).
+  campus.steps = campus.steps.filter(s => s.id !== 1210248139);
+  campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
+  // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.
+  campus.areas.push({ kind: 'apron', outer: [[164, 146.2], [170.5, 146.2], [170.5, 150], [164, 150]] });
+  campus.benches = campus.benches.filter(p => !near([[9, 155.6], [13.3, 163.6]], p, 1));
   campus.areas.push({ kind: 'apron', outer: [[120.4, 169.5], [126.4, 169.5], [126.4, 171.2], [120.4, 171.2]] });
   // Note 8: the construction fence east of the Plinth (one mapped fence around the site).
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [189.495, 184.101], 1.0)));

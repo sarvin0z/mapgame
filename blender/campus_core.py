@@ -116,7 +116,9 @@ class Kit(Levelled):
 def ecs_north(m):
     """Three limestone storeys with blue ribbon windows, joined to ECS South by a wing on the south side.
 
-    South side: seen behind the pavilion in photo 69. The other sides are in no photo and repeat it.
+    South side: seen behind the pavilion in photo 69. The north-east stair tower, the plain hall
+    wall beside it are from the owner's photos 34 to 37, heights from the scan. The other
+    sides are in no photo: the west tower copies the east one.
     """
     f = Kit(m, "lime", "silver")
     TOP, ATRIUM, HALL = 14.15, 12.85, 9.0
@@ -129,17 +131,32 @@ def ecs_north(m):
     for a, b in ((A, B), (B, C), (C, D), (D, E), (F, G), (G, H), (H, I), (I, J), (M, N), (N, A)):
         f.ribbon(a, b, TOP - .15, ROWS, "ribbon", 5.6)
     # glass stair towers on both sides of the north hall
-    for ring in ([J, (6.64, 149.1), (.95, 147.5), K], [L, (-36.3, 147.8), (-41.6, 149.2), M]):
-        for a, b in zip(ring, ring[1:]):
-            f.wall(a, b, BASE, .05, "lime_plain")
-            for z0, z1 in ((.05, 4.7), (4.7, 9.3), (9.3, 13.75)):
-                f.glass(a, b, z0, z1, "tower", 5)
+    for ring, fin in (([J, (6.64, 149.1), (.95, 147.5), K], ccw(rect(5.7, 146.0, 6.95, 149.5))),
+                      ([L, (-36.3, 147.8), (-41.6, 149.2), M], ccw(rect(-41.8, 145.6, -40.5, 149.55)))):
+        a, b = ring[1], ring[2]
+        f.wall(a, b, BASE, .05, "lime_plain")
+        f.panes(a, b, .05, 3.95, "grid", 3.6, .667)          # storefront, spandrel, then a tall strip of glass
+        f.sheet(a, b, 3.95, 4.5, "frame")
+        f.panes(a, b, 4.5, 8.5, "grid", 3.6, .667)
+        f.panes(a, b, 8.5, 12.5, "grid", 3.6, .667)
+        f.wall(a, b, 12.5, 13.75, "cladding")
+        for p, q in ((ring[0], a), (b, ring[3])):
+            f.wall(p, q, BASE, 13.75, "cladding")
         f.slab(ring, 13.75, "zinc")
         f.solid(ring, -1.2, 13.75)
+        f.block(fin, BASE, 13.95, "zinc", roof="zinc")       # dark slab standing in front of the glass
+        for p, q in edges(fin):
+            if min(p[1], q[1]) == 146.0 and p[1] == q[1]:
+                continue                                      # against the building
+            for k in range(1, 9):
+                f.band(p, q, 1.55 * k - .02, 1.55 * k + .02, "screen_low", .01)
+        f.solid(fin, -1.2, 13.95)
     # two-storey hall under a lower roof, with a clerestory behind it
     P, Q = (1.0, 159.45), (-36.2, 159.6)
-    f.facade(K, P, HALL - .15, [(.05, 7.6, [(1.6, 12.4)], "curtain", 3.9, .2)], "lime", trim="silver")
-    f.facade(P, Q, HALL - .15, [(.05, 7.6, [(2, 11.8), (13.6, 23.4), (25.2, 35)], "curtain", 3.9, .2)], "lime",
+    f.wall(K, P, BASE, HALL - .15, "panel")
+    for y in (149.6, 151.7, 153.8, 155.9):                   # vents low on the wall
+        f.sheet((.98, y), (.98, y + .28), .75, 1.0, "bronze")
+    f.facade(P, Q, HALL - .15, [(.05, 7.6, [(13.6, 23.4), (25.2, 35)], "curtain", 3.9, .2)], "panel",
              trim="silver")
     f.facade(Q, L, HALL - .15, [(.05, 7.6, [(1.6, 12.4)], "curtain", 3.9, .2)], "lime", trim="silver")
     hall = [K, P, Q, L]
@@ -161,6 +178,17 @@ def ecs_north(m):
     f.block(rect(14, 128, 38, 132), TOP, 15.4, "cladding")
     f.solid([A, B, C, D, E, F, G, H, I, J, K, L, M, N], -1.2, TOP)
     f.entries()
+
+    # The door under the bridge is one of three (photo 36).
+    p, n = (3.33, 148.27), (-.228675, .973503)
+    a, b = (along(p, (-n[1], n[0]), n, s, .06) for s in (-1.8, -.9))
+    m.quad(f.door, [(a, .04), (b, .04), (b, 2.44), (a, 2.44)], ((0, 0), (.5, 0), (.5, 1), (0, 1)))
+    # Long wooden benches in the plaza.
+    for (x, y), (ux, uy), long in (((9.0, 155.6), (.96, .28), 4.6), ((13.3, 163.6), (1, 0), 4.0)):
+        ring = [(x + s * ux * long / 2 - t * uy * .65, y + s * uy * long / 2 + t * ux * .65) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        z = m.ground((x, y)) + .48
+        f.block(ring, z - .6, z, "bronze", roof="letters")
+        f.solid(ring, z - .6, z)
 
 
 # ---------------------------------------------------------------------- Erik Jonsson Academic Center

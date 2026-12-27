@@ -231,6 +231,7 @@ const MODELLED_ROOFS = new Set([
   'w1216376480', 'w1216376481', // Student Services Building Addition
   'w1210888344', 'w1210888345', // Davidson-Gundy Alumni Center
   'w470345846', // Founders North's bridge to Founders
+  'w470345851', // Berkner Hall's bridge to Engineering and Computer Science North
   'w1283203937', // University Village Phase 4 Clubhouse entrance porch
   'w1283520946', // University Village Phase 2 Clubhouse covered walk
 ]);

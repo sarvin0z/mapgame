@@ -2,7 +2,7 @@
 import math
 
 from atlas_buildings import along, side
-from campus_forms import BASE, CAST, Forms, bays, lerp, rect
+from campus_forms import BASE, CAST, Forms, bays, lerp, rect, stone
 
 
 def edges(ring):
@@ -677,7 +677,10 @@ def union_platform(f):
     WEST, LEVEL, EAST = 101.0, 111.0, 157.0
 
     def floor(points, tile="stucco"):
-        f.flat(points, tile)
+        if tile:
+            f.flat(points, tile)
+        else:
+            m.turf(points)
         m.solids["paving"].append([[*p, z] for p, z in points])
 
     def top(x, y):                                           # meets the lawn at the west end
@@ -690,7 +693,7 @@ def union_platform(f):
         if x == S0:
             continue
         lawn = lambda e: m.ground((e, FOOT)) + .02          # planted bank down to the lawn
-        floor([((x, EDGE), top(x, EDGE)), ((w, EDGE), top(w, EDGE)), ((w, FOOT), lawn(w)), ((x, FOOT), lawn(x))], "hedge")
+        floor([((x, EDGE), top(x, EDGE)), ((w, EDGE), top(w, EDGE)), ((w, FOOT), lawn(w)), ((x, FOOT), lawn(x))], None)
         union_rail(f, (x, EDGE - .15), (w, EDGE - .15), top(x, EDGE), top(w, EDGE))
     for x, w in ((143.4, 150.2), (150.2, EAST)):            # under the loggia
         for y, v in ((146.4, 152.5), (152.5, FACE)):
@@ -713,10 +716,10 @@ def union_platform(f):
     path = [(y, z)]
     for i in range(count):
         z -= rise
-        f.flat([((S1, y), z), ((S0, y), z), ((S0, y), z + rise), ((S1, y), z + rise)], "soffit")
+        stone(m, "roof", [((S1, y), z), ((S0, y), z), ((S0, y), z + rise), ((S1, y), z + rise)])
         deep = foot - EDGE - run * (count - 2) if i == first - 1 else run
         if i < count - 1:
-            f.flat([((S0, y), z), ((S1, y), z), ((S1, y + deep), z), ((S0, y + deep), z)], "stucco")
+            stone(m, "roof", [((S0, y), z), ((S1, y), z), ((S1, y + deep), z), ((S0, y + deep), z)])
             if i == first - 1:
                 path += [(y, z), (y + deep, z)]
             y += deep
@@ -737,11 +740,11 @@ def union_platform(f):
     rise, run = (TOP - ground) / risers, (END - EAST) / (risers - 1)
     for i in range(risers):
         x, z = EAST + run * i, TOP - rise * (i + 1)
-        f.flat([((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)], "soffit")
+        stone(m, "roof", [((x, A0), z), ((x, A1), z), ((x, A1), z + rise), ((x, A0), z + rise)])
         if i == risers - 1:                                  # carried below the ground, which falls away to the plaza
             f.flat([((x, A0), z - .6), ((x, A1), z - .6), ((x, A1), z), ((x, A0), z)], "soffit")
         else:
-            f.flat([((x, A0), z), ((x + run, A0), z), ((x + run, A1), z), ((x, A1), z)], "stucco")
+            stone(m, "roof", [((x + run, A0), z), ((x + run, A1), z), ((x, A1), z), ((x, A0), z)])
     f.flat([((END, A1), ground - .6), ((EAST, A1), ground - .6), ((EAST, A1), TOP), ((END, A1), ground)], "stucco")
     m.solids["paving"].append([[*p, z] for p, z in
                                (((EAST, A0), TOP), ((END, A0), ground), ((END, A1), ground), ((EAST, A1), TOP))])
@@ -750,7 +753,9 @@ def union_platform(f):
 
     # planting against Comets LANding's glass, between its doors
     for x, w in ((108.4, 113.2), (116.8, 120.9), (125.9, 131.4)):
-        f.box(x, FACE, w, FACE + .9, TOP, TOP + .4, "hedge", roof="hedge", collide=False)
+        ring = rect(x, FACE, w, FACE + .9)
+        m.turf([(p, TOP + .4) for p in ring],
+               *([(p, TOP), (q, TOP), (q, TOP + .4), (p, TOP + .4)] for p, q in edges(ring)[1:]))
     # tables outside the Starbucks, three with closed green parasols
     for x, y, shade in ((146.2, 160.6, True), (150.0, 160.6, True), (153.8, 160.6, True), (153.2, 149.8, False),
                         (150.6, 155.6, False)):

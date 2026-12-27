@@ -352,3 +352,47 @@ Photos 54 (owner's), 73, 83, 75 and 76, confirmed by the owner. Heights are from
 
 Not in any photo: Physics away from the lobby; Founders North's west, north and east sides; North Lab's east part and
 north side; the Annex's other three sides; the exact number of steps in each stair at Founders North.
+
+## Photo locations answered by the owner (2026-12-26)
+
+From the owner's Google Doc "Photo locations to confirm". A reference for later batches: use each answer when its area
+comes up, and do not change them all at once. Photo numbers are the owner's own photos.
+
+| Photos | Where | Notes |
+| --- | --- | --- |
+| 1, 2 | Village Building 11 | done |
+| 3 | Parking lot between Village Buildings 11 and 12, under the big tree | the real unit has two carts: show one parked and leave the other cart space empty |
+| 4, 5 | The side of Village Building 12 | the doc's picture is the gable end with three levels of balconies |
+| 6, 8, 9 | The intersection at Parking Structure 4 with crosswalks on all four arms | marked by a picture in the doc |
+| 7, 10, 11, 12 | Parking Structure 4 (guess, left blank) | which corner the glass stair tower is on is still open |
+| 13 | Probably a crosswalk by the village, marked by a picture | the owner is not sure either |
+| 14, 15 | Parking Structure 4, from the lot | |
+| 16 | Modular Lab 2 | |
+| 17 | Library mall by the old Student Union | The Plinth's awning does not reach this far, and low ledges cap the strips of grass. The tables and chairs were a club event: leave them out |
+| 30 | Founders Building beside a ramp (guess, left blank) | |
+| 34, 37 | Berkner Hall entrance under the glass bridge | another angle added in the doc |
+| 38 | Walk along the south side of Berkner Hall | |
+| 39, 40 | A Berkner Hall entrance | "pretty sure" |
+| 46 | Energy plant, the wall facing Rutford Avenue | curved shells above a plain wall |
+| 47 | Village Building 67 | stone gable facing the lot |
+| 48 | Mail shelter next to Building 67 | all mail shelters look the same (owner) |
+| 54 | Physics Building main entrance | done |
+| 57 | Probably beside Sirius Hall | all halls have something like it; Helix does for certain |
+| 61, 62 | Bus shelter on Rutford Avenue by Capella Hall | low priority: only if it looks better with fewer triangles |
+| 63, 64, 65 | Natural Science and Engineering Research Lab, from the intersection | |
+| 66 | The same lab's corner facing that intersection | green screen, red stairs; metal panels on the corner |
+| 68 | Bioengineering and Sciences Building (guess, left blank) | |
+| 70 | Between Founders and Berkner, the Science Learning Center behind | the carts need not be added |
+
+## Founders stairs, ECS North tower and the Berkner bridge (2026-12-26)
+
+From the owner's photos 20-23 and 34-37. Also in this change, at the owner's request: speckled stone on the Founders
+stairs and the Union's gray stairs, lighter wood on the Union's seating steps, lawn grass on the raised planters and
+the Union's bank (`m.turf` in the models, drawn by `campusBuilder.ts`), and paving at the foot of the Union's stone stairs.
+
+The bridge is built as part of Berkner Hall, not ECS North: as part of ECS North it stretched that model's drawing
+group into views from across campus (about 10,000 extra triangles by the Founders pavilion).
+
+Not verified by a photo or measurement: riser counts of the Founders stairs beyond what photo 22 shows; the height of
+the door at the top; the underside of the bridge (estimated from the photos); the west stair tower (copies the east
+one); the positions of the two long wooden benches.

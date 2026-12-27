@@ -239,6 +239,8 @@ export class CampusMaterials {
   stairs = matte({ map: tex.concreteTexture(), color: 0xd0ccc4 });
   fence: THREE.MeshStandardMaterial;
   wall = matte({ map: tex.pavingTexture(), color: 0xd8cbb6, vertexColors: true });
+  /** The lawn's grass on raised planters and banks that belong to building models. */
+  turf: THREE.MeshLambertMaterial;
   hedge = matte({ map: tex.hedgeTexture(), color: 0xb0b89a, vertexColors: true });
   hvac = new THREE.MeshStandardMaterial({ color: 0xb4b8bb, roughness: 0.5, metalness: 0.5 });
   // Retroreflective sheeting: a touch of self-light so the red face stays vivid in shade and dusk.
@@ -324,6 +326,7 @@ export class CampusMaterials {
     // Tinted toward a watered, lush green (the texture alone reads as late-summer dry turf).
     const lawn = grass instanceof THREE.CanvasTexture ? new THREE.Color(0.8, 0.98, 0.66) : new THREE.Color(0.8, 0.8, 0.66);
     this.terrain = matte({ map: grass, color: lawn });
+    this.turf = matte({ map: grass, color: lawn, vertexColors: true });
     macroVariation(this.terrain, 0.55, [1.25, 1.08, 0.78]);
     this.roof = matte({ map: tex.roofTexture(), vertexColors: true });
     this.shingle = matte({ map: tex.shingleTexture(), vertexColors: true });
@@ -634,6 +637,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       return Infinity;
     },
   };
+  const turf = new MeshBuilder();
   let nb = 0;
   const ao = new MeshBuilder();
   for (const b of c.buildings) {
@@ -659,6 +663,15 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
         const [x, y, nx, ny, h, size] = signs.slice(i, i + 6);
         numberPlaque(kit.numbers, { a: [x, y], u: [-ny, nx], n: [nx, ny] }, 0, lv.base + h, Number(b.name), size);
       }
+      // Planted banks and planters: four corners each (map point, height), drawn with the lawn's grass.
+      const green: number[] = m.children[0]?.userData.turf ?? [];
+      for (let i = 0; i < green.length; i += 12) {
+        const q = [0, 3, 6, 9].map(k => [green[i + k], lv.base + green[i + k + 2], -green[i + k + 1]]);
+        const s = q[2].map((v, k) => v - q[0][k]), t = q[3].map((v, k) => v - q[1][k]);
+        const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], len = Math.hypot(...n) || 1;
+        const up = Math.abs(n[1]) > len * 0.5, east = Math.abs(n[0]) > Math.abs(n[2]);
+        turf.quad(q[0], q[1], q[2], q[3], n.map(v => v / len), q.map(p => up ? [p[0] / 6, -p[2] / 6] : [p[east ? 2 : 0] / 6, p[1] / 6]), [1, 1, 1]);
+      }
       if (m.children[0]?.userData.ownBase) continue; // walls reach below the ground, floors are modelled
       // Foundation from the lowest ground to the ground floor, so no model ever floats on a slope.
       // (left open under any canopy drawn over the footprint: an arcade the cart drives through).
@@ -681,6 +694,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     if (++nb % 2 === 0) yield;
   }
   for (const [style, mb] of walls) addMesh(base, mb, mats.facades[style] ?? mats.facades.precast, { cast: true });
+  addMesh(base, turf, mats.turf);
   addMesh(base, kit.roofs, mats.roof, { cast: true });
   addMesh(base, kit.shingles, mats.shingle, { cast: true });
   addMesh(base, kit.white, mats.whiteV, { cast: true });
@@ -1068,7 +1082,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
  */
 function tallFirst(g: THREE.Group, mats: CampusMaterials) {
   const tall = new Set<THREE.Material>([
-    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber,
+    ...Object.values(mats.facades), mats.roof, mats.shingle, mats.whiteV, mats.stoneV, mats.timber, mats.turf,
     mats.bark, mats.leaves, mats.leavesFar, mats.blob, mats.carBody, mats.carBodyFar,
   ]);
   g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && tall.has(m.material as THREE.Material)) m.renderOrder = LAYER.tall; });

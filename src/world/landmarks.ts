@@ -148,11 +148,11 @@ function plinthSteps(ctx: WorldContext, mats: CampusMaterials, g: LandmarkGroups
   const rise = (deckY - ground) / (n + 1);
   const steps = new MeshBuilder();
   const c0 = at(0, landing / 2);
-  solidBox(steps, [c0[0], (ground - 0.3 + deckY) / 2, -c0[1]], [L, deckY - ground + 0.3, landing], yaw, [0.52, 0.34, 0.21]);
+  solidBox(steps, [c0[0], (ground - 0.3 + deckY) / 2, -c0[1]], [L, deckY - ground + 0.3, landing], yaw, [1.0, 0.86, 0.68]);
   for (let k = 0; k < n; k++) {
     const depth = (n - k) * tread, top = ground + (k + 1) * rise;
     const c = at(0, landing + depth / 2);
-    solidBox(steps, [c[0], (ground - 0.3 + top) / 2, -c[1]], [L, top - ground + 0.3, depth], yaw, k % 2 ? [0.5, 0.32, 0.2] : [0.55, 0.36, 0.22]);
+    solidBox(steps, [c[0], (ground - 0.3 + top) / 2, -c[1]], [L, top - ground + 0.3, depth], yaw, k % 2 ? [0.94, 0.8, 0.62] : [1.0, 0.86, 0.68]);
   }
   addMesh(g.detail, steps, mats.timber, { cast: true });
 }
