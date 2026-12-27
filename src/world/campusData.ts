@@ -107,8 +107,6 @@ const MALL_ARC: Tree[] = [[165.8, -123.5], [171.7, -120.3], [178.7, -117], [185.
  * 2026-12-26. The photos show five or so; more than three slows the walk past them. */
 const FOUNDERS_GARDEN: Tree[] = [[70, 238.2], [84, 237.6], [96, 236.2]]
   .map(([x, y], i) => [x, y, 9.5 + (i % 3) * 0.5, 3, 1] as Tree);
-/** Small trees in the raised bed beside the Sciences courtyard's timber canopy (the owner's photo 81). */
-const SCIENCES_COURT: Tree[] = [[17.6, 290.9], [21.6, 292.6]].map(([x, y], i) => [x, y, 3.5 + i * .3, .9, 1] as Tree);
 export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
 
 export async function loadCampus(base = 'data/'): Promise<CampusData> {
@@ -118,7 +116,7 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
     return res.json();
   };
   const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
-  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN, ...SCIENCES_COURT];
+  campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
   hugRoundabout(campus.roads);

@@ -263,7 +263,7 @@ def sciences_building(m):
 
     # ------------------------------------------------------------------ raised bed beside the canopy (owner's photo 81)
     # The photo is taken across the bed from under the canopy: a low wall of long stone blocks with a smooth cap,
-    # grasses and small trees behind it.
+    # filled with plain lawn. The photo's grasses and small trees are left out: the owner had them removed (2026-12-27).
     bed = [(12.3, 288.95), (25.0, 288.95), (22.9, 297.85)]
     top = max(m.ground(p) for p in bed) + .5
     middle = tuple(sum(p[k] for p in bed) / 3 for k in range(2))
@@ -277,19 +277,8 @@ def sciences_building(m):
         f.flat([(e, top), (g, top), (d, top), (c, top)], "pale")
         sheet(d, c, top - .14, top, "pale")
     f.solid(bed, -1.2, top)
-    # The grasses are part of the building's mesh (the game's own grass would cost a draw call); the trees are in campusData.ts.
-    f.slab(inner, top - .12, "dark")
-    for i in range(16):                                      # clumps of tall grass, leaning outward
-        s, t = (i * .618) % 1, (.12 + .76 * ((i * .381) % 1))
-        q = tuple(inner[0][k] * (1 - t) + (inner[1][k] * (1 - s) + inner[2][k] * s) * t for k in range(2))
-        for j in range(8):
-            r = j * math.tau / 8 + i
-            across, lean, high = (-math.sin(r) * .05, math.cos(r) * .05), (math.cos(r) * (.2 + .16 * (j % 3)), math.sin(r) * (.2 + .16 * (j % 3))), .85 - .13 * (j % 3) + .05 * (i % 4)
-            a, b = ((q[0] + s_ * across[0], q[1] + s_ * across[1]) for s_ in (-1, 1))
-            c, d = ((q[0] + lean[0] + s_ * across[0] * .2, q[1] + lean[1] + s_ * across[1] * .2) for s_ in (1, -1))
-            blade = [(a, top - .14), (b, top - .14), (c, top - .14 + high), (d, top - .14 + high)]
-            f.flat(blade, "plain" if (i + j) % 3 else "paving")
-            f.flat(blade[::-1], "plain" if (i + j) % 3 else "paving")
+    a, b, c = inner                                          # a triangle, as the four corners the game's grass needs
+    m.turf([(q, top - .12) for q in (a, b, c, tuple((c[k] + a[k]) / 2 for k in range(2)))])
 
     # ------------------------------------------------------------------ collision
     f.solid(rect(W, S, MID, P), -1.2, MIDTOP)

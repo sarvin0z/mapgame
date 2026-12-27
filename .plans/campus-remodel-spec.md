@@ -495,7 +495,7 @@ the Student Services walkway, 74/76/77/82 the Plinth (details allowed; canopy an
 - Union (`union_platform`): a second concrete flight north of the timber steps and the tall wall with the date display (77).
 - Student Services: stone ledge under the glass, concrete walk, five tables with fixed chairs.
 - Safety and Grounds: window, two doors, three open bays, bollards, pipe, stalls, light mast. The kerb across the lot is cut.
-- Bookstore tower: white columns down to the ground and stone blocks. Sciences: raised bed beside the timber canopy.
+- Bookstore tower: white columns down to the ground and stone blocks. Sciences: raised bed beside the timber canopy. Later the same day the owner had its grasses and two trees removed: it now holds plain lawn.
 - TAGER Tower, the lattice mast behind the Physics Building: place from the map, 50 m from the 2018 scan (the map says 89 m).
 - Andromeda Hall, Parking Structure 3 and the Sciences walls already agreed with their photos; not changed.
 
