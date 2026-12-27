@@ -643,8 +643,8 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   let nb = 0;
   const ao = new MeshBuilder();
   for (const b of c.buildings) {
-    // (not the Crow Museum: it stands on legs, clear of the ground along its outline)
-    if (b.style !== 'canopy' && b.id !== 'w1128100173') wallSkirt(ao, b.outer, T);
+    // (not the Crow Museum or the new Student Union: they stand on legs, clear of the ground along their outline)
+    if (b.style !== 'canopy' && b.id !== 'w1128100173' && b.id !== 'w1482479187') wallSkirt(ao, b.outer, T);
     const access = b.name && ctx.models?.get(slugOf(b.modelName ?? b.name) + '_access');
     if (access) {
       const ring = b.outer;

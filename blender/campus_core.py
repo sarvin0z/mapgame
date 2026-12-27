@@ -114,6 +114,26 @@ class Kit(Levelled):
         self.ramps()
 
 
+def night_glass(f, a, b, z0, z1, tile, bay=1.9, bar="white", rails=(), w=.035, patch=None):
+    """Dark glass behind thin bars: plain glass cut from a dark tile, one sheet to three bays, with real bars on it.
+
+    `patch` is the clear part of the tile (u0, u1, v0, v1); `rails` are the heights of level bars.
+    """
+    length, u, n = side(a, b)
+    at = lambda t, d=0.0: along(a, u, n, t, d)
+    u0, u1, v0, v1 = patch or (.06, .44, .08, .9)
+    bays = max(1, round(length / bay))
+    sheets = max(1, round(bays / 3))
+    for i in range(sheets):
+        p, q = at(length * i / sheets), at(length * (i + 1) / sheets)
+        f.m.quad(tile, [(p, z0), (q, z0), (q, z1), (p, z1)], ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+    for i in range(bays + 1):
+        t = min(length - w, max(w, length * i / bays))
+        f.sheet(at(t - w, .03), at(t + w, .03), z0, z1, bar)
+    for z in rails:
+        f.sheet(at(0, .035), at(length, .035), z - w, z + w, bar)
+
+
 # ---------------------------------------------------------------------- Engineering and Computer Science North
 def hall_wall(f, a, b, bays, windows, top):
     """Concrete wall with a strip of windows below the top edge, one pane to a bay.
@@ -789,11 +809,17 @@ def student_services_addition(m):
 def student_center(m):
     """Two wings of three storeys in striped white metal and glass; a two-storey hall with an arcade between.
 
-    Everything visible: web photo 64 (October 2026, from the east). The building is newer than the scan, so
-    heights are storeys counted in photos 63 and 64. The south, west and north sides are not in either photo.
+    The new Student Union, between Green Hall and McDermott (no separate Success Center: owner, 2026-12-26).
+    From above: web photo 64 (October 2026, from the east). Arcade, metal bands and glass: photo ssc1-2026 (August 2026,
+    south-east corner), confirmed by the owner. Newer than the scan, so heights are storeys counted in photos.
+    The west and north sides are in no photo.
     """
     f = Kit(m, "white", "silver")
-    TOP, TERRACE, LIP, BALL = 17.6, 8.6, 9.4, 15.0
+    TOP, TERRACE, LIP, BALL = 17.6, 9.3, 10.1, 15.0
+    CLEAR = (.06, .44, .36, .48)                # one pane of the dark glass tile
+
+    def night(a, b, z0, z1, bay=1.9, rails=()):
+        night_glass(f, a, b, z0, z1, "dusk", bay, "bronze", rails, patch=CLEAR)
     A, B, C = (201.7, 187.55), (299.46, 187.05), (292.72, 200.37)
     D = (274.1, 237.2)                          # inner corner of the two wings
     E, F, G, H, I = (316.46, 256.39), (307.23, 276.54), (273.0, 261.0), (265.5, 259.0), (201.8, 259.3)
@@ -811,16 +837,15 @@ def student_center(m):
             z += .9
         for lo, hi in rows:
             s, e = (along(a, u, n, t, .03) for t in (length * .12, length * .9))
-            f.glass(s, e, lo, hi, "grid", 6)
+            night(s, e, lo, hi, 2.8)
 
-    def front(a, b, levels, tile="curtain", bay=4.2):
-        for z0, z1 in zip(levels, levels[1:]):
-            f.glass(a, b, z0, z1, tile, bay)
+    def front(a, b, levels):
+        night(a, b, levels[0], levels[-1], 2.1, levels[1:-1])
 
     R = ((5.9, 7.4), (10.6, 12.1), (14.6, 16.1))
     for a, b in ((A, B), (F, G), (G, H), (H, I), (I, A)):
         f.wall(a, b, BASE, .05, "concrete", scale=8)
-        f.glass(a, b, .05, 4.4, "store", 4.2)
+        night(a, b, .05, 4.4, 2.8)
         striped(a, b, 4.4, TOP - .2, R)
     f.wall(E, F, BASE, 4.4, "concrete")
     striped(E, F, 4.4, TOP - .2, R)
@@ -835,7 +860,11 @@ def student_center(m):
     span = math.dist(p, q)
     for z in (9.6, 13.2, TOP - .35):
         f.sheet(p, q, z, z + .3, "white")
-    count = 20
+    for k in range(1, 15):                      # level louvres between the uprights
+        z = 9.9 + .5 * k
+        if abs(z - 13.35) > .3 and z < TOP - .5:
+            f.sheet(along(p, u, n, 0, -.12), along(q, u, n, 0, -.12), z, z + .16, "silver")
+    count = 10
     for i in range(count + 1):
         t = span * i / count
         a, b = along(p, u, n, t - .12, .02), along(p, u, n, t + .12, .02)
@@ -855,28 +884,40 @@ def student_center(m):
     _, u, n = side(K, J)
     length = math.dist(K, J)
     at = lambda t, d=0: along(K, u, n, t, -d)
-    BACK, FLOOR = 6.5, 4.5
-    g0, g1 = at(2.5, BACK), at(length, BACK)
-    f.wall(g0, g1, BASE, .05, "concrete", scale=8)
-    f.glass(g0, g1, .05, FLOOR, "store", 4.2)
-    f.flat([(K, FLOOR), (J, FLOOR), (g1, FLOOR), (at(0, BACK), FLOOR)][::-1], "lime_plain")
-    f.sheet(K, J, FLOOR, FLOOR + .5, "white")
-    f.glass(K, J, FLOOR + .5, LIP - 1.3, "store", 4.2)
-    f.sheet(K, J, LIP - 1.3, LIP, "silver")
-    for i in range(1, 10):
-        m.post(at(length * i / 10, .9), FLOOR, .42, "concrete", sides=8)
-        m.solids["posts"].append([*at(length * i / 10, .9), .42])
-    for a, b in ((L, K), (J, E)):
-        f.sheet(a, b, FLOOR, FLOOR + .5, "white")
-        f.glass(a, b, FLOOR + .5, LIP - 1.3, "store", 4.2)
-        f.sheet(a, b, LIP - 1.3, LIP, "silver")
-    s0 = along(K, *side(L, K)[1:], -BACK)
-    for a, b in ((L, s0),):
+    # The upper floor stands on round columns; the ground floor is glass, set back on the east and south sides.
+    BACK, FLOOR, SILL, HEAD = 6.5, 4.4, 5.7, 8.7
+    s0 = (M[0] + 9.0, L[1] + BACK)              # south-west end of the set-back glass
+    g0 = at((s0[1] - at(0, BACK)[1]) / u[1], BACK)
+    g1 = at(length, BACK)
+    for a, b in ((s0, g0), (g0, g1)):
         f.wall(a, b, BASE, .05, "concrete", scale=8)
-        f.glass(a, b, .05, FLOOR, "store", 4.2)
-    f.wall(s0, g0, BASE, FLOOR, "concrete")
+        night(a, b, .05, FLOOR, 2.6, (2.9,))
+    f.wall(L, s0, BASE, FLOOR, "concrete")
     f.wall(g1, E, BASE, FLOOR, "concrete")
-    f.flat([(s0, FLOOR), (K, FLOOR), (g0, FLOOR), (g0, FLOOR)][::-1], "lime_plain")
+    f.slab(ccw([L, K, g0, s0]), FLOOR, "lime_plain", down=True)
+    f.slab(ccw([K, J, g1, g0]), FLOOR, "lime_plain", down=True)
+    for a, b in ((L, K), (K, J), (J, E)):
+        reach, eu, en = side(a, b)
+        out = lambda t, d: along(a, eu, en, t, d)
+        for z0, z1 in ((FLOOR, SILL), (HEAD, LIP)):           # pale metal boards above and below the glass
+            f.sheet(a, b, z0, z1, "white")
+            for k in range(1, 4):
+                z = z0 + (z1 - z0) * k / 4
+                f.band(a, b, z - .02, z + .02, "frame", .015)
+        night(a, b, SILL, HEAD, 1.9)
+        for z in (SILL, HEAD):                                # thin ledges that shade the glass, short of the corners
+            if reach < 20:
+                continue
+            p, q, r, t = out(1.8, 0), out(reach - 1.8, 0), out(reach - 1.8, .95), out(1.8, .95)
+            f.flat([(p, z - .09), (q, z - .09), (r, z - .09), (t, z - .09)], "silver")
+            f.flat([(p, z + .03), (q, z + .03), (r, z + .03), (t, z + .03)][::-1], "white")
+            f.sheet(t, r, z - .09, z + .03, "white")
+            f.sheet(p, t, z - .09, z + .03, "white")
+            f.sheet(r, q, z - .09, z + .03, "white")
+    spots = [at(length * i / 10, 1.7) for i in range(1, 11)] + [(K[0] - 1.9, K[1] + 1.9)]
+    spots += [(K[0] - 1.9 - 8.6 * i, K[1] + 1.9) for i in range(1, 6)]
+    for p in spots:
+        m.post(p, FLOOR, .55, "concrete", sides=10)
     for a, b in ((C, M), (M, L)):
         f.wall(a, b, BASE, LIP, "cladding")
     hall = [D, C, M, L, K, J, E]
@@ -887,7 +928,7 @@ def student_center(m):
         f.sheet(d, c, TERRACE, LIP, "white")
     f.slab(ccw(hall), TERRACE, "zinc")
     f.solid(ccw([D, C, M, L, s0, g0, g1, E]), -1.2, LIP)
-    f.solid(ccw([s0, K, J, g1, g0]), FLOOR, LIP)
+    f.solid(ccw([L, K, J, g1, g0, s0]), FLOOR, LIP)
     # ballroom: tall windowless box with rounded corners
     box, r = [], 3.0
     corners = [at(24, 13), at(70, 13), at(70, 41), at(24, 41)]

@@ -310,6 +310,8 @@ Berkner rough concrete; Green Hall and Library concrete; Founders panels; Scienc
 9. Residence halls: the back and one wing of Sirius, Helix, Vega and Capella; Andromeda from the road
 10. Canyon Creek Heights: street sides
 11. Parking Structures 1, 3 and 4: corners, entrances, one interior level
+    - Parking Structure 1, **no photo found 2026-12-26**: each corner, the car entrance, the stair tower. Scan: deck 12.6 m up, four rows of solar panels at 16.5 m, sloping middle ramp.
+    - Original Callier Center (811 Synergy Park Blvd), **no usable photo found**: the round green-domed corner at the north-west, the street side, the entrance. Scan: walls 5 m, round corner 7 m, dome top 10.4 m; the game shows two storeys, which is wrong.
 12. Synergy Park North 2, Waterview Academic Center, Energy Plant, Classroom Building, Founders West Annex, Service Building
 13. Police and Safety and Grounds: the back lot
 
@@ -472,4 +474,12 @@ Satellite Utility Plant's north and west sides; warehouse's other three sides an
 Museum follow-up (owner, 2026-12-26): its glass is the old model's slate blue (`304856`), an exception to the dark-windows rule.
 The tile `slate` shares the cell of `window` on the landmarks sheet, so no texture is added. Roof: flat in web photo 59, no sag;
 the block's south-east wall curves in to the wing and leaves an open notch with low glass (depth and glass height estimated).
-To look at: thin dashed light lines between glass panels on Erik Jonsson, seen from about 5 m.
+(Dashed lines noted between Erik Jonsson's glass panels were seen by a camera inside the building; outside there are none.)
+
+## 2026-12-26: Activity Center Bookstore and the new Student Union
+
+**Name.** Map id w1482479187 is the new Student Union, between Green Hall and McDermott. There is no separate Student Success Center building (owner). In the game it is "New Student Union".
+**Bookstore** (`activity_bookstore`): architect's photos of about 2011, confirmed by the owner; heights from the scan. Dark panels, stone corners, dark glass, white sunshades. 1,131 to 2,673 triangles.
+**New Student Union** (`student_center`): photo of August 2026 and web photo 64. Arcade on two sides, round columns, striped metal bands, paving. 1,540 to 2,799 triangles.
+A trimmed pair (1,985 and 2,129 triangles) was tried; the owner asked not to trim for now.
+Unverified: Bookstore north wall, window sizes, east window of the south block, canopy (drawn solid, really louvred); new Union west and north sides, all heights, column spacing, stairs under the arcade and the planted forecourt (not built).

@@ -6,7 +6,7 @@ Roof heights are the 2018 USGS scan less each building's seat, unless a docstrin
 import math
 
 from atlas_buildings import along, side
-from campus_core import Kit, ccw, edges
+from campus_core import Kit, ccw, edges, night_glass
 from campus_forms import BASE, rect
 
 
@@ -875,71 +875,138 @@ def alumni_center(m):
 
 
 def activity_bookstore(m):
-    """Low cream blocks either side of a tall glazed spine that ends in a round glass tower ringed with white rails.
+    """Dark panelled blocks with pale stone corners, a tall glass hall through the middle, and a round glass tower.
 
-    Tower and dark south-east wing: web photo 40, which the owner says is now the Activity Center entrance.
-    West end: photo 90. The remaining sides repeat the cream walls.
+    Architect's photos of about 2011 (larryspeck.com, compared by eye), confirmed by the owner on 2026-12-26: south
+    wall, south-east wing, tower, west entrance and courtyard. Heights: scan. The north wall is in no photo. The glass
+    is dark by the owner's rule; there is no lettering.
     """
-    f = Kit(m, "cream", "white")
-    LOW, SPINE = 6.5, 9.8
-    north = [(29.35, -118.9), (66.95, -118.9), (67.15, -102.5), (29.5, -102.0)]
-    south = [(28.95, -164.2), (66.9, -164.9), (67.15, -129.6), (29.2, -129.5)]
-    dark = [(67.1, -146.45), (85.4, -146.7), (85.5, -129.6), (67.15, -129.6)]
-    for ring, tile, top, skip in ((north, "cream", LOW, 0), (south, "cream", LOW, 2), (dark, "charcoal", 5.9, 2)):
-        for i, (a, b) in enumerate(edges(ring)):
-            if i == skip or (ring is dark and i == 3):
-                continue
-            f.wall(a, b, BASE, top - .2, tile)
-            if ring is dark:
-                f.glass(*(along(a, *side(a, b)[1:], t, .03) for t in (1.0, math.dist(a, b) - 1.0)), .1, 2.9, "curtain", 3)
-                for z in (3.3, 3.8, 4.3, 4.8, 5.3):
-                    f.band(a, b, z, z + .05, "zinc", .02)
+    f = Kit(m, "panel", "zinc")
+    LOW, WING, SPINE, TOP = 6.5, 5.9, 9.8, 10.8
+    glass = lambda a, b, z0, z1, bay=2.1, rails=(): night_glass(f, a, b, z0, z1, "pane", bay, "white", rails)
+
+    def clad(a, b, top, windows=(), piers=(), base=BASE, gray="panel"):
+        """Gray panels (a tone for each side, so all look gray in the low sun) with fine joints; windows (t0, t1, z0, z1) and stone corners (t0, t1), measured from a."""
+        length, u, n = side(a, b)
+        at = lambda t, d=0.0: along(a, u, n, t, d)
+        f.wall(a, b, base, top - .2, gray)
+        clear = lambda t, z: all(not (s - .05 < t < e + .05 and lo - .05 < z < hi + .05) for s, e, lo, hi in windows)
+        rows = [k * .82 for k in range(1, 9) if k * .82 < top - .3]
+        for z in rows:                                        # joints stop at the windows
+            cuts = sorted((s, e) for s, e, lo, hi in windows if lo - .05 < z < hi + .05)
+            t = 0.0
+            for s, e in cuts + [(length, length)]:
+                if s - t > .3:
+                    f.sheet(at(t, .015), at(s, .015), z - .018, z + .018, "bronze")
+                t = max(t, e)
+        count = max(1, round(length / 2.6))
+        for i in range(1, count):
+            t = length * i / count
+            if clear(t, 2.8):
+                f.sheet(at(t - .018, .015), at(t + .018, .015), 0, top - .2, "bronze")
             else:
-                f.openings(a, b, 1.0, 3.0, "window", 2.6, 7.5)
-        f.lid(ring, top, tile="zinc" if ring is dark else "white", drop=.3)
-        f.solid(ring, -1.2, top)
+                z = max(hi for s, e, lo, hi in windows if s - .05 < t < e + .05)
+                f.sheet(at(t - .018, .015), at(t + .018, .015), z, top - .2, "bronze")
+        for s, e, z0, z1 in windows:
+            p, q = at(s, .03), at(e, .03)
+            glass(p, q, z0, z1, 2.2, (z0 + .04, z1 - .04) + (((z0 + z1) / 2,) if z1 - z0 < 1.5 else (z1 - 1.0,)))
+        for s, e in piers:                                    # lapped pale stone, a little proud of the panels
+            p, q = at(s, .1), at(e, .1)
+            f.wall(p, q, base, top, "stucco")
+            f.sheet(q, at(e), 0, top, "stucco")
+            f.sheet(at(s), p, 0, top, "stucco")
+            for k in range(1, 11):
+                f.band(p, q, top * k / 11 - .03, top * k / 11, "joint", .015)
+
+    # south block: shop windows on the south, a long strip on the west, screened units on its roof
+    A, B, C, D = (28.95, -164.2), (66.9, -164.9), (67.15, -129.6), (29.2, -129.5)
+    S = (67.1, -146.45)
+    clad(A, B, LOW, ((14.2, 31.0, 2.4, 3.5), (31.0, 34.2, .8, 3.5)), ((0, 2.3), (35.6, 37.95)), gray="joint")
+    _, u, n = side(A, B)
+    p, q = along(A, u, n, 2.5, .03), along(A, u, n, 5.3, .03)
+    f.sheet(p, q, 0, 4.9, "zinc")                            # tall roller door
+    clad(B, S, LOW, ((4.0, 15.5, .6, 3.5),), ((0, 2.3),))
+    clad(D, A, LOW, ((5.0, 27.0, 2.2, 3.4),), ((32.4, 34.7),), gray="steel")   # cooler, for the sunny side
+    south = [A, B, C, D]
+    f.lid(south, LOW, tile="zinc")
+    f.solid(south, -1.2, LOW)
+    f.block(rect(36.2, -157.5, 46.5, -139), LOW - .3, 10.0, "seam", roof="zinc", edge="zinc")
+    # north block; its east wall is glass, under the courtyard canopy
+    A, B, C, D = (29.35, -118.9), (66.95, -118.9), (67.15, -102.5), (29.5, -102.0)
+    clad(B, C, LOW, ((.3, 14.6, .05, 4.9),))
+    clad(C, D, LOW)
+    clad(D, A, LOW, ((2.0, 14.0, 2.2, 3.4),), gray="steel")
+    f.lid([A, B, C, D], LOW, tile="zinc")
+    f.solid([A, B, C, D], -1.2, LOW)
+    # south-east wing
+    A, B, C, D = (67.1, -146.45), (85.4, -146.7), (85.5, -129.6), (67.15, -129.6)
+    clad(A, B, WING, ((2.5, 15.2, .3, 3.0),), ((15.9, 18.3),), gray="joint")
+    clad(B, C, WING, ((2.6, 16.8, .05, 3.0),), ((0, 2.4),))
+    f.lid([A, B, C, D], WING, tile="zinc")
+    f.solid([A, B, C, D], -1.2, WING)
+
+    # tall glass hall, from the west entrance to the tower
     X0, X1, Y0, Y1 = 24.75, 87.2, -129.5, -118.9
+    HEAD = SPINE - .35
+    glass((29.2, Y0), (67.15, Y0), LOW - .3, HEAD, 3.2)
+    glass((67.15, Y0), (X1, Y0), WING - .3, HEAD, 3.2)
+    glass((85.5, Y0), (X1, Y0), .05, WING - .3, 1.7)
+    glass((X1, -121.0), (67, -121.0), .05, HEAD, 3.0, (2.6, 5.2, 7.4))
+    glass((67, Y1), (29.35, Y1), LOW - .3, HEAD, 3.2)
+    glass((X0, Y1), (X0, Y0), .05, HEAD, 1.6)
+    glass((X0, Y0), (29.2, Y0), .05, HEAD, 2.2)
+    glass((29.35, Y1), (X0, Y1), .05, HEAD, 2.2)
+    for a, b in (((X1, -121.0), (67, -121.0)), ((X0, Y1), (X0, Y0)), ((X0, Y0), (29.2, Y0)), ((29.35, Y1), (X0, Y1)),
+                 ((85.5, Y0), (X1, Y0))):
+        f.wall(a, b, BASE, .05, "stucco")
+    f.wall((67, -121.0), (67, Y1), BASE, HEAD, "white")
     spine = [(X0, Y0), (67.15, Y0), (X1, Y0), (X1, -121.0), (67, -121.0), (67, Y1), (X0, Y1)]
-    f.wall(spine[0], spine[1], LOW - .3, SPINE - .3, "curtain", scale=4.2)
-    f.glass(spine[1], spine[2], 5.6, SPINE - .3, "curtain", 4)
-    f.glass((85.5, Y0), (X1, Y0), .05, 5.6, "curtain", 2)
-    for z0, z1 in ((.05, 4.9), (4.9, SPINE - .3)):
-        f.glass(spine[3], spine[4], z0, z1, "curtain", 4)
-        f.glass(spine[6], spine[0], z0, z1, "curtain", 3.5)
-    f.wall(spine[3], spine[4], BASE, .05, "stucco")
-    f.wall(spine[6], spine[0], BASE, .05, "stucco")
-    for a, b in ((spine[4], spine[5]), (spine[5], spine[6])):
-        f.wall(a, b, LOW - .3 if b[0] < 60 else BASE, SPINE - .3, "stucco")
-    for a, b in ((spine[6], (29.4, Y1)), ((29.2, Y0), spine[0])):
-        pass
-    f.wall((X0, Y0), (29.2, Y0), BASE, LOW - .3, "stucco")
-    f.wall((29.4, Y1), (X0, Y1), BASE, LOW - .3, "stucco")
     for a, b in edges(spine):
-        f.sheet(a, b, SPINE - .3, SPINE, "white")
+        f.sheet(a, b, HEAD, SPINE, "white")
     f.slab(spine, SPINE, "roof")
     f.solid(spine, -1.2, SPINE)
-    # round tower
-    c, R, TOP = (92.35, -124.65), 6.3, 10.8
+
+    def louvres(inner, outer, z, both=False):
+        """Sunshade: three level blades with gaps between them, following two matching lines round the glass."""
+        for k in range(len(inner) - 1):
+            mix = lambda p, q, t: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            for t0, t1 in ((.22, .4), (.52, .7), (.82, 1.0)):
+                a0, a1 = mix(inner[k], outer[k], t0), mix(inner[k], outer[k], t1)
+                b0, b1 = mix(inner[k + 1], outer[k + 1], t0), mix(inner[k + 1], outer[k + 1], t1)
+                f.flat([(a0, z), (b0, z), (b1, z), (a1, z)], "white")
+                if both:
+                    f.flat([(a1, z + .02), (b1, z + .02), (b0, z + .02), (a0, z + .02)], "white")
+            f.sheet(outer[k], outer[k + 1], z - .07, z + .07, "white")
+            if both:
+                f.sheet(outer[k + 1], outer[k], z - .07, z + .07, "white")
+
+    R = 1.15                                                  # west end: six tiers that wrap round three sides
+    inner = [(29.2, Y1), (X0, Y1), (X0, Y0), (29.0, Y0)]
+    outer = [(29.2, Y1 + R), (X0 - R, Y1 + R), (X0 - R, Y0 - R), (29.0, Y0 - R)]
+    for k in range(6):
+        louvres(inner, outer, 3.0 + 1.36 * k, both=k == 0)
+    for a, b in (((66.9, Y1), (29.2, Y1)), ((29.0, Y0), (86.4, Y0))):
+        _, u, n = side(a, b)
+        louvres([a, b], [along(a, u, n, 0, R), along(b, u, n, 0, R)], 9.8)
+
+    # round tower with seven rings
+    c, R = (92.35, -124.65), 6.3
     around = lambda r, k: [(c[0] + r * math.cos(math.tau * i / k), c[1] + r * math.sin(math.tau * i / k)) for i in range(k)]
     drum = around(R, 16)
     for a, b in edges(drum):
         f.wall(a, b, BASE, .05, "stucco")
-        f.glass(a, b, .05, 5.0, "curtain", 3)
-        f.glass(a, b, 5.0, TOP - .4, "curtain", 3)
-        f.sheet(a, b, TOP - .4, TOP, "white")
+        glass(a, b, .05, TOP - .5, 2.4)
+        f.sheet(a, b, TOP - .5, TOP, "white")
     f.slab(drum, TOP, "roof")
     f.solid(drum, -1.2, TOP)
-    ring = around(R + .85, 20)
-    for z in (3.4, 3.9, 5.1, 5.6, 6.8, 7.3, 8.5, 9.0, 10.2, 10.7):
-        for a, b in edges(ring):
-            if a[0] > 87.6 or b[0] > 87.6:
-                f.sheet(a, b, z, z + .13, "white")
-                f.sheet(b, a, z, z + .13, "white")
-    for i, p in enumerate(ring):
-        if i % 2 == 0 and p[0] > 87.6:
-            _, u, n = side(p, ring[(i + 1) % 20])
-            m.beam(p, p, 3.3, TOP + .1, .09, .09, "white")
-    f.letters("ACTIVITY CENTER", (85.52, -138.2), (1, 0), 3.25, .5, 6.5, "white")
+    turn = range(-8, 9)                                       # the side toward the hall stays open
+    arc = lambda r: [(c[0] + r * math.cos(math.radians(16.9 * i)), c[1] + r * math.sin(math.radians(16.9 * i))) for i in turn]
+    near, far = arc(R + .1), arc(R + 1.5)
+    for k in range(7):
+        louvres(near, far, 3.0 + 1.3 * k, both=k == 0)
+    for i in range(1, 16, 2):
+        p = far[i]
+        m.beam(p, p, 2.95, TOP, .06, .06, "white")
     f.entries()
 
 

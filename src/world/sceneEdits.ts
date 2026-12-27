@@ -102,6 +102,8 @@ export function applySceneEdits(campus: CampusData) {
   campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
   // The museum stands on legs over its forecourt: paving carries on under it (web photo 60, owner 2026-12-26).
   campus.areas.push({ kind: 'plaza', outer: [[243.5, -189], [326, -186.6], [326, -254.5], [250, -249.8], [244, -232]] });
+  // Paving under and just outside the new Student Union's arcade (photo of August 2026, owner 2026-12-26).
+  campus.areas.push({ kind: 'plaza', outer: [[310.8, 189], [310.8, 178.2], [367.6, 177.8], [328.6, 262], [325.5, 260.5], [318, 258], [349.5, 189]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
   // stair (it climbs to the existing flight): the walk stops at the junction, the flight
   // starts there. Further west, toward the benches, nothing changes.

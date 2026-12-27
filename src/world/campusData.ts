@@ -267,6 +267,8 @@ function hugRoundabout(roads: Road[]) {
 const NAME_FIXES: Record<string, string> = {
   'Reasearch Operations Center West': 'Research Operations Center West',
   'Bioengineering Science Building': 'Bioengineering and Sciences Building',
+  // Not a separate Success Center: the new Student Union, between Green Hall and McDermott (owner, 2026-12-26).
+  'Student Union / Student Success Center': 'New Student Union',
 };
 
 const REMOVED_BUMPS: Pt[] = [[-332.39, -108.16], [-326.22, -109.26]];
