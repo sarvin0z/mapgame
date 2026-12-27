@@ -443,3 +443,16 @@ Unverified:
   split (one tall upper row on the east block); entrance floor heights.
 - Founders West Annex: no photo. Plan and 8.5 m parapet from map and scan; window and rib pattern guessed.
 - Classroom Building: no photo. Plan and height from map and scan; wall colour and windows guessed.
+
+## Modular Labs 1 and 2, Safety and Grounds, Energy Plant (2026-12-26)
+
+Sources: owner photo 16 and web photo 82 (labs), web photo 77 (Safety and Grounds), owner photo 46 and a 2008 web photo
+(Energy Plant). Owner confirmed Safety and Grounds, and that Modular Lab 1 has Modular Lab 2's style.
+The canopy between the labs is modelled in two levels from the scan and replaces the generic one (`w547127998`).
+
+Unverified: labs' north walls (repeat the south), window count, Modular Lab 1's own steps and ramp, both canopy ends;
+Safety and Grounds away from its front, window sizes; Energy Plant's other three walls and the equipment on its deck.
+
+Testing from here on (owner): triangle count, one phone-setting speed run and the smoke test per batch, plus a drive
+where stairs or ramps changed. Full checks once, before a push to main.
+Open: views near the labs and the plant draw about 1 to 2.5 % more triangles than live, only partly from the models.

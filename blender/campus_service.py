@@ -262,17 +262,146 @@ def north_lab(m):
     f.entries()
 
 
+def plain_doors(f, p, n, z, height=2.25, width=1.9):
+    """Dark double doors with two narrow lights and a pull bar."""
+    u = (-n[1], n[0])
+    at = lambda t, out: along(p, u, n, t, out)
+    f.sheet(at(-width / 2, .05), at(width / 2, .05), z, z + height, "frame")
+    for t in (-.3, .3):
+        f.sheet(at(t - .09, .07), at(t + .09, .07), z + 1.0, z + 1.75, "stucco")
+
+
 def modular_lab(m):
-    """Cream panel block, louvred windows, grey double doors under a metal canopy: photo 82."""
-    f = Kit(m, "ivory", "frame", door="entry")
+    """Cream stucco block: slim windows between grey louvred screens, dark doors under a red-edged metal awning.
+
+    From the owner's photo 16 (west end of Modular Lab 2, with its steps and ramp) and web photo 82 (its south-east
+    corner). The owner says Modular Lab 1 has the same style, so it repeats them. North walls: no photo.
+    """
+    f = Kit(m, "render", "frame")
+    TOP, FLOOR = 3.85, .06
     ring = quad_ring(f)
     for a, b in edges(ring):
-        f.wall(a, b, BASE, 3.65, "ivory")
-        f.openings(a, b, .7, 2.6, "shade", 1.1, 4.4, frame="white")
-        f.openings(a, b, 2.6, 2.95, "glass", 1.1, 4.4)
-    f.lid(ring, 3.8, edge=.15, drop=0)
-    f.solid(ring, -1.2, 3.8)
-    f.entries()
+        length, u, n = side(a, b)
+        at = lambda t, out=0.0: along(a, u, n, t, out)
+        f.sheet(a, b, BASE, TOP - .15, "render")
+        def window(t, z0=1.0, z1=2.45, w=.62):
+            f.sheet(at(t - w / 2 - .07, .02), at(t + w / 2 + .07, .02), z0 - .07, z1 + .07, "white")
+            f.sheet(at(t - w / 2, .035), at(t + w / 2, .035), z0, z1, "black")
+        if length > 25:
+            count = int((length - 3) // 5.4)
+            for i in range(count):                            # a screen and a slim window in every bay
+                t = length / 2 + (i - (count - 1) / 2) * 5.4
+                p, q = at(t - 1.5, .06), at(t + .3, .06)
+                m.quad("lightmetal", [(p, .35), (q, .35), (q, 2.85), (p, 2.85)], ((0, 0), (0, 1), (1, 1), (1, 0)))
+                window(t + 1.0, .5, 2.8)
+        elif n[0] < 0:                                        # west end: the door is at its south corner
+            window(1.9)
+            window(6.2)
+    f.lid(ring, TOP, edge=.15, drop=0)
+    f.solid(ring, -1.2, TOP)
+
+    if m.spec["slug"] == "modular_lab_1":                     # canopy to Modular Lab 2, in two levels (map and scan)
+        for x0, x1, z in ((-254.3, -248.4, 2.05), (-248.4, -242.3, 3.05)):
+            plate = rect(x0, 110.05, x1, 112.75)
+            f.plate(plate, z - .22, z, "orange", top="lightmetal", under="lightmetal", collide=False)
+            for x in (x0 + 1.2, x1 - 2.6):
+                for y in (110.2, 112.6):
+                    m.beam((x, y), (x, y), m.ground((x, y)) - .1, z - .2, .12, .12, "white")
+
+    for cfg in m.recipe.get("access", []):
+        p, n = tuple(cfg["point"]), (1, 0) if cfg["normal"][0] > 0 else (-1, 0)
+        x, y, s = p[0], p[1], n[0]
+        ground = m.ground((x + s * 1.0, y)) + .06
+        raised = ground < FLOOR - .5
+        z = FLOOR if raised else ground
+        plain_doors(f, p, n, z)
+        linked = (n[0] < 0) == (m.spec["slug"] == "modular_lab_1")   # these two doors share the canopy between the labs
+        # Awning, tilted up at its outer edge.
+        y0, y1, out = y - 1.0, y + 1.7, x + s * 1.7
+        near, far = z + 2.75, z + 3.0
+        top = [((x, y0), near), ((out, y0), far), ((out, y1), far), ((x, y1), near)]
+        for h, tile, flip in () if linked else ((.14, "lightmetal", s < 0), (0, "white", s > 0)):
+            pts = [(q, k + h) for q, k in top]
+            f.flat(pts[::-1] if flip else pts, tile)
+        for (q, k), (r, j) in () if linked else ((top[0], top[1]), (top[1], top[2]), (top[2], top[3])):
+            pts = [(q, k), (r, j), (r, j + .14), (q, k + .14)]
+            f.flat(pts if s > 0 else [pts[1], pts[0], pts[3], pts[2]], "orange")
+        if not raised:
+            m.access({**cfg, "finish": z})
+            continue
+        # Landing, steps down away from the wall, and a ramp along the wall to the north.
+        S, N, edge = y - 1.2, y + 1.6, x + s * 2.1
+        low = m.ground((x + s * 5.4, y)) + .04
+        steps = max(2, math.ceil((FLOOR - low) / .165))
+        def tread(xa, xb, ya, yb, za, zb, tile="concrete"):
+            q = [((xa, ya), za), ((xb, ya), zb), ((xb, yb), zb), ((xa, yb), za)]
+            f.flat(q if xb > xa else q[::-1], tile)
+        tread(x, edge, S, N, FLOOR, FLOOR)
+        m.solids["paving"].append([[x, S, FLOOR], [edge, S, FLOOR], [edge, N, FLOOR], [x, N, FLOOR]])
+        foot = edge + s * .36 * steps
+        for i in range(steps):
+            xa, xb = edge + s * .36 * i, edge + s * .36 * (i + 1)
+            hi, lo = (FLOOR - (FLOOR - low) * k / steps for k in (i, i + 1))
+            q = [((xa, S), lo), ((xa, N), lo), ((xa, N), hi), ((xa, S), hi)]
+            f.flat(q if s > 0 else [q[1], q[0], q[3], q[2]], "concrete")
+            tread(xa, xb, S, N, lo, lo)
+        m.solids["paving"].append([[edge, S, FLOOR], [foot, S, low], [foot, N, low], [edge, N, FLOOR]])
+        end = y + 14.6
+        rim, base = x + s * 1.8, m.ground((x + s * 1.0, end)) + .05
+        q = [((x, N), FLOOR), ((rim, N), FLOOR), ((rim, end), base), ((x, end), base)]
+        f.flat(q if s > 0 else [q[1], q[0], q[3], q[2]], "concrete")
+        m.solids["paving"].append([[*r, k] for r, k in q])
+        for a, b, za, zb in (((rim, N), (rim, end), FLOOR, base), ((edge, S), (foot, S), FLOOR, low),
+                             ((edge, N), (foot, N), FLOOR, low), ((x, S), (edge, S), FLOOR, FLOOR)):
+            bottom = -2.0
+            q = [(a, bottom), (b, bottom), (b, zb), (a, za)]
+            f.flat(q, "concrete")
+            f.flat([q[1], q[0], q[3], q[2]], "concrete")
+        for a, b, za, zb in (((rim, N), (rim, end), FLOOR, base), ((edge, S + .08), (foot, S + .08), FLOOR, low),
+                             ((edge, N - .08), (foot, N - .08), FLOOR, low)):
+            for h in (.38, .66, .94):                         # three-bar rails
+                m.beam(a, b, za + h, zb + h, .04, .04, "metal")
+            for q, k in ((a, za), (b, zb)):
+                m.beam(q, q, k, k + .96, .05, .05, "metal")
+
+
+def safety_grounds(m):
+    """Low shed of pale ribbed metal with a glazed entrance and clipped hedges.
+
+    Front from web photo 77, confirmed by the owner on 2026-12-26; roof heights from the scan. Other sides: no photo.
+    """
+    f = Kit(m, "cream", "white")
+    ring = quad_ring(f)
+    if math.dist(ring[0], ring[1]) > math.dist(ring[1], ring[2]):
+        ring = ring[1:] + ring[:1]
+    shed(f, ring, 4.6, 4.95, "cream", "lightmetal")
+    front, back = m.recipe["access"][:2]
+    p, n = tuple(front["point"]), front["normal"]
+    u = (-n[1], n[0])
+    at = lambda t, out=0.0: along(p, u, n, t, out)
+    z = max(.05, m.ground(at(0, .6)) + .06)
+    f.sheet(at(-1.8, .03), at(1.8, .03), z, z + 3.3, "white")
+    for t0, t1, z0, z1 in ((-1.72, -.98, 0, 1.0), (-1.72, -.98, 1.08, 2.2), (.98, 1.72, 0, 1.0), (.98, 1.72, 1.08, 2.2),
+                           (-1.72, -.98, 2.28, 3.22), (-.9, .9, 2.28, 3.22), (.98, 1.72, 2.28, 3.22),
+                           (-.82, -.12, .12, 2.1), (.12, .82, .12, 2.1)):
+        f.sheet(at(t0, .05), at(t1, .05), z + z0, z + z1, "frame")
+    for t0, t1 in ((-7.2, -3.4), (3.2, 7.0)):
+        f.sheet(at(t0 - .08, .03), at(t1 + .08, .03), .95, 2.55, "white")
+        f.sheet(at(t0, .05), at(t1, .05), 1.03, 2.47, "black")
+    for t0, t1 in ((-9.2, -2.3), (2.3, 7.8)):
+        hedge = [at(t0, 1.9), at(t1, 1.9), at(t1, .7), at(t0, .7)]
+        for a, b in edges(hedge):
+            f.sheet(a, b, -.6, 1.15, "hedge")
+        f.slab(hedge, 1.15, "hedge")
+        f.solid(hedge, -.6, 1.15)
+    m.access({**front, "finish": z})
+    for i, (a, b) in enumerate(edges(ring)):
+        if i % 2:
+            f.openings(a, b, 1.0, 2.3, "black", 1.5, 8.2, frame="white")
+    p, n = tuple(back["point"]), back["normal"]
+    z = max(.05, m.ground(along(p, (-n[1], n[0]), n, 0, .6)) + .06)
+    plain_doors(f, p, n, z)
+    m.access({**back, "finish": z})
 
 
 def facilities(m):
@@ -790,7 +919,7 @@ FORMS = {
     "synergy_park_north_2": white_bands(), "north_lab": north_lab, "modular_lab": modular_lab,
     "facilities": facilities, "physics": physics, "rec_center_west": rec_center_west,
     "alumni_center": alumni_center, "activity_bookstore": activity_bookstore, "utility_plant": utility_plant,
-    "safety_grounds": gabled(4.45, 4.9), "service_building": gabled(4.05, 4.6, bays=6),
+    "safety_grounds": safety_grounds, "service_building": gabled(4.05, 4.6, bays=6),
     "surplus": gabled(6.2, 7.8, bays=5), "pole_barn": gabled(4.6, 5.8, bays=7), "events": gabled(5.0, 6.4, bays=2),
     "shop": gabled(5.0, 6.5, wall="shade", roof="metal", bays=6), "fm_storage": gabled(4.0, 5.1, bays=3),
     "housing_storage": plain_block(5.2, "metal", ((1.0, 2.6),), pitch=5.2, width=2.2, trim="white"),

@@ -235,6 +235,7 @@ const MODELLED_ROOFS = new Set([
   'w470345846', // Founders North's bridge to Founders
   'w470345851', // Berkner Hall's bridge to Engineering and Computer Science North
   'w1283203937', // University Village Phase 4 Clubhouse entrance porch
+  'w547127998', // canopy between Modular Labs 1 and 2
   'w1283520946', // University Village Phase 2 Clubhouse covered walk
 ]);
 

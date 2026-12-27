@@ -591,32 +591,37 @@ def classroom_building(m):
 
 # ---------------------------------------------------------------------- Energy plant
 def energy_plant(m):
-    """Open-topped plant yard: the scan shows a tall wall round a deck at 6.8 m with a cooling tower on it.
+    """Open-topped plant yard behind tall plain concrete walls, with ten half-round metal shells on the Rutford side.
 
-    No photo; finishes are plain concrete below and metal screens above.
+    Shells and wall from the owner's photo 46 and a 2008 web photo; number, spacing, reach and heights from the scan,
+    which also shows the deck and the cooling equipment inside. The other three walls have no photo and repeat the
+    plain concrete.
     """
     f = Kit(m, ["cast_a", "cast_b"], "soffit")
-    DECK, WALL = 6.8, 16.8
+    DECK, WALL, LOW, HIGH = 6.8, 16.0, 5.6, 14.05
     ring = [(-102.2, 274.0), (-73.75, 273.95), (-73.5, 322.55), (-102.0, 322.65)]
     for a, b in edges(ring):
         _, u, n = side(a, b)
         c, d = along(a, u, n, 0, -.4), along(b, u, n, 0, -.4)
-        f.wall(a, b, BASE, DECK + .4, f.stone)
-        f.sheet(a, b, DECK + .4, DECK + .7, "sill")
-        f.wall(a, b, DECK + .7, WALL - .2, "panel")
-        f.sheet(a, b, WALL - .2, WALL, "sill")
+        f.wall(a, b, BASE, WALL, f.stone, scale=5.5)
         f.flat([(a, WALL), (b, WALL), (d, WALL), (c, WALL)], "sill")
-        f.wall(d, c, DECK, WALL, "panel", scale=10)
+        f.wall(d, c, DECK, WALL, "cast_plain", scale=12)
     f.slab(ring, DECK, "roof")
     f.block(rect(-91.0, 275.5, -80.2, 293.2), DECK, 15.95, "metal")
     f.block(rect(-91.5, 299.5, -81.5, 311.5), DECK, 8.6, "metal")
     f.solid(ring, -1.2, WALL)
+    for k in range(10):
+        y, x = 276.1 + 4.84 * k, -73.72 + .025 * k
+        arc = [(x + 2.95 * math.sin(math.pi * i / 6), y - 2.3 * math.cos(math.pi * i / 6)) for i in range(7)]
+        for i, (a, b) in enumerate(zip(arc, arc[1:])):
+            m.quad("rough_a", [(a, LOW), (b, LOW), (b, HIGH), (a, HIGH)], ((i / 6, 0), ((i + 1) / 6, 0), ((i + 1) / 6, 1), (i / 6, 1)))
+        f.slab(arc, HIGH, "sill")
+        f.slab(arc, LOW + .02, "dark", down=True)
     annex = rect(-96.5, 322.6, -89.2, 334.9)
     f.block(annex, BASE, 3.8, "cast_plain", edge="sill")
     f.solid(annex, -1.2, 3.8)
-    a, b = ring[0], ring[1]
     for x in (-96, -80):
-        f.sheet((x - 1.6, 273.9), (x + 1.6, 273.9), .05, 3.4, "metal")
+        f.sheet((x - 1.6, 273.9), (x + 1.6, 273.9), -.8, 2.6, "metal")
     f.entries()
 
 
