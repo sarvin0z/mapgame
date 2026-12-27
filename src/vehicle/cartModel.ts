@@ -1,23 +1,23 @@
-// Campus EMS cart. Geometry comes from public/models/uemr_cart.glb, built
-// by blender/build_cart.py from photos of the cart (The Retrograde, 2026-08-21,
-// and the user's 2026 front, rear and side photos). This module paints the
-// livery (front cowl, rear fenders, windshield banner) as textures, gives the
-// seats a quilted vinyl texture, clones the wheel onto the four hubs, merges
-// the ~100 meshes into a few draw calls and creates the lights.
+// Campus EMS cart. Geometry, colours and lettering come from public/models/uemr_cart.glb,
+// which blender/optimize_cart.py makes from the detailed Blender cart. The file is already
+// merged: one mesh each for the body, a wheel, the steering wheel, the lettering, the glass,
+// the lamps and the light bars. This module puts the wheel on the four hubs and creates the lights.
 // Local frame: +z forward, +x left (driver side), +y up, ground at y = 0.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { blobGeometry, occlusionMaterial } from '../world/occlusion.ts';
 import { LAYER } from '../world/campusBuilder.ts';
-import type { GolfCartConfig } from './config.ts';
 
 export interface CartModel {
   root: THREE.Group;
   contactShadow: THREE.Mesh;
   wheels: THREE.Group[]; // FL, FR, RL, RR; each holds a 'spin' child
-  /** Every emergency LED head, drawn as one mesh plus one glow mesh. */
-  leds: LedHeads;
+  /** Where each wheel sits on the model: across and along the cart, and its radius. */
+  hubs: { x: number; z: number }[];
+  wheelRadius: number;
+  /** All the light bars, one mesh and one glow mesh (see LightBars). */
+  bars: LightBars;
   headlightMat: THREE.MeshStandardMaterial;
   brakeMat: THREE.MeshStandardMaterial;
   /** Light cast by the front dual-color heads; its color follows the flash phase. */
@@ -31,20 +31,14 @@ export interface CartModel {
   driverEye: THREE.Vector3;
 }
 
-const GREEN = '#0f7a3e', ORANGE = '#e8702a', SEAL_BLUE = '#1d4fa3';
+const LENS = { red: 0x3a0606, blue: 0x060a3a, white: 0x9a9a94, amber: 0x3a1804 };
+/** Lit lenses. They are drawn without tone mapping, so these stay well under full in the other channels: overdriven, blue turned cyan. */
+const LIT = { red: 0xff1a10, blue: 0x2038ff, white: 0xfff6e8, amber: 0xff6a08 };
+const GLOW = { red: 0xff2a1a, blue: 0x2a50ff, white: 0xb8b4a8, amber: 0xff7a18 };
+/** Size of the light table: one texel per light bar. optimize_cart.py writes the lenses' UVs for it. */
+const CELLS = 32;
 
-function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, transparent = false) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d')!;
-  if (!transparent) { g.fillStyle = '#f1f2ef'; g.fillRect(0, 0, w, h); }
-  draw(g);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  t.flipY = false; // glTF UVs have their origin at the top left
-  return t;
-}
+const GREEN = '#0f7a3e', ORANGE = '#e8702a', SEAL_BLUE = '#1d4fa3';
 
 /**
  * UEMR seal: green ring with lettering, orange inner ring, Star of Life, "CAMPUS EMS" banner.
@@ -92,305 +86,166 @@ function drawSeal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number
 }
 
 /**
- * Front-cowl livery in the cowl's front-projected UVs: u = (x + 0.6) / 1.2,
- * v = (y - 0.55) / 0.5, 1 px = 1 mm, seen from the front (image left = cart's right).
+ * The lettering sheet: the file's AED sign, with the seal and words drawn into the places
+ * optimize_cart.py left clear for them (it prints them as PLACE lines, in canvas pixels).
  */
-export function frontLivery() {
-  const W = 1200, H = 500;
-  const X = (x: number) => (x + 0.6) * 1000, Y = (y: number) => H - (y - 0.55) * 1000;
-  return canvasTexture(W, H, g => {
-    // Stripes rising from the headlight pods, leaning outward: orange inboard, green outboard.
-    const band = (s: number, x0: number, x1: number, w: number, color: string) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(X(s * x0), Y(0.78)); g.lineTo(X(s * (x0 + w)), Y(0.78));
-      g.lineTo(X(s * (x1 + w)), Y(1.02)); g.lineTo(X(s * x1), Y(1.02));
-      g.closePath(); g.fill();
-    };
-    for (const s of [-1, 1]) {
-      band(s, 0.165, 0.215, 0.026, ORANGE);
-      band(s, 0.205, 0.262, 0.048, GREEN);
-    }
-    drawSeal(g, X(0), Y(0.885), 82);
-    g.fillStyle = GREEN;
-    g.textAlign = 'center';
-    g.font = 'bold 26px Georgia, serif';
-    g.fillText('EMERGENCY', X(0), Y(0.74));
-  });
-}
-
-/** Rear-fender livery: u runs front to back along each side (0.86 m), v = (y - 0.58) / 0.22. */
-export function rearLivery() {
-  const W = 860, H = 220;
-  const U = (u: number) => u * W, Y = (y: number) => H - (y - 0.58) * 1000;
-  return canvasTexture(W, H, g => {
-    g.fillStyle = GREEN; g.fillRect(U(0.04), Y(0.69), U(0.7), 9);
-    g.fillStyle = ORANGE; g.fillRect(U(0.04), Y(0.675), U(0.7), 24);
-    g.fillStyle = '#16301f';
-    g.textAlign = 'center';
-    g.font = 'bold 22px Georgia, serif';
-    g.fillText('EMERGENCY', U(0.33), Y(0.75));
-    drawSeal(g, U(0.8), Y(0.745), 30);
-  });
-}
-
-/** Windshield banner, white letters on clear glass, readable from the front. */
-export function windshieldBanner() {
-  return canvasTexture(1000, 70, g => {
-    g.fillStyle = 'rgba(255,255,255,0.92)';
-    g.font = 'bold 46px Georgia, serif';
-    g.textBaseline = 'middle';
-    g.textAlign = 'center'; g.fillText('DIAL 911', 500, 38);
-  }, true);
-}
-
-/** Diamond-quilted black vinyl with stitch lines; tiles every 0.12 m. */
-function vinylTexture() {
-  const t = canvasTexture(128, 128, g => {
-    g.fillStyle = '#2a2b2e'; g.fillRect(0, 0, 128, 128);
-    const grd = g.createRadialGradient(64, 64, 4, 64, 64, 70);
-    grd.addColorStop(0, 'rgba(255,255,255,0.10)'); grd.addColorStop(1, 'rgba(0,0,0,0.25)');
-    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(0, 64); g.lineTo(64, 0); g.lineTo(128, 64); g.lineTo(64, 128); g.closePath(); g.stroke();
-    g.strokeStyle = 'rgba(160,160,160,0.25)'; g.lineWidth = 1; g.setLineDash([3, 3]);
-    g.beginPath(); g.moveTo(4, 64); g.lineTo(64, 4); g.lineTo(124, 64); g.lineTo(64, 124); g.closePath(); g.stroke();
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+function decalSheet(file: THREE.Texture) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const g = c.getContext('2d')!;
+  g.drawImage(file.image as CanvasImageSource, 0, 0);
+  drawSeal(g, 304, 702, 236);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#005a44';
+  g.font = 'bold 112px Georgia, serif';
+  g.fillText('EMERGENCY', 367, 104, 710);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 72px Georgia, serif';
+  g.fillText('DIAL 911', 512, 370);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false; // glTF UVs have their origin at the top left
+  t.anisotropy = 8;
   return t;
 }
 
-/** Box-projected UVs (meters / tile) for meshes exported without UVs. */
-function boxUV(geo: THREE.BufferGeometry, tile: number) {
-  const pos = geo.attributes.position, nrm = geo.attributes.normal;
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    const ax = Math.abs(nrm.getX(i)), ay = Math.abs(nrm.getY(i)), az = Math.abs(nrm.getZ(i));
-    const [u, v] = ax >= ay && ax >= az ? [pos.getZ(i), pos.getY(i)] : ay >= az ? [pos.getX(i), pos.getZ(i)] : [pos.getX(i), pos.getY(i)];
-    uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
-  }
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-}
-
-/** One mesh from `list`, in `root`'s frame, with `uvOf` (when given) moving each mesh's UVs. */
-function combine(root: THREE.Object3D, list: THREE.Mesh[], mat: THREE.Material, uvOf?: (m: THREE.Mesh, u: number, v: number) => [number, number]) {
-  root.updateMatrixWorld(true);
-  const inv = root.matrixWorld.clone().invert();
-  const merged = mergeGeometries(list.map(m => {
-    const g = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    const uv = g.attributes.uv;
-    if (uvOf) for (let i = 0; i < uv.count; i++) uv.setXY(i, ...uvOf(m, uv.getX(i), uv.getY(i)));
-    return g;
-  }));
-  if (!merged) throw new Error('cart parts could not be merged');
-  const out = new THREE.Mesh(merged, mat);
-  out.castShadow = list.some(m => m.castShadow);
-  out.receiveShadow = list.some(m => m.receiveShadow);
-  for (const m of list) m.removeFromParent();
-  root.add(out);
-  return out;
-}
-
-const meshesUnder = (root: THREE.Object3D) => {
-  const out: THREE.Mesh[] = [];
-  root.traverse(o => { if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh); });
-  return out;
-};
-const matName = (m: THREE.Mesh) => (m.material as THREE.Material).name;
-
-/** The parts with one plain colour each. They share a material that looks its colour up in a table. */
-const PLAIN = ['AED', 'Frame', 'Battery', 'Black_Plastic', 'Panel', 'Fabric', 'Steel', 'Amber', 'Rim', 'Rim_Machined', 'Tire'];
-
-function plainMaterial(mats: Map<string, THREE.MeshStandardMaterial>) {
-  const n = 16, color = new Uint8Array(n * 4).fill(255), surface = new Uint8Array(n * 4).fill(255);
-  PLAIN.forEach((name, i) => {
-    const m = mats.get(name);
-    if (!m) return;
-    const c = m.color.clone().add(m.emissive).convertLinearToSRGB();
-    color.set([c.r, c.g, c.b].map(v => Math.round(Math.min(1, v) * 255)), i * 4);
-    surface.set([255, Math.round(m.roughness * 255), Math.round(m.metalness * 255)], i * 4); // as glTF: green rough, blue metal
-  });
-  const table = (px: Uint8Array) => { const t = new THREE.DataTexture(px, n, 1); t.needsUpdate = true; return t; };
-  const map = table(color), rm = table(surface);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({ name: 'Cart_Plain', map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, side: THREE.DoubleSide });
-  return {
-    mat,
-    uvOf: (m: THREE.Mesh): [number, number] => {
-      const i = PLAIN.indexOf(matName(m));
-      if (i < 0) throw new Error(`cart part with material ${matName(m)} has no plain colour`);
-      return [(i + 0.5) / n, 0.5];
-    },
-  };
-}
-
-/** Front and rear livery on one sheet, so every white panel is one draw call. */
-function paintSheet() {
-  const front = frontLivery(), rear = rearLivery();
-  const a = front.image as HTMLCanvasElement, b = rear.image as HTMLCanvasElement, W = a.width, top = a.height + 16, H = top + b.height + 16;
-  const map = canvasTexture(W, H, g => { g.drawImage(a, 0, 0); g.drawImage(b, 0, top); });
-  const uvOf = (m: THREE.Mesh, u: number, v: number): [number, number] => {
-    const cu = Math.min(1, Math.max(0, u)), cv = Math.min(1, Math.max(0, v));
-    return matName(m) === 'Cowl' ? [cu, cv * a.height / H] : matName(m) === 'RearBody' ? [cu * b.width / W, (top + cv * b.height) / H] : [0.95, (top + 100) / H];
-  };
-  return { map, uvOf };
-}
-
 /**
- * The emergency LED heads: driver's side (x > 0, the cart frame's left) red, passenger side
- * blue, as on US emergency vehicles. Every lens is in one mesh whose UVs point at the head's
- * texel in a small table of light levels, and every glow is a camera-facing quad in a second
- * mesh, so flashing them writes a few numbers and costs two draw calls, not two per head.
+ * The emergency light bars. Every lens is in one mesh whose UVs point at the bar's texel in a
+ * small table of light levels, and every glow is a camera-facing quad in a second mesh, so
+ * flashing them means writing a few numbers and costs two draw calls, not two per bar.
  */
-export class LedHeads {
-  readonly heads: { at: THREE.Vector3; red: boolean; zone: 'front' | 'side' | 'rear' }[];
+export class LightBars {
+  readonly bars: { at: THREE.Vector3; color: keyof typeof LIT; left: boolean; zone: 'front' | 'side' | 'rear' }[];
+  readonly glow: THREE.Mesh;
+  private levels = new Float32Array(CELLS * 4);
+  private table = new THREE.DataTexture(this.levels, CELLS, 1, THREE.RGBAFormat, THREE.FloatType);
   private now: number[];
-  private levels = new Float32Array(32 * 4);
-  private table = new THREE.DataTexture(this.levels, 32, 1, THREE.RGBAFormat, THREE.FloatType);
   private sizes: THREE.BufferAttribute;
-  private glow: THREE.Mesh;
 
-  constructor(root: THREE.Object3D, meshes: THREE.Mesh[], glowTex: THREE.Texture) {
-    root.updateMatrixWorld(true);
-    const inv = root.matrixWorld.clone().invert(), c = new THREE.Color(), n = meshes.length;
-    this.heads = meshes.map(m => {
-      m.geometry.computeBoundingBox();
-      const at = m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      return { at, red: at.x > 0, zone: matName(m) === 'LED_Side' ? 'side' : at.z > 0 ? 'front' : 'rear' };
-    });
-    this.now = this.heads.map(() => 0);
-    const dark = new Uint8Array(32 * 4);
-    this.heads.forEach((h, i) => dark.set(h.red ? [0x3a, 6, 6, 255] : [6, 0x0a, 0x3a, 255], i * 4));
-    const map = new THREE.DataTexture(dark, 32, 1);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.needsUpdate = this.table.needsUpdate = true;
-    combine(root, meshes, new THREE.MeshStandardMaterial({ name: 'Cart_LEDs', map, emissive: 0xffffff, emissiveMap: this.table, roughness: 0.2, metalness: 0, side: THREE.DoubleSide, toneMapped: false }),
-      m => [(meshes.indexOf(m) + 0.5) / 32, 0.5]);
+  constructor(lenses: THREE.Mesh, glowTex: THREE.Texture) {
+    const list = JSON.parse(lenses.userData.bars as string) as { at: [number, number, number]; color: keyof typeof LIT }[];
+    this.bars = list.map(b => ({
+      at: new THREE.Vector3(...b.at), color: b.color, left: b.at[0] > 0,
+      zone: b.color === 'amber' ? 'side' : b.color === 'red' ? 'rear' : 'front',
+    }));
+    this.now = this.bars.map(() => 0);
+    const n = this.bars.length, c = new THREE.Color();
+    const lens = new Uint8Array(CELLS * 4);
+    this.bars.forEach((b, i) => { c.set(LENS[b.color]).convertLinearToSRGB(); lens.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4); });
+    const lensMap = new THREE.DataTexture(lens, CELLS, 1);
+    lensMap.colorSpace = THREE.SRGBColorSpace;
+    // Texels start black (alpha is unused): dark until the first update.
+    lensMap.needsUpdate = this.table.needsUpdate = true;
+    const m = lenses.material as THREE.MeshStandardMaterial;
+    m.color.set(0xffffff); m.map = lensMap;
+    m.emissive.set(0xffffff); m.emissiveMap = this.table; m.emissiveIntensity = 1;
+    m.toneMapped = false;
 
-    const pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
-    this.heads.forEach((h, i) => {
-      c.set(h.red ? 0xff2a1a : 0x2a50ff);
-      for (let k = 0; k < 4; k++) { pos.push(h.at.x, h.at.y, h.at.z); col.push(c.r, c.g, c.b); uv.push(k & 1, k >> 1); }
+    const pos = new Float32Array(n * 12), col = new Float32Array(n * 12), uv = new Float32Array(n * 8), dir = new Float32Array(n * 12), index: number[] = [];
+    this.bars.forEach((b, i) => {
+      c.set(GLOW[b.color]);
+      for (let k = 0; k < 4; k++) {
+        pos.set([b.at.x, b.at.y, b.at.z], (i * 4 + k) * 3);
+        col.set([c.r, c.g, c.b], (i * 4 + k) * 3);
+        uv.set([k & 1, k >> 1], (i * 4 + k) * 2);
+        dir.set(Math.abs(b.at.z) > 0.6 && b.zone !== 'side' ? [0, 0, Math.sign(b.at.z)] : [Math.sign(b.at.x), 0, 0], (i * 4 + k) * 3);
+      }
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('facing', new THREE.BufferAttribute(dir, 3));
     this.sizes = new THREE.BufferAttribute(new Float32Array(n * 4), 1).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('glowSize', this.sizes);
     g.setIndex(index);
-    const mat = new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
-    mat.onBeforeCompile = sh => {
-      sh.vertexShader = 'attribute float glowSize;\n' + sh.vertexShader.replace('#include <project_vertex>',
-        'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += (uv - 0.5) * glowSize;\ngl_Position = projectionMatrix * mvPosition;');
+    const gm = new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+    // A bar shines the way it faces, so its glow shrinks away as the view moves behind it. The quad
+    // is brought a little toward the camera, or the edge of the roof would cut it in half.
+    gm.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute float glowSize;\nattribute vec3 facing;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+        float away = length(mvPosition.xyz);
+        float toward = dot(normalize((modelViewMatrix * vec4(facing, 0.0)).xyz), -mvPosition.xyz / away);
+        mvPosition.xyz *= 1.0 - min(0.3, away * 0.5) / away;
+        mvPosition.xy += (uv - 0.5) * glowSize * smoothstep(-0.25, 0.35, toward);
+        gl_Position = projectionMatrix * mvPosition;`);
     };
-    mat.customProgramCacheKey = () => 'led-glow';
-    this.glow = new THREE.Mesh(g, mat);
+    gm.customProgramCacheKey = () => 'light-bar-glow';
+    this.glow = new THREE.Mesh(g, gm);
     this.glow.visible = false;
-    root.add(this.glow);
   }
 
-  /** Lights each head at `level(head)` (0 = dark). Nothing goes to the GPU unless a head changed. */
-  set(level: (h: LedHeads['heads'][number]) => number) {
+  /** Lights each bar at `level(bar)` (0 = dark); nothing is sent to the GPU unless a bar changed. */
+  set(level: (b: LightBars['bars'][number]) => number) {
     let changed = false, any = false;
-    this.heads.forEach((h, i) => {
-      const v = level(h);
-      if (v > 0) any = true;
+    const c = new THREE.Color();
+    this.bars.forEach((b, i) => {
+      const v = level(b);
+      any ||= v > 0;
       if (v === this.now[i]) return;
       this.now[i] = v; changed = true;
-      const c = h.red ? RED : BLUE;
+      c.set(LIT[b.color]);
       this.levels.set([c.r * v, c.g * v, c.b * v, 1], i * 4);
-      const size = v <= 0 ? 0 : h.zone === 'side' ? 0.35 : 0.9;
+      const size = v > 0 ? { side: 0.35, front: 0.75, rear: 0.5 }[b.zone] : 0;
       for (let k = 0; k < 4; k++) this.sizes.setX(i * 4 + k, size);
     });
-    if (changed) this.table.needsUpdate = this.sizes.needsUpdate = true;
+    if (changed) { this.table.needsUpdate = true; this.sizes.needsUpdate = true; }
     this.glow.visible = any;
   }
 }
-const RED = new THREE.Color(0xff1a10), BLUE = new THREE.Color(0x1a3cff);
 
-export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.glb'): Promise<CartModel> {
-  void c;
-  const gltf = await new GLTFLoader().loadAsync(url);
+export async function loadCartModel(url = 'models/uemr_cart.glb'): Promise<CartModel> {
+  const draco = new DRACOLoader().setDecoderPath('draco/').setWorkerLimit(1);
+  const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(url);
+  draco.dispose();
   const scene = gltf.scene;
   const root = new THREE.Group();
   root.name = 'uemr-cart';
-  const mats = new Map<string, THREE.MeshStandardMaterial>();
-  let wheelTemplate: THREE.Object3D | undefined;
-  let steeringWheel: THREE.Object3D | undefined;
-  const vinyl = vinylTexture();
-  scene.traverse(o => {
-    if (o.name === 'Wheel') wheelTemplate = o;
-    if (o.name === 'SteeringWheel') steeringWheel = o;
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const m = mesh.material as THREE.MeshStandardMaterial;
-    mats.set(m.name, m);
-    const see = m.name === 'Glass' || m.name === 'WindshieldDecal';
-    mesh.castShadow = !see;
-    mesh.receiveShadow = !see;
-    if (m.name === 'Seat_Vinyl') { boxUV(mesh.geometry, 0.12); m.map = vinyl; m.color.set(0xffffff); }
-  });
-  if (!wheelTemplate) throw new Error('cart model has no Wheel node');
-  wheelTemplate.removeFromParent();
+  const part = (name: string) => {
+    const o = scene.getObjectByName(name) as THREE.Mesh | undefined;
+    if (!o?.isMesh) throw new Error(`cart model has no ${name} mesh`);
+    return o;
+  };
+  const mat = (name: string) => part(name).material as THREE.MeshStandardMaterial;
+  scene.traverse(o => { o.castShadow = o.receiveShadow = (o as THREE.Mesh).isMesh && o.name !== 'Glass' && o.name !== 'Decals'; });
+  const wheel = part('Wheel');
+  wheel.removeFromParent();
   root.add(scene);
 
-  const get = (n: string) => {
-    const m = mats.get(n);
-    if (!m) throw new Error(`cart model is missing material ${n}`);
-    return m;
-  };
-  const paint = (n: string, t: THREE.Texture) => { const m = get(n); m.map = t; m.color.set(0xffffff); m.needsUpdate = true; };
-  const sheet = paintSheet();
-  paint('Cowl', sheet.map);
-  const banner = get('WindshieldDecal');
-  banner.map = windshieldBanner(); banner.color.set(0xffffff); banner.transparent = true; banner.alphaTest = 0.3; banner.depthWrite = false; banner.side = THREE.FrontSide; // printed on the outside; from the seat it was mirrored
+  // Lettering lies on the paint: drawn after it, pulled slightly toward the camera.
+  const decals = mat('Decals');
+  decals.transparent = true; decals.depthWrite = false; decals.side = THREE.FrontSide;
+  decals.polygonOffset = true; decals.polygonOffsetFactor = -1; decals.polygonOffsetUnits = -2;
+  if (!decals.map) throw new Error('cart model has no lettering sheet');
+  decals.map = decalSheet(decals.map);
   // Clear polycarbonate: faint tint, sharp reflections, no depth so the cabin stays visible.
-  const glass = get('Glass');
+  const glass = mat('Glass');
   glass.transparent = true; glass.opacity = 0.07; glass.roughness = 0.02; glass.depthWrite = false; glass.side = THREE.FrontSide; glass.envMapIntensity = 0.6; // inside face reflected the sky as a haze
+  const headlightMat = mat('Headlight'), brakeMat = mat('Brake');
+  headlightMat.emissive.set(0xfff4dd); brakeMat.emissive.set(0xff0a04);
+  brakeMat.toneMapped = false; // tone mapping washed the lit lamps out to peach
+  const steeringWheel = part('SteeringWheel');
 
-  const headlightMat = get('Headlight'), brakeMat = get('Brake');
-
-  const wheels: THREE.Group[] = [];
-  for (let i = 0; i < 4; i++) {
-    const g = new THREE.Group();
-    const spin = new THREE.Group();
+  // The wheel in the file is the rear left one (rim facing +x).
+  const { x: hubX, y: wheelRadius, z: hubZ } = wheel.position;
+  const hubs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({ x: sx * Math.abs(hubX), z: sz * Math.abs(hubZ) }));
+  const wheels = hubs.map((_, i) => {
+    const g = new THREE.Group(), spin = new THREE.Group(), w = wheel.clone();
     spin.name = 'spin';
-    const w = wheelTemplate.clone();
     w.position.set(0, 0, 0);
-    // The template's rim faces +x (left); mirror the right-hand wheels so rims face out.
+    // Turn the right-hand wheels round so their rims face out.
     if (i % 2 === 1) w.rotation.y = Math.PI;
     spin.add(w);
     g.add(spin);
     root.add(g);
-    wheels.push(g);
-  }
-  wheels.forEach(g => g.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; }));
-  // Draw calls: the GLB has ~100 meshes. The parts that never move against each other are
-  // merged by the kind of surface they need; wheels and steering wheel stay apart to turn.
-  const plain = plainMaterial(mats);
-  if (steeringWheel) {
-    // A pivot in its place: the node may itself be the mesh that merging replaces.
-    const pivot = new THREE.Group();
-    pivot.position.copy(steeringWheel.position); pivot.quaternion.copy(steeringWheel.quaternion); pivot.scale.copy(steeringWheel.scale);
-    steeringWheel.parent!.add(pivot);
-    const parts = meshesUnder(steeringWheel), vinyl = parts.filter(m => matName(m) === 'Seat_Vinyl');
-    combine(pivot, vinyl, get('Seat_Vinyl'));
-    combine(pivot, parts.filter(m => !vinyl.includes(m)), plain.mat, plain.uvOf);
-    steeringWheel.removeFromParent();
-    steeringWheel = pivot;
-  }
-  for (const g of wheels) combine(g.getObjectByName('spin')!, meshesUnder(g), plain.mat, plain.uvOf);
-  const fixed = meshesUnder(scene).filter(m => m.parent !== steeringWheel);
-  const named = (...names: string[]) => fixed.filter(m => names.includes(matName(m)));
-  combine(scene, named(...PLAIN), plain.mat, plain.uvOf);
-  combine(scene, named('Cowl', 'RearBody', 'Body_White'), get('Cowl'), sheet.uvOf);
-  for (const name of ['Seat_Vinyl', 'Headlight', 'Brake']) combine(scene, named(name), get(name));
+    return g;
+  });
+
   const glowTex = glowTexture();
-  const leds = new LedHeads(root, fixed.filter(m => matName(m).startsWith('LED_')), glowTex);
+  const bars = new LightBars(part('LEDs'), glowTex);
+  root.add(bars.glow);
 
   // The beacons' light on the ground is a flat additive glow, not a scene light. Every light
   // in a three.js scene adds a loop to the shader of every lit surface on screen, so two point
@@ -421,9 +276,9 @@ export async function loadCartModel(c: GolfCartConfig, url = 'models/uemr_cart.g
   root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 0 && !(m.material as THREE.Material).transparent) m.renderOrder = LAYER.tall; });
 
   return {
-    root, contactShadow, leds, wheels, headlightMat, brakeMat, frontGlow, rearGlow, headlight,
-    steeringWheel, steeringRest: steeringWheel?.quaternion.clone(),
-    driverEye: new THREE.Vector3(0.27, 1.5, -0.04),
+    root, contactShadow, wheels, hubs, wheelRadius, bars, headlightMat, brakeMat, frontGlow, rearGlow, headlight,
+    steeringWheel, steeringRest: steeringWheel.quaternion.clone(),
+    driverEye: new THREE.Vector3(0.27, 1.4, -0.04),
   };
 }
 

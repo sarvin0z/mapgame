@@ -81,7 +81,7 @@ src/ui/         title screen, HUD, minimap and full map, photo mode, dispatch, s
                 performance monitor, loading screen
 tests/          unit tests; tests/visual/ holds the browser checks above
 src/viewer/     Cesium feasibility viewer
-blender/        build_cart.py: the UEMR cart, generated headless in Blender
+blender/        optimize_cart.py: makes the game's cart from the detailed Blender cart
 docs/           roadmap, issue tracker, geographic feasibility report, and
                 ARCHITECTURE_AUDIT.md (how the game is put together, what was slow, what was done)
 ```
