@@ -1217,8 +1217,8 @@
       "doors": true
     },
     "curtain": {
-      "color": "2f6467",
-      "pattern": "teal",
+      "color": "1c2023",
+      "pattern": "darkGlass",
       "material": "glass",
       "courses": [
         2,
@@ -1232,11 +1232,6 @@
         196,
         200,
         202
-      ],
-      "sky": [
-        96,
-        150,
-        172
       ],
       "bar": 0.07
     },
@@ -1569,29 +1564,10 @@
         0.3
       ]
     },
-    "pane": {
-      "pattern": "teal",
-      "material": "glass",
-      "color": "6e7f86",
-      "courses": [
-        3,
-        1
-      ],
-      "unit": [
-        3.2,
-        2.7
-      ],
-      "frame": [
-        38,
-        42,
-        43
-      ],
-      "sky": [
-        168,
-        182,
-        192
-      ],
-      "bar": 0.07
+    "tan_cast": {
+      "color": "cbb999",
+      "pattern": "cast",
+      "streaks": 12
     },
     "dusk": {
       "pattern": "darkGlass",
@@ -1742,6 +1718,32 @@
         112
       ],
       "bar": 0.08
+    },
+    "pane": {
+      "pattern": "teal",
+      "material": "glass",
+      "color": "6e7f86",
+      "courses": [
+        3,
+        1
+      ],
+      "unit": [
+        3.2,
+        2.7
+      ],
+      "frame": [
+        38,
+        42,
+        43
+      ],
+      "sky": [
+        168,
+        182,
+        192
+      ],
+      "bar": 0.07,
+      "within": "ribbon",
+      "seed": 129
     }
   },
   "sciences": {

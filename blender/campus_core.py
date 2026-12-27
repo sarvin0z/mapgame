@@ -113,14 +113,50 @@ class Kit(Levelled):
 
 
 # ---------------------------------------------------------------------- Engineering and Computer Science North
+def hall_wall(f, a, b, bays, windows, top):
+    """Concrete wall with a strip of windows below the top edge, one pane to a bay.
+
+    `windows` has a letter for each bay from a: d for a window two rows deep, s for one row; empty for a plain wall.
+    """
+    length, u, n = side(a, b)
+    FOOT, ROW, IN = .82, 1.47, .12
+    joint = lambda k: FOOT + ROW * k
+    at = lambda i, out=0.0: along(a, u, n, length * i / bays, out)
+
+    if not windows:
+        f.wall(a, b, BASE, top, f.stone)
+        return
+    f.wall(a, b, BASE, joint(3), f.stone)
+    f.wall(a, b, joint(5), top, f.stone)
+    f.flat([(at(0, -IN), joint(5)), (at(bays, -IN), joint(5)), (at(bays), joint(5)), (at(0), joint(5))], "silver")
+    i = 0
+    while i < bays:
+        j = i + 1
+        while j < bays and windows[j] == windows[i]:
+            j += 1
+        deep = windows[i] == "d"
+        sill = joint(3 if deep else 4)
+        if not deep:
+            f.wall(at(i), at(j), joint(3), sill, f.stone)
+        low = 4 / 6 if deep else 5 / 6                       # the dark glass tile is two panes wide and six high
+        f.m.quad("dusk", [(at(i, -IN), sill), (at(j, -IN), sill), (at(j, -IN), joint(5)), (at(i, -IN), joint(5))],
+                 ((0, low), ((j - i) / 2, low), ((j - i) / 2, 1), (0, 1)))
+        f.flat([(at(i), sill), (at(j), sill), (at(j, -IN), sill), (at(i, -IN), sill)], "silver")
+        if deep:
+            for k, (o, r) in ((i, (0, -IN)), (j, (-IN, 0))):
+                f.flat([(at(k, o), sill), (at(k, r), sill), (at(k, r), joint(4)), (at(k, o), joint(4))], "silver")
+        i = j
+
+
 def ecs_north(m):
-    """Three limestone storeys with blue ribbon windows, joined to ECS South by a wing on the south side.
+    """Three storeys of weathered tan concrete with dark ribbon windows, joined to ECS South by a wing on the south side.
 
     South side: seen behind the pavilion in photo 69. The north-east stair tower, the plain hall
-    wall beside it are from the owner's photos 34 to 37, heights from the scan. The other
-    sides are in no photo: the west tower copies the east one.
+    wall beside it are from the owner's photos 34 to 37, heights from the scan. The hall's
+    north wall is from web photo 48 (compared by eye): the sizes of panels and windows are estimates. The other
+    sides are in no photo: the west tower copies the east one, the hall's west wall the north one.
     """
-    f = Kit(m, "lime", "silver")
+    f = Kit(m, "tan_cast", "silver")
     TOP, ATRIUM, HALL = 14.15, 12.85, 9.0
     ROWS = ((.9, 2.3), (5.25, 6.65), (9.65, 11.05))
     A, B, C = (-54.4, 114.05), (-40.97, 114.05), (-40.97, 105.25)
@@ -129,7 +165,7 @@ def ecs_north(m):
     J, K = (6.64, 146.0), (.95, 146.0)
     L, M, N = (-36.3, 146.0), (-41.6, 145.6), (-54.4, 145.6)
     for a, b in ((A, B), (B, C), (C, D), (D, E), (F, G), (G, H), (H, I), (I, J), (M, N), (N, A)):
-        f.ribbon(a, b, TOP - .15, ROWS, "ribbon", 5.6)
+        f.ribbon(a, b, TOP - .15, ROWS, ("dusk", 1 / 6), 5.6)
     # glass stair towers on both sides of the north hall
     for ring, fin in (([J, (6.64, 149.1), (.95, 147.5), K], ccw(rect(5.7, 146.0, 6.95, 149.5))),
                       ([L, (-36.3, 147.8), (-41.6, 149.2), M], ccw(rect(-41.8, 145.6, -40.5, 149.55)))):
@@ -153,16 +189,15 @@ def ecs_north(m):
         f.solid(fin, -1.2, 13.95)
     # two-storey hall under a lower roof, with a clerestory behind it
     P, Q = (1.0, 159.45), (-36.2, 159.6)
-    f.wall(K, P, BASE, HALL - .15, "panel")
+    hall_wall(f, K, P, 5, "", HALL - .15)
     for y in (149.6, 151.7, 153.8, 155.9):                   # vents low on the wall
         f.sheet((.98, y), (.98, y + .28), .75, 1.0, "bronze")
-    f.facade(P, Q, HALL - .15, [(.05, 7.6, [(13.6, 23.4), (25.2, 35)], "curtain", 3.9, .2)], "panel",
-             trim="silver")
-    f.facade(Q, L, HALL - .15, [(.05, 7.6, [(1.6, 12.4)], "curtain", 3.9, .2)], "lime", trim="silver")
+    hall_wall(f, P, Q, 13, "dssddssddssdd", HALL - .15)
+    hall_wall(f, Q, L, 4, "dssd", HALL - .15)
     hall = [K, P, Q, L]
     f.lid(hall, HALL, tile="zinc")
     f.solid(hall, -1.2, HALL)
-    f.glass(K, L, HALL - .3, ATRIUM, "curtain", 3.9)
+    f.glass(K, L, HALL - .3, ATRIUM, ("dusk", .5), 3.9)
     f.sheet((-1.5, 135.4), (-33.2, 135.4), ATRIUM, TOP, "lime_plain")
     f.sheet((-1.5, 146.0), (-1.5, 135.4), ATRIUM, TOP, "lime_plain")
     f.sheet((-33.2, 135.4), (-33.2, 146.0), ATRIUM, TOP, "lime_plain")

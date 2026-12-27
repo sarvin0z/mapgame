@@ -406,3 +406,20 @@ and 3 and gables on the rest. They share the village texture sheet: one mailbox 
 Not verified: which end is open, except Phase 9 (the others face the nearest street or walk); the backs and the sides
 with the door; the Phase 8 roof, which trees mostly hide in the scan (its mapped outline is wider than the shelter
 drawn); how the porch looks under the two pyramid roofs.
+
+## ECS North, hall wall facing Berkner (2026-12-26)
+
+From row 48 of `data/refs/web-candidates/QUEUE.md` (identified by the owner; compared by eye) and the owner's photos 35
+and 36: concrete panels in five rows and a window strip that steps down every second pair of bays. No banner. The glass is
+dark, not teal as in the photo: the owner wants dark windows like Berkner and Hoblitzelle on everything from now on.
+
+Estimated: 13 bays of 2.9 m and rows of 1.47 m. Not verified: the hall's west wall (repeats the north wall's pattern);
+the planting beds, small evergreens and long concrete bench in the photo are not built, because their places are unknown.
+
+The other session's photos have nothing for Founders West Annex or the Classroom Building. Row 79 shows Green Hall, not
+Erik Jonsson (camera above the Plinth looking east, library on the right).
+
+Also at the owner's request: dark glass on the rest of ECS North and on the Founders glass pavilion.
+
+ECS North's walls have Berkner's weathered concrete in ECS North's tan (`tan_cast`), at the owner's request, instead of the
+panel joints in the photo. To make room on the `engineering` sheet, `pane` now shares a square with `ribbon` (`within`).

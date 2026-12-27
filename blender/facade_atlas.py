@@ -460,6 +460,12 @@ RELIEF_PATTERNS = {"finScreen", "fluted", "steelScales", "stone", "brick", "ribs
 
 class FacadeAtlas:
     def __init__(self, name, tiles, path, atlas_size=1024, detail=False):
+        # A tile with "within" is painted in the lower half of another tile's cell, which keeps the upper half.
+        guests = {t["within"]: key for key, t in tiles.items() if "within" in t}
+        halved = {**{host: 0 for host in guests}, **{key: 1 for key in guests.values()}}
+        self.halves = {}
+        shared = tiles
+        tiles = {key: t for key, t in tiles.items() if "within" not in t}
         if not 0 < len(tiles) <= GRID ** 2:
             raise ValueError(f"{name}: atlas must have 1 to {GRID ** 2} tiles")
         size = atlas_size
@@ -482,6 +488,16 @@ class FacadeAtlas:
             area = np.s_[y:y + tile_size, x:x + tile_size]
             padding = ((PADDING, PADDING), (PADDING, PADDING), (0, 0))
             color = paint(tile, i + 123, usable)
+            if key in guests:
+                guest = shared[guests[key]]
+                half = usable // 2 - PADDING
+                shrink = lambda image: np.stack([rows.mean(axis=0) for rows in np.array_split(image.astype(float), half)])
+                color = np.concatenate([np.pad(np.rint(shrink(image)).astype(np.uint8), pad, mode="edge") for image, pad in (
+                    (color, ((0, PADDING), (0, 0), (0, 0))),
+                    (paint(guest, guest["seed"], usable), ((PADDING, 0), (0, 0), (0, 0))))])
+                self.tiles[guests[key]] = (column, row, tile.get("material", "facade"))
+                for name in (key, guests[key]):
+                    self.halves[name] = (halved[name], half / usable)
             data[area] = np.pad(color, padding, mode="edge")
             group = tile.get("material", "facade")
             if detail and group in {"metal", "roof"}:
@@ -555,6 +571,9 @@ class FacadeAtlas:
         return self.materials[self.tiles[key][2]]
 
     def uv(self, key, u, v):
+        if key in self.halves:
+            lower, share = self.halves[key]
+            v = v * share + (0 if lower else 1 - share)
         if key in self.finishes:
             key, cell, grid = self.finishes[key]
             # Stay in the middle of the cell so mipmaps do not mix neighbours.

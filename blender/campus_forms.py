@@ -698,12 +698,20 @@ def founders_building(m):
     # East pavilion.
     x0, x1, y0, y1 = 161.3, 172.1, 192.7, 226.2
     base, band0, band1, soffit = -1.25, 1.95, 2.95, 10.6
+
+    def ground_glass(a, b, bay):                             # the lower two of the six rows of panes in the tile
+        length, u, n = side(a, b)
+        count = max(1, round(length / bay))
+        for i in range(count):
+            p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+            m.quad("curtain", [(p, base + .12), (q, base + .12), (q, band0), (p, band0)], ((0, 0), (1, 0), (1, 1 / 3), (0, 1 / 3)))
+
     faces = [((x0, y0), (x1, y0), 0), ((x1, y0), (x1, y1 - 3.0), 1), ((x1, y1), (x0, y1), 2)]
     for a, b, which in faces:
         length, u, n = side(a, b)
         at = lambda t, d=0: along(a, u, n, t, d)
         f.wall(a, b, BASE, base + .12, "cast_plain", out=-.5)
-        f.glass(at(0, -.5), at(length, -.5), base + .12, band0, "lobby", 2.8)
+        ground_glass(at(0, -.5), at(length, -.5), 2.8)
         if which == 2:
             a = at(3.0)
             length -= 3.0
@@ -713,7 +721,7 @@ def founders_building(m):
             t = min(length - .1, max(.1, length * i / count))
             f.plate(along(a, u, n, t, .12), u, n, band1 + .2, soffit - .3, 1.15, .16, "fin")
     f.wall((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), BASE, base + .12, "cast_plain")
-    f.glass((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), base + .12, band0, "lobby", 2.5)
+    ground_glass((x1 - .5, y1 - 3.0), (x1 - .5, y1 - .5), 2.5)
     # Open corner bay on the north-east with its balcony.
     f.glass((x1 - 3.0, y1 - 3.0), (x1 - 3.0, y1 - .5), band1, soffit, "curtain", 2.8)
     f.glass((x1 - .5, y1 - 3.0), (x1 - 3.0, y1 - 3.0), band1, soffit, "curtain", 2.8)
