@@ -1,4 +1,4 @@
-"""Performance Hall and Music Building at the O'Donnell Athenaeum.
+"""The O'Donnell Athenaeum: the Performance Hall and Music Building, and the Crow Museum (`crow_museum`).
 
 Built after the 2018 laser scan. Plan: the mapped outline. Heights and the north side: a camera
 position solved from the owner's confirmed web photo 18 (August 2026) against that outline.
@@ -8,7 +8,7 @@ of the east side, and the plan of the tall hall behind the curved wall.
 import math
 
 from atlas_buildings import along, side
-from campus_forms import BASE, Forms, lerp
+from campus_forms import BASE, Forms, lerp, rect
 
 SOFFIT, BAR = 3.65, 12.7        # underside and top of the raised east wing
 WEST = 11.35                    # top of the west part at its corners
@@ -267,4 +267,231 @@ def performance_hall(m):
         f.solid(ring, min(ground) - .3, top + .6)
 
 
-FORMS = {"performance_hall": performance_hall}
+def crow_museum(m):
+    """Crow Museum of Asian Art: a raised straight wing on the east, and a raised block with a folded north wall.
+
+    Shape: web photos 59 (2025, from the east), 60 (2024, north-east corner) and 87 (January 2024, north-west corner),
+    confirmed by the owner on 2026-12-26, on the mapped outline. Heights: measured against people and
+    walls in photos 60 and 87. Not in any photo: the middle of the east wall and most of the ground floor.
+    """
+    f = Forms(m)
+    LOW, WING, TOP = 4.3, 12.9, 14.1                          # undersides, roof of the wing, roof of the block
+    slab = f.slab
+
+    def quad(a, b, z, tile, out=0.0):
+        _, u, n = side(a, b)
+        p, q = along(a, u, n, 0, out), along(b, u, n, 0, out)
+        f.flat([(p, z[0]), (q, z[1]), (q, z[2]), (p, z[3])], tile)
+
+    def glazing(a, b, z0, z1, bay=1.6, rails=(), out=0.0):
+        """Slate blue glass behind dark bars, as the owner asked for here (2026-12-26). `rails` = heights of level bars."""
+        length, u, n = side(a, b)
+        at = lambda t, d=0.0: along(a, u, n, t, out + d)
+        count, w = max(1, round(length / bay)), .045
+        for i in range(count):                                # only the clear part of the tile, no painted bars
+            k = (i * 5 % 3) / 3                               # one of its three panes, each a slightly different shade
+            m.quad("slate", [(at(length * i / count), z0), (at(length * (i + 1) / count), z0),
+                               (at(length * (i + 1) / count), z1), (at(length * i / count), z1)],
+                   ((k + .02, .05), (k + .31, .05), (k + .31, .68), (k + .02, .68)))
+        for i in range(count + 1):
+            t = min(length - w, max(w, length * i / count))
+            f.flat([(at(t - w, .04), z0), (at(t + w, .04), z0), (at(t + w, .04), z1), (at(t - w, .04), z1)], "charcoal")
+        for z in rails:
+            f.flat([(at(0, .05), z - w), (at(length, .05), z - w), (at(length, .05), z + w), (at(0, .05), z + w)],
+                   "charcoal")
+
+    def sheet(low_a, low_b, high_a, high_b, z0, z1, width=0, marks=0, clear=(), span=(0, 1)):
+        """White wall, upright or leaning, with open joints and clusters of leaf-shaped marks cast in it."""
+        length, u, n = side(low_a, low_b)
+
+        def at(s, z, out=0.0):
+            t = (z - z0) / (z1 - z0)
+            a, b = lerp(low_a, high_a, t), lerp(low_b, high_b, t)
+            return along(lerp(a, b, s), u, n, 0, out), z
+        f.flat([at(0, z0), at(1, z0), at(1, z1), at(0, z1)], "white")
+        count = round(length / width) if width else 1
+        for i in range(1, count):
+            s, w = i / count, .02 / length
+            f.flat([at(s - w, z0, .015), at(s + w, z0, .015), at(s + w, z1, .015), at(s - w, z1, .015)], "panel")
+        placed = i = 0
+        while placed < marks and i < marks * 6:
+            i += 1
+            s = span[0] + (span[1] - span[0]) * ((i * .618034 + .13) % 1)
+            z = z0 + .3 + (z1 - z0 - 1.7) * ((i * .754878 + .31) % 1)
+            if math.sin(s * length * .55 + z * .8) + math.sin(s * length * .23 - z * .5) < -.1:
+                continue                                      # the marks gather in drifts
+            if any(c0 < s * length < c1 and d0 - 1.2 < z < d1 for c0, c1, d0, d1 in clear):
+                continue
+            w, h = (.13, .19, .15)[i % 3] / length, (.8, 1.15, .6, .95)[i % 4]
+            f.flat([at(s, z, .1), at(s + w, z + h * .35, .02), at(s, z + h, .02), at(s - w, z + h * .35, .02)],
+                   "panel" if i % 11 == 0 else "zinc")
+            placed += 1
+
+    def wall(a, b, z0, z1, **more):
+        sheet(a, b, a, b, z0, z1, **more)
+
+    # ------------------------------------------------------------ straight wing, a big window at each end
+    NE, NW, SW, SE = (323.5, -188.4), (311.0, -188.3), (310.5, -252.4), (322.7, -252.5)
+    K1, K2 = (310.93, -197.0), (310.62, -238.0)               # the block meets the wing between these
+    for a, b in ((NE, NW), (SW, SE)):
+        length, u, n = side(a, b)
+        at = lambda t, d=0.0: along(a, u, n, t, d)
+        s, e, z0, z1, deep = .55, length - .95, 6.1, 11.6, 1.5
+        quad(a, b, (LOW, LOW, z0, z0), "white")
+        quad(a, b, (z1, z1, WING, WING), "white")
+        quad(a, at(s), (z0, z0, z1, z1), "white")
+        quad(at(e), b, (z0, z0, z1, z1), "white")
+        f.niche(at(s), at(e), z0, z1, deep, tile="white", floor="white", ceiling="white")
+        glazing(at(s, -deep), at(e, -deep), z0, z1, 1.5, (z0 + .05, 9.4, z1 - .05))
+        for t in (length / 3, length * 2 / 3):                # joints in the frame
+            for lo, hi in ((LOW, z0), (z1, WING)):
+                quad(at(t - .02), at(t + .02), (lo, lo, hi, hi), "panel", .015)
+    length, u, n = side(SE, NE)
+    box = (length - 24.5, length - 19.5, 6.2, 10.4)           # window box, near the north end in photo 60
+    wall(SE, NE, LOW, WING, width=5.4, marks=150, clear=(box,))
+    at = lambda t, d=0.0: along(SE, u, n, t, d)
+    s, e, z0, z1 = box
+    ring = [at(s), at(s, 1.5), at(e, 1.5), at(e)]
+    for a, b in ((ring[0], ring[1]), (ring[2], ring[3])):
+        quad(a, b, (z0, z0, z1, z1), "white")
+    slab(ring, z1, "white")
+    slab(ring, z0, "white", down=True)
+    quad(ring[1], ring[2], (z0, z0, z1, z1), "white")
+    glazing(at(s + .5, 1.53), at(e - .5, 1.53), z0 + .5, z1 - .3, 1.4, (z0 + .55, z1 - .35))
+    wall(NW, K1, LOW, WING)
+    wall(K2, SW, LOW, WING, width=4.8)
+    wing = [NE, NW, SW, SE]
+    slab(wing, LOW, "soffit", down=True)
+    slab(wing, WING - .3, "zinc")
+    f.coping(wing, WING - .1, .1, "white", thick=.4, back=WING - .3)
+    f.solid(wing, LOW, WING)
+
+    # ------------------------------------------------------------ the block: its west wall leans out
+    C, D = (300.54, -194.0), (244.9, -193.15)                 # north wall, from the fold to the corner
+    W1, W2, S1, S2, E1 = (244.45, -217.8), (246.5, -231.8), (250.0, -247.7), (298.14, -248.56), (301.0, -237.95)
+    lean = 1.7
+    d, w1, w2, s1 = (D[0] + lean, D[1]), (W1[0] + lean, W1[1]), (W2[0] + lean, W2[1]), (S1[0] + lean, S1[1])
+    sheet(C, d, C, D, LOW, TOP, width=4.6, marks=130, span=(0, .97))
+    sheet(d, w1, D, W1, LOW, TOP, width=6, marks=75)
+    # a long opening in the south half of the west wall, with a screen of small lights set back in it
+    HEAD = 9.6
+    part = lambda low, high: lerp(low, high, (HEAD - LOW) / (TOP - LOW))
+    h1, h2, h3 = part(w1, W1), part(w2, W2), part(s1, S1)
+    sheet(h1, h2, W1, W2, HEAD, TOP, marks=16)
+    sheet(h2, h3, W2, S1, HEAD, TOP, marks=16)
+    b1, b2, b3 = ((p[0] + 1.5, p[1]) for p in (w1, w2, s1))
+    f.flat([(h1, HEAD), (b1, HEAD), (b2, HEAD), (h2, HEAD)][::-1], "soffit")
+    f.flat([(h2, HEAD), (b2, HEAD), (b3, HEAD), (h3, HEAD)][::-1], "soffit")
+    f.flat([(w1, LOW), (b1, LOW), (b1, HEAD), (h1, HEAD)][::-1], "white")
+    f.flat([(b3, LOW), (s1, LOW), (h3, HEAD), (b3, HEAD)][::-1], "white")
+    for a, b in ((b1, b2), (b2, b3)):
+        length, u, n = side(a, b)
+        quad(a, b, (LOW, LOW, HEAD, HEAD), "white")
+        count = int(length / 1.15)
+        for i in range(count):
+            for z in (6.0, 7.1, 8.2):
+                p, q = (along(a, u, n, (i + .5) * length / count + k, .03) for k in (-.24, .24))
+                f.flat([(p, z), (q, z), (q, z + .34), (p, z + .34)], "charcoal")
+    # south wall with a ribbon of dark windows
+    length, u, n = side(S1, S2)
+    at = lambda t, d=0.0: along(S1, u, n, t, d)
+    s, e, z0, z1 = 12.0, 43.0, 6.2, 8.9
+    f.flat([(s1, LOW), (at(s), LOW), (at(s), z0), (lerp(s1, S1, (z0 - LOW) / (TOP - LOW)), z0)], "white")
+    quad(at(s), S2, (LOW, LOW, z0, z0), "white")
+    f.flat([(lerp(s1, S1, (z0 - LOW) / (TOP - LOW)), z0), (at(s), z0), (at(s), TOP), (S1, TOP)], "white")
+    quad(at(e), S2, (z0, z0, TOP, TOP), "white")
+    sheet(at(s), at(e), at(s), at(e), z1, TOP, width=5.2, marks=45)
+    c, d2 = f.niche(at(s), at(e), z0, z1, .8, tile="white", floor="white", ceiling="white")
+    glazing(c, d2, z0, z1, 1.8, (z0 + .05, z1 - .05))
+    wall(S2, E1, LOW, TOP)
+    # The wall swings round to meet the wing, leaving an open notch between them (web photo 59), with low glass in it.
+    bend = [E1, (302.9, -232.6), (304.9, -229.0), (307.6, -226.9), (310.67, -226.3)]
+    for a, b in zip(bend, bend[1:]):
+        wall(a, b, LOW, TOP)
+    KN = bend[-1]
+    wall(KN, K2, LOW, WING)                                   # the wing's own side shows in the notch
+    glazing(E1, K2, LOW, 8.2, 1.9, (4.4, 8.15))
+    notch = [E1, K2, KN] + bend[-2:0:-1]
+    slab(notch, 8.2, "charcoal")
+    quad(KN, K1, (WING - .3, WING - .3, TOP, TOP), "white")  # stands a little above the wing's roof
+
+    # ------------------------------------------------------------ the fold beside the wing
+    curve = [C, (302.72, -194.43), (304.46, -195.21), (306.72, -196.61), (308.87, -197.02), K1]
+    run = [0.0]
+    for a, b in zip(curve, curve[1:]):
+        run.append(run[-1] + math.dist(a, b))
+    foot = [LOW, 4.7, 5.6, 7.0, 8.2, 8.7]
+    inner = [(p[0], -203.5) for p in curve]
+
+    def table(rows, t):
+        for (a, p), (b, q) in zip(rows, rows[1:]):
+            if t <= b:
+                return p + (q - p) * (t - a) / (b - a)
+        return rows[-1][1]
+    spot = lambda t: tuple(table(list(zip(run, (p[k] for p in curve))), t) for k in range(2))
+    for i in range(len(curve) - 1):
+        a, b = curve[i + 1], curve[i]
+        quad(a, b, (foot[i + 1], foot[i], TOP, TOP), "white")
+        f.flat([(b, foot[i]), (a, foot[i + 1]), (inner[i + 1], LOW), (inner[i], LOW)], "soffit")
+        for k in range(5):                                    # leaf marks follow the curve
+            s = (k * .618 + i * .37 + .2) % 1 * .8 + .1
+            z = foot[i] + 1.5 + (TOP - foot[i] - 3.2) * ((k * .755 + i * .29) % 1)
+            _, u, n = side(a, b)
+            p = lerp(a, b, s)
+            f.flat([(along(p, u, n, 0, .1), z), (along(p, u, n, .17, .02), z + .35), (along(p, u, n, 0, .02), z + 1),
+                    (along(p, u, n, -.17, .02), z + .35)], "zinc")
+    f.tri((K1, foot[-1]), (inner[-1], LOW), (K1, LOW), "white")
+    # two strips of glass that meet at the foot of the fold, and one further along
+    _, u, n = side(C, D)
+    for t in (.5, 41.0):
+        p, q = along(C, u, n, t, .03), along(C, u, n, t + .4, .03)
+        m.quad("slate", [(p, LOW), (q, LOW), (q, TOP), (p, TOP)], ((.4, .1), (.6, .1), (.6, .65), (.4, .65)))
+    rise = [(0, LOW), (.6, 6.2), (1.7, 8.7), (3.2, 11.2), (5.6, TOP), (20, TOP)]
+    marks = sorted({t for t, _ in rise if t <= 5.6} | {t for t in run if t < 5.6})
+    for t0, t1 in zip(marks, marks[1:]):
+        a, b = spot(t1), spot(t0)
+        low = lambda t: table(rise, t)
+        high = lambda t: min(TOP, table(rise, t + .4) + .1)
+        _, u, n = side(a, b)
+        a, b = along(a, u, n, 0, .035), along(b, u, n, 0, .035)
+        m.quad("slate", [(a, low(t1)), (b, low(t0)), (b, high(t0)), (a, high(t1))], ((.4, .1), (.6, .1), (.6, .65), (.4, .65)))
+
+    # ------------------------------------------------------------ undersides and roof
+    under = [C, d, w1, w2, s1, S2, E1, K2, inner[-1]] + inner[-2::-1]
+    slab(under, LOW, "soffit", down=True)
+    roof = [C, D, W1, W2, S1, S2] + bend + [K1] + curve[-2:0:-1]
+    slab(roof, TOP - .3, "zinc")
+    f.coping(roof, TOP - .1, .1, "white", thick=.4, back=TOP - .3)
+    f.prism(rect(292, -219, 300, -214.5), TOP - .3, TOP + .25, "white", roof="charcoal", collide=False)
+    for x, y in ((258, -238), (274, -232)):
+        f.prism(rect(x, y, x + 4, y + 3), TOP - .3, TOP + 1.1, "zinc", roof="zinc", collide=False)
+    f.solid([C, d, w1, w2, s1, S2] + bend + [K1], LOW, TOP)
+    f.solid(notch, LOW, 8.2)
+
+    # ------------------------------------------------------------ V-shaped concrete legs
+    ground = m.ground
+    legs = [((320.4, y), (0, 5.0)) for y in (-196.0, -212.5, -229.5, -246.0)]
+    legs += [((x, -196.3), (4.4, 0)) for x in (293.0, 277.5, 262.0)] + [((249.2, -205.5), (0, 4.6))]
+    for p, (dx, dy) in legs:
+        for k in (-1, 1):
+            m.beam(p, (p[0] + dx * k, p[1] + dy * k), ground(p) - .5, LOW + .3, 1.25, .95, "stucco", collide=True,
+                   across=(1, 0) if dx else (0, 1))
+
+    # ------------------------------------------------------------ set-back ground floor, standing on the real ground
+    g = [(303.0, -201.6), (251.5, -200.6), (250.6, -218.0), (251.0, -231.8), (253.6, -244.6), (296.8, -245.3),
+         (299.0, -234.6), (309.4, -233.2), (309.4, -203.2)]
+    for i, (a, b) in enumerate(zip(g, g[1:] + g[:1])):
+        z = min(ground(a), ground(b)) + .1
+        if i in (0, 5, 6, 7, 8):
+            f.wall(a, b, BASE - .6, z, "stucco")
+            glazing(a, b, z, LOW, 2.6, (3.2,))
+        else:
+            f.wall(a, b, BASE - .6, LOW, "white" if i < 4 else "stucco")
+    f.solid(g, -2.0, LOW)
+    for i, t in ((0, .12), (7, .3), (7, .72), (8, .5), (1, .85), (2, .75), (4, .5)):
+        a, b = g[i], g[(i + 1) % len(g)]
+        p, (_, u, n) = lerp(a, b, t), side(a, b)
+        f.doors(p, u, n, z=ground(along(p, u, n, 0, .5)) + .05)
+
+
+FORMS = {"performance_hall": performance_hall, "crow_museum": crow_museum}

@@ -456,3 +456,20 @@ Safety and Grounds away from its front, window sizes; Energy Plant's other three
 Testing from here on (owner): triangle count, one phone-setting speed run and the smoke test per batch, plus a drive
 where stairs or ramps changed. Full checks once, before a push to main.
 Open: views near the labs and the plant draw about 1 to 2.5 % more triangles than live, only partly from the models.
+
+## Crow Museum, Facilities Management, Satellite Utility Plant, Housing Storage Warehouse (2026-12-26)
+
+Sources, all confirmed by the owner on 2026-12-26: web photos 59, 60 and 87 (museum), `data/refs/15_…`, `84_…`, `96_…`.
+Crow Museum rebuilt (`crow_museum` in `blender/campus_athenaeum.py`, the Performance Hall's texture sheet): the old model
+had the fold on the east side, a sagging roof and walls about 4 m too tall. Height now 14.1 m (block) and 12.9 m (wing),
+measured against people in photo 60. It stands on the real ground with paving under it, no longer on a raised slab.
+No lettering on either the museum or Facilities Management.
+
+Unverified: museum's ground floor, doors, middle of the east wall, west side south of its opening, leaf-mark positions,
+number of legs, heights (about 0.5 m); Facilities Management away from its west entrance, length of the metal wall;
+Satellite Utility Plant's north and west sides; warehouse's other three sides and its height (newer than the scan).
+
+Museum follow-up (owner, 2026-12-26): its glass is the old model's slate blue (`304856`), an exception to the dark-windows rule.
+The tile `slate` shares the cell of `window` on the landmarks sheet, so no texture is added. Roof: flat in web photo 59, no sag;
+the block's south-east wall curves in to the wing and leaves an open notch with low glass (depth and glass height estimated).
+To look at: thin dashed light lines between glass panels on Erik Jonsson, seen from about 5 m.

@@ -404,26 +404,106 @@ def safety_grounds(m):
     m.access({**back, "finish": z})
 
 
+def low_office(f, a, b, spots, foot=1.0, sill=1.05, head=2.6):
+    """Dark windows in white frames on a pale wall: spots = (from, width) along a-b."""
+    _, u, n = side(a, b)
+    for t, w in spots:
+        for grow, out, tile in ((.09, .03, "white"), (0, .05, "black")):
+            f.sheet(along(a, u, n, t - grow, out), along(a, u, n, t + w + grow, out), sill - grow, head + grow, tile)
+
+
+def lap(f, ring, z0, z1, tile="shade"):
+    """Box clad in boards or ribbed sheet laid level: the upright texture turned on its side."""
+    for a, b in edges(ring):
+        length, u, n = side(a, b)
+        for i in range(max(1, round(length / 4))):
+            count = max(1, round(length / 4))
+            p, q = (along(a, u, n, length * k / count) for k in (i, i + 1))
+            rows = max(1, round((z1 - z0) / 3.3))
+            for r in range(rows):
+                lo, hi = (z0 + (z1 - z0) * k / rows for k in (r, r + 1))
+                f.m.quad(tile, [(p, lo), (q, lo), (q, hi), (p, hi)], ((0, 0), (0, 1), (1, 1), (1, 0)))
+        f.sheet(along(a, u, n, 0, .03), along(b, u, n, 0, .03), z1 - .22, z1, "frame")
+    f.slab(ring, z1, "frame")
+    f.solid(ring, max(z0, -1.2), z1)
+
+
 def facilities(m):
-    """Cream wings under low gables, a stone entrance and a charcoal corrugated sign wall: photo 15."""
+    """Pale wings on a stone base, a stone entrance and a tall wall of dark ribbed metal: photo 15.
+
+    Confirmed by the owner on 2026-12-26. The photo shows the west entrance; the other sides repeat its wings.
+    """
     f = Kit(m, "ivory", "frame", door="entry")
     main = [(270.3, 686.7), (293.4, 686.8), (293.9, 734.0), (270.7, 734.3)]
-    shed(f, main, 3.75, 5.45, "ivory", "metal", foot=("stone", 1.1), fascia="shade")
+    shed(f, main, 3.75, 5.45, "stucco_low", "metal", foot=("stone", 1.1), fascia="frame")
     east = [(301.5, 713.0), (301.5, 729.0), (293.5, 729.0), (293.5, 713.0)]
-    shed(f, east, 3.9, 5.4, "ivory", "metal", foot=("stone", 1.1), fascia="shade")
+    shed(f, east, 3.9, 5.4, "stucco_low", "metal", foot=("stone", 1.1), fascia="frame")
     f.block(rect(293.5, 729.0, 299.4, 733.9), BASE, 4.2, "ivory", edge="frame")
     f.solid(rect(293.5, 729.0, 299.4, 733.9), -1.2, 4.2)
-    for a, b in ((main[0], main[1]), (main[3], main[0]), (main[2], main[3])):
-        f.openings(a, b, 1.3, 2.7, "glass", 1.4, 4.4, frame="white")
+    a, b = main[3], main[0]                                   # west side: tall windows north, small ones south
+    low_office(f, a, b, [(2 + 3.3 * i, 1.35) for i in range(4)], sill=1.0, head=2.75)
+    low_office(f, a, b, [(26.4, .8), (28.8, .8)] + [(32.5 + 3.6 * i, 1.35) for i in range(4)], sill=1.75, head=2.75)
+    for a, b in ((main[0], main[1]), (main[2], main[3])):
+        f.openings(a, b, 1.2, 2.75, "black", 1.35, 4.4, frame="white")
     tower = [(267.2, 712.0), (270.35, 711.0), (270.55, 718.3), (268.9, 718.5)]
     f.block(tower, BASE, 5.3, "stone", edge="frame")
     f.solid(tower, -1.2, 5.3)
-    a, b = (269.9, 709.6), (264.6, 711.4)                     # the sign wall, across the entrance walk
+    a, b = (270.2, 709.5), (264.7, 711.4)                     # the metal wall, across the entrance walk
     _, u, n = side(b, a)
-    wall = ccw([b, a, along(a, u, n, 0, -.45), along(b, u, n, 0, -.45)])
-    f.block(wall, BASE, 6.6, "shade", edge="frame")
-    f.solid(wall, -1.2, 6.6)
-    f.letters("FACILITIES MANAGEMENT", along(b, u, n, math.dist(a, b) / 2, .04), n, 4.3, .34, 4.8, "white", sign=True)
+    wall = ccw([b, a, along(a, u, n, 0, -.5), along(b, u, n, 0, -.5)])
+    lap(f, wall, BASE, 6.6)
+    length = math.dist(a, b)
+    for t in (length - 2.6, length - 1.75, length - .9):      # three slim windows near the building
+        p, q = along(b, u, n, t, .04), along(b, u, n, t + .42, .04)
+        f.sheet(p, q, 1.55, 3.0, "stucco_low")
+        p, q = along(b, u, n, t + .07, .06), along(b, u, n, t + .35, .06)
+        f.sheet(p, q, 1.62, 2.93, "black")
+    # curved canopy over the doors
+    door = m.recipe["access"][0]
+    p, n = tuple(door["point"]), door["normal"]
+    u = (-n[1], n[0])
+    arc = [along(p, u, n, 2.1 * math.cos(t), .1 + 1.5 * math.sin(t)) for t in (math.pi * k / 6 for k in range(7))]
+    arc = ccw(arc)
+    for a, b in zip(arc, arc[1:]):
+        f.sheet(a, b, 2.95, 3.5, "frame")
+    f.slab(arc, 3.5, "metal")
+    f.slab(arc, 2.95, "metal", down=True)
+    f.entries()
+
+
+def housing_storage(m):
+    """Low pale office and store under a shallow metal roof, a grey boarded pier by the entrance: web photo 96.
+
+    Confirmed by the owner on 2026-12-26. The photo shows the north side. Newer than the laser scan, so the heights
+    are measured against the doors and cars. The other three sides are not in it.
+    """
+    f = Kit(m, "ivory", "frame", door="entry")
+    NE, NW, SW, SE = (-257.55, 622.2), (-301.5, 622.7), (-301.7, 602.9), (-257.8, 602.2)
+    shed(f, [SE, NE, NW, SW], 3.75, 5.2, "stucco_low", "lightmetal",
+         foot=("stone", .95), fascia="frame")
+    length, u, n = side(NE, NW)
+    at = lambda t, d=0.0: along(NE, u, n, t, d)
+    door = math.dist(NE, m.recipe["access"][0]["point"])
+    low_office(f, NE, NW, [(1.6, 1.5), (4.6, 1.5), (7.6, 1.5), (door - 5.2, 3.6), (door + 3.3, 3.4)], sill=1.0, head=2.85)
+    low_office(f, NE, NW, [(door + 17.0, 2.2), (door + 20.2, 2.2)], sill=2.2, head=2.85)
+    # covered cart bay: shaded back wall on its stone base, in a dark surround
+    s, e = door + 8.0, door + 13.4
+    f.sheet(at(s, .03), at(e, .03), -.3, 3.1, "frame")
+    f.sheet(at(s + .15, .05), at(e - .15, .05), .95, 2.55, "metal")
+    f.wall(at(s + .15), at(e - .15), -.3, .95, "stone", out=.05)
+    f.sheet(at(s + .5, .07), at(s + 1.5, .07), .05, 2.2, "frame")
+    # flat canopy over the doors, and the pier it ends against
+    f.plate(ccw([at(door + 1.2), at(door - 5.4), at(door - 5.4, 2.0), at(door + 1.2, 2.0)]), 2.95, 3.55, "frame", under="stucco_low")
+    pier = ccw([at(door + 1.2, -1.2), at(door + 2.6, -1.2), at(door + 2.6, 2.3), at(door + 1.2, 2.3)])
+    for a, b in edges(pier):
+        for r in range(2):
+            lo, hi = (BASE + (5.7 - BASE) * k / 2 for k in (r, r + 1))
+            m.quad("metal", [(a, lo), (b, lo), (b, hi), (a, hi)], ((0, 0), (0, 1), (.6, 1), (.6, 0)))
+        f.sheet(along(a, u, n, 0, 0), b, 5.5, 5.7, "frame")
+    f.slab(pier, 5.7, "frame")
+    f.solid(pier, -1.2, 5.7)
+    for a, b in ((SE, NE), (NW, SW), (SW, SE)):
+        f.openings(a, b, 1.1, 2.7, "black", 1.5, 6.4, frame="white")
     f.entries()
 
 
@@ -873,7 +953,15 @@ def utility_plant(m):
     BASE_TOP, SCREEN = 6.4, 15.3
     ring = rect(X0, S, X1, N)
     for a, b in edges(ring):
-        f.wall(a, b, BASE, BASE_TOP, "cream")
+        f.wall(a, b, BASE, BASE_TOP, "stucco")
+        _, u, n = side(a, b)                                  # open joints between the concrete panels
+        count = round(math.dist(a, b) / 5.2)
+        for i in range(1, count):
+            t = math.dist(a, b) * i / count
+            f.sheet(along(a, u, n, t - .025, .015), along(a, u, n, t + .025, .015), BASE, BASE_TOP, "soffit")
+        f.sheet(along(a, u, n, 0, .015), along(b, u, n, 0, .015), 3.3, 3.35, "soffit")
+    # the corner pier stands proud between the two screens
+    f.block(rect(X1 - .2, S - .7, X1 + .7, S + .2), BASE_TOP, 15.0, "stucco", roof="stucco")
     f.slab(ring, BASE_TOP, "roof")
     f.solid(ring, -1.2, SCREEN)
     for y in (6, 22, 38):
@@ -922,7 +1010,7 @@ FORMS = {
     "safety_grounds": safety_grounds, "service_building": gabled(4.05, 4.6, bays=6),
     "surplus": gabled(6.2, 7.8, bays=5), "pole_barn": gabled(4.6, 5.8, bays=7), "events": gabled(5.0, 6.4, bays=2),
     "shop": gabled(5.0, 6.5, wall="shade", roof="metal", bays=6), "fm_storage": gabled(4.0, 5.1, bays=3),
-    "housing_storage": plain_block(5.2, "metal", ((1.0, 2.6),), pitch=5.2, width=2.2, trim="white"),
+    "housing_storage": housing_storage,
     "north_office": plain_block(4.25, "panel", ((1.0, 2.5),)),
     "physics_annex": physics_annex,
 }

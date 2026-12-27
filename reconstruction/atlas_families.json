@@ -1483,6 +1483,19 @@
     "timber": {
       "pattern": "boards",
       "color": "9a6b40"
+    },
+    "slate": {
+      "within": "window",
+      "seed": 141,
+      "color": "304856",
+      "pattern": "glass",
+      "material": "glass",
+      "divisions": 3,
+      "frame": [
+        66,
+        73,
+        74
+      ]
     }
   },
   "engineering": {

@@ -100,6 +100,8 @@ export function applySceneEdits(campus: CampusData) {
   campus.barriers = campus.barriers.filter(b => !(b.kind === 'fence' && segNear(b.pts, [290, -260.23], 1.0)));
   // Its concrete forecourt (same photo) meets the mapped walk between the two Athenaeum buildings.
   campus.areas.push({ kind: 'plaza', outer: [[251.5, -258.9], [252.2, -271], [286, -271], [286, -286], [331.1, -286], [331.4, -258.2]] });
+  // The museum stands on legs over its forecourt: paving carries on under it (web photo 60, owner 2026-12-26).
+  campus.areas.push({ kind: 'plaza', outer: [[243.5, -189], [326, -186.6], [326, -254.5], [250, -249.8], [244, -232]] });
   // Note 9: the walk west from the junction by the Science Learning Center becomes one long
   // stair (it climbs to the existing flight): the walk stops at the junction, the flight
   // starts there. Further west, toward the benches, nothing changes.

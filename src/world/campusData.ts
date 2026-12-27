@@ -160,7 +160,7 @@ const BUILDING_OVERRIDES: Record<string, Partial<Building>> = {
   // Two storeys with the orange accent panels of the 2016 renovation.
   'Callier Center Richardson': { levels: 2, h: 8.6, style: 'callier' },
   // OSM uses the district name for the museum's separate, mapped footprint.
-  'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 17.4, levels: 2 },
+  'Edith and Peter O’Donnell Jr. Athenaeum': { modelName: 'Crow Museum of Asian Art', h: 14.1, levels: 2 },
   // Finished (2026): the Athenaeum's Performance Hall and Music Building beside the museum.
   'Performance Hall and Music Building': { style: 'stoneHall', kind: 'university', h: 16.3, levels: 2 },
   'Naveen Jindal School of Management': { style: 'jsom', h: 19.2 },
