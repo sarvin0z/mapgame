@@ -12,7 +12,7 @@ import { insetRing } from './features.ts';
 import { baseLevel, breezeway } from './buildings.ts';
 import { hasModel } from './buildingModels.ts';
 import { pointInRing } from './spatial.ts';
-import { LAYER, LIFT, addMesh, boxInto, railSegment, hash, instanced, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
+import { GRASS_SHADE, LAYER, LIFT, addMesh, boxInto, railSegment, hash, instanced, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
 import type { Terrain } from './terrain.ts';
 import { blob } from './occlusion.ts';
 import { clippedRows, plinthLayout, plinthPlaza } from './overheadStructures.ts';
@@ -388,7 +388,7 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     const n = Math.max(6, Math.round(f.L / 6));
     for (let k = 0; k < n; k += 2) {
       const u0 = -f.L / 2 + f.L * k / n, u1 = -f.L / 2 + f.L * (k + 1) / n;
-      addDrapedPolygon(S('stripe'), [at(f, u0, -f.W / 2), at(f, u1, -f.W / 2), at(f, u1, f.W / 2), at(f, u0, f.W / 2)], [], T, pitchLift, lin([0.82, 0.9, 0.72]), 5);
+      addDrapedPolygon(S('stripe', LAYER.pitch + 0.5), [at(f, u0, -f.W / 2), at(f, u1, -f.W / 2), at(f, u1, f.W / 2), at(f, u0, f.W / 2)], [], T, pitchLift, [1.09, 1.5, 0.98], 5);
     }
     lineRect(lines, f, hl, hw, T, 0.12);
     line(lines, f, [0, -hw], [0, hw], T, 0.12);
@@ -435,7 +435,7 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     addDrapedPolygon(S('dirt', LAYER.pitch + 1), fan, [], T, pitchLift + 0.003, lin([0.72, 0.5, 0.34]), 4);
     const d = base / Math.SQRT2;
     const grass: Pt[] = [P(d * 0.18, 0), P(d, d * 0.82), P(d * 1.82, 0), P(d, -d * 0.82)];
-    addDrapedPolygon(S('grassIn', LAYER.pitch + 2), grass, [], T, pitchLift + 0.006, lin([0.3, 0.52, 0.22]), 4);
+    addDrapedPolygon(S('grassIn', LAYER.pitch + 2), grass, [], T, pitchLift + 0.006, lin([0.3, 0.52, 0.22]).map(v => v * GRASS_SHADE), 4);
     for (const s of [-1, 1]) addDrapedRibbon(lines, [P(0, 0), P(Math.cos(Math.PI / 4) * 90, s * Math.sin(Math.PI / 4) * 90)], 0.08, T, LIFT.marking + 0.01, WHITE, 4);
     for (const bp of [P(d, d), P(2 * d, 0), P(d, -d), P(0, 0)]) boxInto(solid, [bp[0], H(bp) + 0.05, -bp[1]], [0.38, 0.08, 0.38], 0, [1, 1, 1]);
     const mound = P(d, 0);
@@ -450,7 +450,8 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     addDrapedPolygon(S('dirt', LAYER.pitch + 1), rectPts(f, 10.06, 1.52), [], T, pitchLift + 0.003, lin([0.76, 0.66, 0.46]), 4);
   }
   const surfMat = mats.layers.pitchSurface;
-  for (const { mb, order } of surf.values()) addMesh(g.base, mb, surfMat, { order });
+  // Mowing stripes are the pitch's own grass, tinted lighter.
+  for (const [k, { mb, order }] of surf) addMesh(g.base, mb, k === 'stripe' ? mats.layers.pitch : surfMat, { order });
   addMesh(g.detail, lines, mats.layers.marking, { order: LAYER.marking });
   addMesh(g.detail, solid, mats.curb, { cast: true });
   addMesh(g.detail, net, mats.net);

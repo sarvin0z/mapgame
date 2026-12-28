@@ -30,6 +30,8 @@ import { occlusionMaterial, lampPoolMaterial, nightUniform, wallSkirt, blob as a
  * and painted over (about a sixth of the frame's GPU time). See `tallFirst`.
  */
 export const LAYER = { tall: -21, terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
+/** Brightness of all grass (lawns, terrain, planters, sports fields): lower is darker. */
+export const GRASS_SHADE = 0.6;
 export const LIFT = { grass: 0.02, pitch: 0.025, parking: 0.03, plaza: 0.035, water: 0.03, path: 0.04, road: 0.045, marking: 0.055 };
 
 export interface WorldContext {
@@ -327,6 +329,7 @@ export class CampusMaterials {
     const grass = photoTexture('lawn', 2) ?? tex.grassTexture();
     // Tinted toward a watered, lush green (the texture alone reads as late-summer dry turf).
     const lawn = grass instanceof THREE.CanvasTexture ? new THREE.Color(0.8, 0.98, 0.66) : new THREE.Color(0.8, 0.8, 0.66);
+    lawn.multiplyScalar(GRASS_SHADE);
     this.terrain = matte({ map: grass, color: lawn });
     this.turf = matte({ map: grass, color: lawn, vertexColors: true });
     macroVariation(this.terrain, 0.55, [1.25, 1.08, 0.78]);
