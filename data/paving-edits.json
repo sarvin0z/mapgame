@@ -2981,23 +2981,5 @@
   "source": "USDA NAIP aerial: the walk carries on along the street; not checked beyond y -1042, where it follows the curb",
   "date": "2024-11",
   "verified": false
- },
- {
-  "id": 297556526,
-  "change": "narrow",
-  "w": 1.5,
-  "pts": [
-   [
-    -323.49,
-    -113.09
-   ],
-   [
-    -315.55,
-    -26.86
-   ]
-  ],
-  "source": "USDA NAIP aerial: the walk is about 1.5 m wide here, right behind the curb, and clears the bin yard's corner",
-  "date": "2024-11",
-  "verified": true
  }
 ]
