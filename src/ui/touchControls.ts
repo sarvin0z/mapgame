@@ -19,6 +19,8 @@ export class TouchControls {
   private pillTimer = 0;
   private lastPill = '';
   private lastState = '';
+  /** Lets go of the stick and the tap pads. */
+  private releases: (() => void)[] = [];
   private mph = $('m-mph');
   private gear = $('m-gear');
 
@@ -41,6 +43,9 @@ export class TouchControls {
       $('m-hud').hidden = false;
       this.joystick();
       this.pads();
+      // Anything that can swallow the release (another app, a call, turning the phone) lets go too.
+      for (const ev of ['blur', 'pagehide', 'orientationchange'] as const) addEventListener(ev, () => this.release());
+      document.addEventListener('visibilitychange', () => this.release());
       // Buttons act on finger-down. A browser only turns the *first* finger's tap into a click, so
       // with a thumb on the drive stick, a tap on another button would otherwise do nothing.
       // Keyboard and mouse activation still come through as clicks (detail 0 = keyboard).
@@ -54,6 +59,9 @@ export class TouchControls {
     this.apply();
   }
 
+  /** Lets go of every driving control: the stick springs back to the middle. */
+  release() { for (const f of this.releases) f(); }
+
   /** Re-applies the preferences (body classes and the Settings switches), saves and reports them. */
   private apply() {
     const b = document.body.classList;
@@ -63,7 +71,7 @@ export class TouchControls {
     $<HTMLInputElement>('a11y-tap').checked = this.prefs.tap;
     $<HTMLInputElement>('a11y-left').checked = this.prefs.left;
     $<HTMLInputElement>('a11y-reduce').checked = this.prefs.reduce;
-    this.input.analog.x = this.input.analog.y = 0;
+    this.release();
     try { localStorage.setItem('utd-ems-a11y', JSON.stringify(this.prefs)); } catch { /* storage unavailable */ }
     this.onPrefs(this.prefs);
   }
@@ -75,7 +83,7 @@ export class TouchControls {
    */
   private joystick() {
     const zone = $('joy'), base = zone.querySelector<HTMLElement>('.joy-base')!, knob = zone.querySelector<HTMLElement>('.joy-knob')!;
-    let id = -1, ox = 0, oy = 0, R = 60;
+    let id: number | null = null, ox = 0, oy = 0, R = 60;
     const curve = (v: number) => { const a = Math.abs(v); return a < 0.1 ? 0 : Math.sign(v) * Math.pow((a - 0.1) / 0.9, 1.35); };
     const move = (cx: number, cy: number) => {
       let dx = cx - ox, dy = cy - oy;
@@ -88,33 +96,59 @@ export class TouchControls {
       zone.classList.toggle('stop', this.input.analog.y < -0.05);
     };
     const end = () => {
-      if (id < 0) return;
-      id = -1;
+      if (id === null) return;
+      id = null;
       this.input.analog.x = this.input.analog.y = 0;
       zone.classList.remove('drag', 'go', 'stop');
       knob.style.translate = '';
       base.style.translate = '';
     };
-    zone.addEventListener('pointerdown', e => {
-      if (id >= 0) return;
-      e.preventDefault();
-      id = e.pointerId;
-      try { zone.setPointerCapture(id); } catch { /* pointer already gone */ }
+    const start = (cx0: number, cy0: number) => {
       const r = zone.getBoundingClientRect(), home = base.getBoundingClientRect();
       // Travel is a little under the base's radius, whatever size the layout gives it.
       R = home.width * 0.4;
-      // The base jumps under the thumb (clamped inside the zone), so the stick never needs aiming.
+      // The base jumps under the thumb, so the stick never needs aiming. It stays inside the zone and
+      // never goes lower than its resting place, which is clear of the home indicator.
       const half = home.width / 2;
-      const cx = Math.min(r.right - half, Math.max(r.left + half, e.clientX));
-      const cy = Math.min(r.bottom - half, Math.max(r.top + half, e.clientY));
+      const cx = Math.min(r.right - half, Math.max(r.left + half, cx0));
+      const cy = Math.min(home.bottom - half, Math.max(r.top + half, cy0));
       base.style.translate = `${cx - (home.left + half)}px ${cy - (home.top + half)}px`;
       ox = cx; oy = cy;
       zone.classList.add('drag');
-      move(e.clientX, e.clientY);
+      move(cx0, cy0);
+    };
+    this.releases.push(end);
+
+    // Fingers are followed with touch events, not pointer events: Safari on iPhone can drop the
+    // pointerup of a captured finger, which left the stick pushed and the cart driving by itself.
+    // Every touch event lists the fingers still on the glass, so a missed release shows up in the next.
+    const touches = 'ontouchstart' in window;
+    if (touches) {
+      zone.addEventListener('touchstart', e => {
+        e.preventDefault(); // no scroll, zoom, text selection or callout from the stick
+        if (id !== null) return;
+        const t = e.changedTouches[0];
+        id = t.identifier;
+        start(t.clientX, t.clientY);
+      }, { passive: false });
+      zone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) if (t.identifier === id) move(t.clientX, t.clientY);
+      }, { passive: false });
+      const check = (e: TouchEvent) => { if (id !== null && ![...e.touches].some(t => t.identifier === id)) end(); };
+      for (const ev of ['touchstart', 'touchend', 'touchcancel'] as const) addEventListener(ev, check, { capture: true, passive: true });
+    }
+    // Mouse and pen (and fingers, in a browser without touch events).
+    zone.addEventListener('pointerdown', e => {
+      if (id !== null || (touches && e.pointerType === 'touch')) return;
+      e.preventDefault();
+      id = e.pointerId;
+      try { zone.setPointerCapture(id); } catch { /* pointer already gone */ }
+      start(e.clientX, e.clientY);
     });
-    zone.addEventListener('pointermove', e => { if (e.pointerId === id) move(e.clientX, e.clientY); });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(ev, e => { if (e.pointerId === id) end(); });
-    addEventListener('blur', end);
+    const mine = (e: PointerEvent) => e.pointerId === id && !(touches && e.pointerType === 'touch');
+    zone.addEventListener('pointermove', e => { if (mine(e)) move(e.clientX, e.clientY); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(ev, e => { if (mine(e)) end(); });
   }
 
   /**
@@ -125,6 +159,9 @@ export class TouchControls {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#touch button[data-key]')) {
       const code = b.dataset.key!;
       const up = () => { this.input.keys.delete(code); b.classList.remove('on'); };
+      this.releases.push(up);
+      // The last finger leaving the glass lets go, even if this pad never hears of it (see joystick).
+      for (const ev of ['touchend', 'touchcancel'] as const) addEventListener(ev, e => { if (!e.touches.length) up(); }, { capture: true, passive: true });
       b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } this.input.keys.add(code); b.classList.add('on'); });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(ev, up);
     }
@@ -133,6 +170,8 @@ export class TouchControls {
   /** Per frame: speed pill and button states; the destination pill a few times a second. */
   update(dt: number, s: HudState) {
     if (!this.enabled) return;
+    // The controls are hidden behind a menu or the map, so nothing on them can still be held.
+    if (document.body.classList.contains('menu-open')) this.release();
     this.mph.textContent = String(Math.round(s.mph));
     this.gear.hidden = s.gear !== 'R';
     const key = `${s.lights}${s.siren}${s.horn}${s.headlights}${s.muted}`;

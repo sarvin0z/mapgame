@@ -430,13 +430,21 @@ async function main() {
     }
   };
 
-  addEventListener('resize', () => {
+  let sized = `${innerWidth}x${innerHeight}`;
+  const fitView = () => {
+    const now = `${innerWidth}x${innerHeight}`;
+    if (now === sized) return;
+    sized = now;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     auto.setLimits(limits());
     applyResolution();
-  });
+  };
+  addEventListener('resize', fitView);
+  // Safari on a phone can report the old size while it turns or slides its bars away, which left the
+  // picture stretched: look again once it has settled.
+  if (touch.enabled) for (const ev of ['resize', 'orientationchange'] as const) addEventListener(ev, () => { for (const ms of [150, 500, 1000]) setTimeout(fitView, ms); });
 
   loader.set(68, 86, 'Streaming nearby chunks…');
   await loader.paint();

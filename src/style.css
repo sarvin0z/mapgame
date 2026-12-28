@@ -620,6 +620,114 @@ body.left-handed #touch .pedals { right: auto; left: calc(var(--gap) + var(--sl)
   #m-dispatch { left: calc(var(--gap) + 62px); translate: none; max-width: calc(100vw - 2 * var(--gap) - 130px); }
 }
 
+/* ------------------------------------------------------------ touch layouts
+   Everything here is under body.touch-ui, so a computer never sees it. */
+/* Safari zooms the page into any field with text under 16 px, and stays zoomed. */
+body.touch-ui input:not([type="range"]), body.touch-ui select { font-size: 16px; }
+body.touch-ui { touch-action: manipulation; }
+body.touch-ui.menu-open #attribution { display: none; }
+body.touch-ui .shell { padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
+body.touch-ui .brief-actions { bottom: 0; }
+body.touch-ui .brief-shot { aspect-ratio: auto; height: clamp(96px, 26vh, 220px); max-height: none; }
+body.touch-ui #result { padding: calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl)); }
+body.touch-ui .result { max-height: 100%; }
+/* Controls: how the touch controls work comes first; the keyboard picture is no use here. */
+body.touch-ui #help { overflow: auto; overscroll-behavior: contain; }
+body.touch-ui #help .ctl-art { display: none; }
+body.touch-ui #help header p { display: none; }
+body.touch-ui #help > * { flex-shrink: 0; }
+#help .touch-help { margin: 10px 0 6px; font-size: 14.5px; line-height: 1.6; color: #ddd6cc; }
+/* Photo mode: prompts for keys mean nothing without a keyboard, and the stick does not move the camera. */
+body.touch-ui.photo-open #touch { visibility: hidden; }
+body.touch-ui .ph-keys > span, body.touch-ui .ph-keys kbd { display: none; }
+body.touch-ui .ph-keys { gap: 6px; padding: 4px 8px; left: 50%; right: auto; translate: -50% 0; width: max-content; }
+body.touch-ui .ph-keys button { min-height: 44px; padding: 0 12px; }
+/* A little left of the safe area: the round base may tuck under the rounded edge, the knob never does. */
+.joy-base { left: calc(14px + var(--sl) * 0.4); }
+body.left-handed .joy-base { left: auto; right: calc(14px + var(--sr) * 0.4); }
+
+/* Landscape phones and tablets: menu, list and brief side by side, each scrolling on its own. */
+@media (orientation: landscape) {
+  body.touch-ui .shell { display: grid; grid-template-columns: 176px minmax(0, 1fr) minmax(240px, 36%); grid-template-rows: minmax(0, 1fr); gap: 12px; overflow: hidden; }
+  body.touch-ui .shell .brief { grid-column: 3; }
+  body.touch-ui .side { flex-flow: column; gap: 4px; padding: 0; overflow: auto; overscroll-behavior: contain; }
+  body.touch-ui .board, body.touch-ui .brief { flex: initial; }
+  body.touch-ui .tabpanel { max-height: none; }
+}
+/* Upright tablets: the list above, the brief below. */
+@media (orientation: portrait) and (min-width: 761px) {
+  body.touch-ui .shell { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+  body.touch-ui .shell .side { grid-row: 1 / 3; }
+  body.touch-ui .shell .view[data-view="settings"], body.touch-ui .shell .view[data-view="controls"] { grid-column: 2; grid-row: 1 / 3; }
+}
+
+/* Phones on their side: about 330 px tall under Safari's bar, less than the desktop panels need. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.touch-ui .shell { grid-template-columns: 132px minmax(0, 1fr) minmax(236px, 37%); gap: 8px;
+    padding: calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl)); }
+  body.touch-ui .side { gap: 2px; }
+  body.touch-ui .side .wordmark { display: none; }
+  body.touch-ui .nav { flex: 0 0 auto; min-height: 44px; padding: 0 10px; gap: 9px; font-size: 15px; white-space: nowrap; }
+  body.touch-ui .board { padding: 10px 12px; }
+  body.touch-ui .board header h1 { font-size: 20px; }
+  body.touch-ui .board header p, body.touch-ui .board[data-view="dispatch"] header { display: none; }
+  body.touch-ui .tabs { flex: none; margin: 0 0 8px; }
+  body.touch-ui .tabs [role="tab"] { padding: 10px 6px 12px; }
+  body.touch-ui .tabs { gap: 0; }
+  body.touch-ui .tabs .small { min-height: 34px; }
+  body.touch-ui .tabs .small svg { display: none; }
+  body.touch-ui #dest-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  body.touch-ui #dest-list button { min-height: 44px; }
+  body.touch-ui .settings { margin-top: 10px; max-width: none; }
+  body.touch-ui .board > .credit { display: none; }
+  body.touch-ui .brief { padding: 8px 0 0; }
+  body.touch-ui .brief-shot { height: 92px; }
+  body.touch-ui .brief-title { padding: 24px 10px 8px; gap: 9px; }
+  body.touch-ui .brief-title b { font-size: 17px; }
+  body.touch-ui .brief-title span:not(.cc-icon) { font-size: 12.5px; margin-top: 1px; }
+  body.touch-ui .facts { grid-template-columns: repeat(2, 1fr); margin-top: 8px; }
+  body.touch-ui .facts div { padding: 6px; }
+  body.touch-ui .brief-actions { gap: 6px; margin: 10px 0 0; padding: 6px 8px 8px; background: #171411; }
+  body.touch-ui .brief-actions button { min-height: 44px; padding: 0 10px; white-space: nowrap; }
+  body.touch-ui .brief-actions .primary { font-size: 16px; }
+  body.touch-ui .brief-actions .ghost svg { display: none; }
+
+  /* Driving: the cart buttons fill the edge column; the map and speed sit beside it, not under it. */
+  #m-menu, #m-dispatch { top: calc(10px + var(--st)); }
+  #m-side { top: calc(10px + var(--st)); gap: 5px; }
+  #m-side button { height: clamp(34px, calc((100dvh - var(--st) - var(--sb) - 45px) / 6), 44px); }
+  body.touch-ui #minimap-wrap { top: calc(10px + var(--st)); width: 104px; height: 96px; }
+  #m-speed { right: calc(var(--gap) + var(--sr) + 56px); bottom: calc(10px + var(--sb)); height: 46px; padding: 0 16px 0 12px; gap: 8px; }
+  #m-speed svg { width: 24px; height: 24px; }
+  #m-mph { font-size: 28px; }
+  #m-speed span { font-size: 14px; }
+  .joy-base { width: 144px; height: 144px; bottom: calc(10px + var(--sb)); }
+  .joy-knob { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
+  #touch .pedals { right: calc(var(--gap) + var(--sr) + 56px); bottom: calc(66px + var(--sb)); }
+  body.touch-ui #m-dispatch { left: 50%; translate: -50% 0; max-width: calc(100vw - 2 * (var(--gap) + max(var(--sl), var(--sr)) + 172px)); }
+  body.touch-ui #event, body.touch-ui #obj-warn, body.touch-ui #first-tip { top: calc(64px + var(--st)); }
+  body.touch-ui #toast { top: calc(106px + var(--st)); }
+  /* The tip fits between the stick and the map, so both can be used while it is up. */
+  body.touch-ui #first-tip { z-index: 7; width: calc(100vw - 2 * (max(var(--sl), var(--sr)) + 176px)); padding: 12px 14px; }
+  body.touch-ui #first-tip p { margin-top: 4px; font-size: 13.5px; line-height: 1.45; }
+  body.touch-ui #first-tip p.sub { display: none; }
+  body.touch-ui #first-tip button { min-height: 40px; margin-top: 8px; padding: 0 16px; }
+  body.touch-ui #attribution { max-width: 30vw; font-size: 8.5px; }
+
+  /* Left-handed: the stick takes the right corner, so the whole button side moves to the left. */
+  body.left-handed #m-menu { left: auto; right: calc(var(--gap) + var(--sr)); }
+  body.left-handed #m-side { right: auto; left: calc(var(--gap) + var(--sl)); }
+  body.touch-ui.left-handed #minimap-wrap { right: auto; left: calc(var(--gap) + var(--sl) + 56px); }
+  body.left-handed #m-speed, body.left-handed #touch .pedals { right: auto; left: calc(var(--gap) + var(--sl) + 56px); }
+
+  body.touch-ui .result { padding: 12px 14px; }
+  body.touch-ui .res-head h1 { font-size: 21px; }
+  body.touch-ui .res-body { grid-template-columns: 1fr 128px 1fr; gap: 12px; margin-top: 8px; }
+  body.touch-ui .res-grade { width: 124px; height: 124px; }
+  body.touch-ui #res-grade { font-size: 42px; }
+  body.touch-ui .res-actions { position: sticky; bottom: -12px; margin: 10px -14px -12px; padding: 8px 14px; background: #1a1714; }
+}
+
 /* Reduced motion chosen in the game (mirrors the system preference): cross-fades only. */
 body.reduce-motion .shell.enter > *, body.reduce-motion .result.enter > *, body.reduce-motion .brief.swap > *,
 body.reduce-motion #event.flip, body.reduce-motion #obj-warn.flip, body.reduce-motion #callcard.flip, body.reduce-motion #countdown.tick { animation: fade 200ms ease both; }
