@@ -1,8 +1,8 @@
-// Screenshot comparison against the game as it looked before the performance work:
+// Screenshot comparison against the game's approved look (remodelled campus and roads, new cart, darker grass):
 // `npm run test:compare`.
 //
 // The same camera positions are rendered and compared with reference screenshots taken at
-// commit e4bac98. Each picture is cut into a 12 x 8 grid and the average colour of each cell is
+// commit 0628a74. Each picture is cut into a 12 x 8 grid and the average colour of each cell is
 // compared (in CIE Lab, where a distance of about 2 is just visible and 10 is obvious). That
 // catches what a person notices first: wrong brightness or tint, missing sky, missing objects.
 // An unchanged build scores 0.0 to 0.3 on every view.
@@ -175,7 +175,7 @@ try {
     mkdirSync(REF, { recursive: true });
     const views = await page.evaluate(listViews);
     for (const v of views) { save(resolve(REF, v.name + '.jpg'), await page.evaluate(capture, v)); console.log('reference', v.name); }
-    writeFileSync(resolve(REF, 'views.json'), JSON.stringify({ from: 'original Three.js build, commit e4bac98', size: [W, H], views }, null, 1));
+    writeFileSync(resolve(REF, 'views.json'), JSON.stringify({ from: 'campus, road and parking remodel with darker grass, commit 0628a74', size: [W, H], views }, null, 1));
     console.log(`\n${views.length} reference screenshots written to tests/visual/reference/`);
   } else {
     if (!existsSync(resolve(REF, 'views.json'))) throw new Error('No reference screenshots. Run with --reference <checkout of the original>.');
@@ -197,7 +197,7 @@ try {
     failed = rows.some(r => !r.pass);
     writeFileSync(resolve(OUT, 'results.json'), JSON.stringify({ limit: LIMIT, rows }, null, 1));
     const cell = r => `<tr class="${r.pass ? 'ok' : 'no'}"><td><b>${r.name}</b><br>${r.pass ? 'pass' : 'FAIL'}<br>colour distance ${r.meanDE}<br>cells far off ${Math.round(r.bad * 100)}%<br>lightness ${r.dL > 0 ? '+' : ''}${r.dL}</td><td><img src="../../reference/${r.name}.jpg"></td><td><img src="${r.name}.jpg"></td><td><img src="${r.name}.diff.png"></td></tr>`;
-    writeFileSync(resolve(OUT, 'report.html'), `<!doctype html><meta charset="utf-8"><title>Before and after</title><style>body{font:14px system-ui;background:#16181c;color:#ddd;margin:16px}table{border-collapse:collapse;width:100%}td{padding:6px;vertical-align:top;border-top:1px solid #333}img{width:100%;display:block}td:first-child{width:170px}.no td:first-child{color:#ff8a70}.ok td:first-child{color:#8fd18f}th{text-align:left;padding:6px}</style><h1>Reference (e4bac98) vs this build</h1><p>${rows.filter(r => r.pass).length} of ${rows.length} views within limits (colour distance ≤ ${LIMIT.meanDE}, cells far off ≤ ${LIMIT.bad * 100}%, lightness within ±${LIMIT.dL}). Difference map: black = same, yellow = obvious, red = different content.</p><table><tr><th></th><th>Reference</th><th>This build</th><th>Difference</th></tr>${rows.map(cell).join('')}</table>`);
+    writeFileSync(resolve(OUT, 'report.html'), `<!doctype html><meta charset="utf-8"><title>Before and after</title><style>body{font:14px system-ui;background:#16181c;color:#ddd;margin:16px}table{border-collapse:collapse;width:100%}td{padding:6px;vertical-align:top;border-top:1px solid #333}img{width:100%;display:block}td:first-child{width:170px}.no td:first-child{color:#ff8a70}.ok td:first-child{color:#8fd18f}th{text-align:left;padding:6px}</style><h1>Reference (0628a74) vs this build</h1><p>${rows.filter(r => r.pass).length} of ${rows.length} views within limits (colour distance ≤ ${LIMIT.meanDE}, cells far off ≤ ${LIMIT.bad * 100}%, lightness within ±${LIMIT.dL}). Difference map: black = same, yellow = obvious, red = different content.</p><table><tr><th></th><th>Reference</th><th>This build</th><th>Difference</th></tr>${rows.map(cell).join('')}</table>`);
     console.log(`\n${rows.filter(r => r.pass).length} of ${rows.length} views match the reference within limits. Report: tests/visual/out/compare/report.html`);
   }
 } finally {
