@@ -975,7 +975,15 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       }
       const last = rp[rp.length - 1];
       boxInto(fencePosts, [last[0], T.heightAt(last[0], last[1]) + h / 2, -last[1]], [0.06, h + 0.05, 0.06], 0, [1, 1, 1]);
-    } else if (b.kind === 'hedge') addDrapedStrip(hedge, b.pts, 1.0, b.h ?? 1.2, T, 0, [1, 1, 1]);
+    } else if (b.kind === 'hedge') {
+      const h = b.h ?? 1.2, { left, right } = ribbonEdges(b.pts, 1.0), n = b.pts.length - 1;
+      addDrapedStrip(hedge, b.pts, 1.0, h, T, 0, [1, 1, 1]);
+      // Closed ends: the strip itself has only a top and two sides.
+      for (const [p, q, from, to] of [[left[0], right[0], b.pts[1], b.pts[0]], [right[n], left[n], b.pts[n - 1], b.pts[n]]]) {
+        const l = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, hp = T.heightAt(p[0], p[1]), hq = T.heightAt(q[0], q[1]);
+        hedge.quad([q[0], hq - 0.05, -q[1]], [p[0], hp - 0.05, -p[1]], [p[0], hp + h, -p[1]], [q[0], hq + h, -q[1]], [(to[0] - from[0]) / l, 0, -(to[1] - from[1]) / l], [[0, 0], [1, 0], [1, h], [0, h]], [0.85, 0.85, 0.85]);
+      }
+    }
     // Service yards and their gates go in the same mesh as the low walls.
     else if (b.yard) yardWall(wallB, b.pts, b.h!, T, YARD[b.yard], piers);
     else if (b.kind === 'gate') yardGate(wallB, b.pts[0], b.pts[b.pts.length - 1], b.h!, T);
