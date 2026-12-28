@@ -7,7 +7,7 @@ import type { ModelSolids } from '../world/buildingModels.ts';
 import { baseLevel } from '../world/buildings.ts';
 import type { ChunkContent } from '../world/chunks.ts';
 import { CHUNK_SIZE, chunkOf } from '../world/chunks.ts';
-import { ensureCCW, ensureCW, resample, ribbonEdges } from '../world/geometry.ts';
+import { ensureCCW, ensureCW, resample, ribbonEdges, taperEnds } from '../world/geometry.ts';
 import { canopyColumns, overheadLevels, plinthLayout, plinthPlaza } from '../world/overheadStructures.ts';
 import { bumpSolid, insetRing, stairBlocks } from '../world/features.ts';
 import type { Terrain } from '../world/terrain.ts';
@@ -220,8 +220,8 @@ export class PhysicsWorld {
     }
     // Curbs: a strip mesh per run that the wheels climb (15 cm) and the chassis clears.
     let nc = 0;
-    for (const line of c.curbs) {
-      const m = stripMesh(line, 0.2, CURB_HEIGHT, T);
+    for (const { pts: line, down } of c.curbs) {
+      const m = stripMesh(line, 0.2, CURB_HEIGHT, T, down);
       if (m) W.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices).setFriction(0.9), body);
       if (++nc % 4 === 0) yield;
     }
@@ -337,15 +337,15 @@ function modelPrism(bottom: Pt[], top: Pt[], y0: number, y1: number, holes: Pt[]
 }
 
 /** Closed box-section strip along a polyline, following the terrain (curbs, islands). */
-export function stripMesh(pts: Pt[], width: number, height: number, T: { heightAt(x: number, y: number): number }) {
+export function stripMesh(pts: Pt[], width: number, height: number, T: { heightAt(x: number, y: number): number }, down: [boolean, boolean] = [false, false]) {
   if (pts.length < 2) return null;
-  const rp = resample(pts, 2);
+  const { pts: rp, k } = taperEnds(resample(pts, 2), down);
   const { left, right } = ribbonEdges(rp, width);
   const v: number[] = [], idx: number[] = [];
   for (let i = 0; i < rp.length; i++) {
     for (const p of [left[i], right[i]]) {
       const g = T.heightAt(p[0], p[1]);
-      v.push(p[0], g - 0.1, -p[1], p[0], g + height, -p[1]);
+      v.push(p[0], g - 0.1, -p[1], p[0], g + height * k[i], -p[1]);
     }
   }
   // Per cross-section: 0 left-bottom, 1 left-top, 2 right-bottom, 3 right-top.

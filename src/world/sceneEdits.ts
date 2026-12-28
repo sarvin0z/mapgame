@@ -104,6 +104,16 @@ const YARD_FLOORS: Pt[][] = [
 const LOT_T_YARD: Pt[] = [[-87.44, 706.2], [-87.49, 699.22], [-75.81, 699.13], [-75.27, 717.3], [-87.35, 717.58], [-87.41, 710.6]];
 const inYards = ([x, y]: Pt) => x > -315 && x < -223 && ((y > 564 && y < 588) || (y > 671 && y < 686));
 
+/**
+ * Two brick bin enclosures in University Village that OSM lacks; walks lead to them. Outlines traced from the USDA
+ * NAIP aerial (November 2024). The height (from the length of their shadows) and the gates are guesses.
+ * Each has a gap beside the gate or at the corner where the walk arrives.
+ */
+const BIN_YARDS: { wall: Pt[]; gate: [Pt, Pt]; floor: Pt[] }[] = [
+  { wall: [[-307.7, -42.4], [-313.1, -46.2], [-315.4, -42.5], [-308.6, -37.4]], gate: [[-308.6, -37.4], [-306.3, -41.2]], floor: [[-306.3, -41.2], [-306.1, -43.7], [-307.9, -44.2], [-307.7, -42.4], [-313.1, -46.2], [-315.4, -42.5], [-308.6, -37.4]] },
+  { wall: [[-351.3, -38.4], [-343.8, -42.1], [-347, -47], [-350.8, -44.9]], gate: [[-351.3, -38.4], [-353.4, -42.4]], floor: [[-351.3, -38.4], [-343.8, -42.1], [-347, -47], [-354, -43.3]] },
+];
+
 /** Applies the site edits to freshly loaded campus data (no-op with ?noedits). */
 export function applySceneEdits(campus: CampusData) {
   if (!EDITS_ON) return;
@@ -133,6 +143,10 @@ export function applySceneEdits(campus: CampusData) {
     if (near([b.pts[0]], [-277.06, 676.66], 0.1)) b.pts.shift(); // the shed closes this side itself
   }
   for (const pts of YARD_GATES) campus.barriers.push({ kind: 'gate', pts, h: YARD_HEIGHT });
+  for (const { wall, gate, floor } of BIN_YARDS) {
+    campus.barriers.push({ kind: 'wall', pts: wall, h: 2.6, yard: 'brick' }, { kind: 'gate', pts: gate, h: 2.6 });
+    campus.areas.push({ kind: 'apron', outer: floor });
+  }
   for (const outer of YARD_FLOORS) campus.areas.push({ kind: 'apron', outer });
   campus.areas.push({ kind: 'apron', outer: [[154.2, 176.6], [158.2, 176.6], [156.9, 179.2], [156.9, 180.1], [154.2, 180.1]] });
   // Paving right up to the foot of the Union's stone stairs, between its wall and the wooden seating.

@@ -54,7 +54,7 @@ mat("TailLamp", (0.5, 0.02, 0.02), rough=0.2)
 mat("Plate", (0.85, 0.85, 0.8), rough=0.4)
 
 
-def rounded_rect(w, y0, y1, r, n=4):
+def rounded_rect(w, y0, y1, r, n):
     r = min(r, w / 2 - 1e-3, (y1 - y0) / 2 - 1e-3)
     corners = [(w / 2 - r, y0 + r, -90), (w / 2 - r, y1 - r, 0), (-w / 2 + r, y1 - r, 90), (-w / 2 + r, y0 + r, 180)]
     out = []
@@ -81,9 +81,9 @@ def smooth(profiles, k=1):
     return out
 
 
-def loft(name, parent, profiles, material, cap=True):
+def loft(name, parent, profiles, material, cap=True, n=1):
     """profiles: (z, width, y0, y1, radius) from front to back."""
-    rings = [[P(x, y, z) for x, y in rounded_rect(w, y0, y1, r)] for z, w, y0, y1, r in profiles]
+    rings = [[P(x, y, z) for x, y in rounded_rect(w, y0, y1, r, n)] for z, w, y0, y1, r in profiles]
     n = len(rings[0])
     verts = [v for ring in rings for v in ring]
     faces = []
@@ -104,6 +104,18 @@ def loft(name, parent, profiles, material, cap=True):
     bm.free()
     for p in me.polygons:
         p.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(50))  # ends and corners keep crisp shading
+    me.materials.append(MATS[material])
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    o.parent = parent
+    return o
+
+
+def face(parent, name, pts, material):
+    """One flat polygon (points in car coordinates, in order as seen from outside the car)."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(P(*p)) for p in pts], [], [tuple(range(len(pts)))])
     me.materials.append(MATS[material])
     o = bpy.data.objects.new(name, me)
     scene.collection.objects.link(o)
@@ -112,27 +124,23 @@ def loft(name, parent, profiles, material, cap=True):
 
 
 def wheel(parent, x, z, r, w):
+    """Tread, outer sidewall, dark barrel and five spokes; the inner side is never seen. About 40 triangles:
+    parked cars are drawn by the hundred."""
     side = 1 if x > 0 else -1
-    # Two parts per wheel (tyre, rim face) at 14 sides: parked cars are instanced by the thousand.
-    for nm, rad, d, m in (("Tire", r, w, "CarTire"), ("Rim", r * 0.6, w + 0.03, "Hubcap")):
-        bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=rad, radius2=rad, depth=d)
-        me = bpy.data.meshes.new(nm)
-        bm.to_mesh(me)
-        bm.free()
-        for p in me.polygons:
-            p.use_smooth = True
-        me.materials.append(MATS[m])
-        o = bpy.data.objects.new(nm, me)
-        scene.collection.objects.link(o)
-        o.parent = parent
-        o.location = P(x, r, z)
-        o.rotation_euler = (0, math.pi / 2, 0)
-    # Five spokes on the outer face, over a dark barrel (the Hub disc).
+    n = 10
+    ring = lambda rad, dx: [(x + side * dx, r + rad * math.cos(k * 2 * math.pi / n), z + side * rad * math.sin(k * 2 * math.pi / n)) for k in range(n)]
+    out, inn = ring(r, w / 2), ring(r, -w / 2)
+    me = bpy.data.meshes.new("Tire")
+    me.from_pydata([tuple(P(*p)) for p in out + inn], [], [tuple(range(n))] + [(k, k + n, (k + 1) % n + n, (k + 1) % n) for k in range(n)])
+    me.materials.append(MATS["CarTire"])
+    o = bpy.data.objects.new("Tire", me)
+    scene.collection.objects.link(o)
+    o.parent = parent
     for k in range(5):
         a = k * 2 * math.pi / 5
-        sp = box(parent, "Spoke", (0.03, r * 0.5, 0.075), (x + side * (w / 2 + 0.02), r + math.cos(a) * r * 0.3, z + math.sin(a) * r * 0.3), "Hubcap")
-        sp.rotation_euler = (a, 0, 0)
+        d, t = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        at = lambda u, v: (x + side * (w / 2 + 0.012), r + d[0] * u + t[0] * v, z + side * (d[1] * u + t[1] * v))
+        face(parent, "Spoke", [at(r * 0.08, -0.045), at(r * 0.62, -0.03), at(r * 0.62, 0.03), at(r * 0.08, 0.045)], "Hubcap")
 
 
 def box(parent, name, size, center, material):
@@ -150,6 +158,18 @@ def box(parent, name, size, center, material):
     return o
 
 
+def flat(parent, name, w, h, c, s, material):
+    """An upright rectangle facing forward (s = 1) or back (s = -1)."""
+    x, y, z = c
+    face(parent, name, [(x - s * w / 2, y - h / 2, z), (x + s * w / 2, y - h / 2, z), (x + s * w / 2, y + h / 2, z), (x - s * w / 2, y + h / 2, z)], material)
+
+
+def side_flat(parent, name, h, ln, c, s, material):
+    """An upright rectangle facing left (s = 1) or right (s = -1)."""
+    x, y, z = c
+    face(parent, name, [(x, y - h / 2, z + s * ln / 2), (x, y - h / 2, z - s * ln / 2), (x, y + h / 2, z - s * ln / 2), (x, y + h / 2, z + s * ln / 2)], material)
+
+
 def car(name, L, W, body, cabin, wheelbase, r, x_off=0.0, bed=None):
     root = bpy.data.objects.new(name, None)
     scene.collection.objects.link(root)
@@ -157,9 +177,9 @@ def car(name, L, W, body, cabin, wheelbase, r, x_off=0.0, bed=None):
     h = L / 2
     # Body sills sit above the wheel centers so the tires show below them.
     body = smooth(body)
-    loft("Body", root, [(z * h, W * wf, max(y0, r * 1.25), y1, rr) for z, wf, y0, y1, rr in body], "Paint")
+    loft("Body", root, [(z * h, W * wf, max(y0, r * 1.25), y1, rr) for z, wf, y0, y1, rr in body], "Paint", n=2)
     loft("Sill", root, [(0.8 * h, W * 0.86, r * 0.7, r * 1.3, 0.05), (-0.8 * h, W * 0.86, r * 0.7, r * 1.3, 0.05)], "Trim")
-    loft("Cabin", root, [(z * h, W * wf, y0, y1, rr) for z, wf, y0, y1, rr in smooth(cabin, 2)], "CarGlass")
+    loft("Cabin", root, [(z * h, W * wf, y0, y1, rr) for z, wf, y0, y1, rr in smooth(cabin)], "CarGlass", n=2)
     # Painted pillars and a beltline over the glass house.
     zf, zb = cabin[0][0] * h, cabin[-1][0] * h
     belt = cabin[0][3]
@@ -171,22 +191,22 @@ def car(name, L, W, body, cabin, wheelbase, r, x_off=0.0, bed=None):
     y_b = max(body[0][2], r * 1.25)
     loft("BumperF", root, [(h + 0.03, W * 0.9, y_b - 0.02, y_b + 0.2, 0.08), (h - 0.25, W * 0.97, y_b - 0.02, y_b + 0.2, 0.08)], "Trim")
     loft("BumperR", root, [(-h + 0.25, W * 0.97, y_b - 0.02, y_b + 0.2, 0.08), (-h - 0.03, W * 0.9, y_b - 0.02, y_b + 0.2, 0.08)], "Trim")
-    box(root, "Plate", (0.52, 0.12, 0.02), (0, y_b + 0.1, h + 0.045), "Plate")
-    box(root, "Plate", (0.31, 0.16, 0.02), (0, y_b + 0.3, -h - 0.02), "Plate")
+    flat(root, "Plate", 0.52, 0.12, (0, y_b + 0.1, h + 0.055), 1, "Plate")
+    flat(root, "Plate", 0.31, 0.16, (0, y_b + 0.3, -h - 0.03), -1, "Plate")
     for s in (-1, 1):
         box(root, "Mirror", (0.2, 0.12, 0.1), (s * (W * cabin[0][1] / 2 + 0.1), belt + 0.08, zf - 0.15), "Paint")
         for zz, ln in ((zm + 0.02, 1.0), (zm - 0.9, 0.9)):
-            box(root, "Seam", (0.012, belt - r * 1.3, 0.012), (s * (W / 2 + 0.002), (belt + r * 1.3) / 2, zz), "Trim")
-            box(root, "Handle", (0.02, 0.035, 0.16), (s * (W / 2 + 0.008), belt - 0.12, zz - 0.25 * ln), "Trim")
+            side_flat(root, "Seam", belt - r * 1.3, 0.012, (s * (W / 2 + 0.008), (belt + r * 1.3) / 2, zz), s, "Trim")
+            side_flat(root, "Handle", 0.035, 0.16, (s * (W / 2 + 0.018), belt - 0.12, zz - 0.25 * ln), s, "Trim")
     roof_top = max(p[3] for p in cabin)
     roof = [p for p in cabin if p[3] >= roof_top - 0.02]
     loft("Roof", root, [(z * h, W * wf * 0.98, y1 - 0.03, y1 + 0.02, 0.06) for z, wf, y0, y1, rr in roof], "Paint")
     for s in (-1, 1):
         for z in (wheelbase / 2, -wheelbase / 2):
-            wheel(root, s * (W / 2 - 0.1), z, r, 0.22)
+            wheel(root, s * (W / 2 - 0.13), z, r, 0.22)
         box(root, "HeadLamp", (0.32, 0.1, 0.04), (s * (W / 2 - 0.25), body[0][3] - 0.12, h - 0.02), "HeadLamp")
         box(root, "TailLamp", (0.3, 0.12, 0.04), (s * (W / 2 - 0.22), body[-1][3] - 0.1, -h + 0.02), "TailLamp")
-    box(root, "Grille", (W * 0.4, 0.14, 0.04), (0, body[0][2] + 0.22, h - 0.01), "Trim")
+    flat(root, "Grille", W * 0.4, 0.14, (0, body[0][2] + 0.22, h + 0.012), 1, "Trim")
     if bed:
         box(root, "Bed", (W * 0.9, 0.05, bed), (0, body[-1][3] - 0.02, -h + bed / 2 + 0.05), "Trim")
     return root

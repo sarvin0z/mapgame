@@ -1,5 +1,5 @@
 import type { LatLon } from '../geo/projection.ts';
-import { applySceneEdits, PLINTH_HEIGHT_SCALE, roadFlares, SAFETY_LOT, trimCurbs } from './sceneEdits.ts';
+import { applySceneEdits, EDITS_ON, PLINTH_HEIGHT_SCALE, roadFlares, SAFETY_LOT, trimCurbs } from './sceneEdits.ts';
 
 export type Pt = [number, number]; // [east, north] meters
 
@@ -41,11 +41,14 @@ export interface Road {
   lanesF?: number;
   lanesB?: number;
   pts: Pt[];
+  /** Round join needed at the start (1), end (2) or both (3), from the finished paving; undefined: round both. */
+  joins?: number;
   /** The whole way, on the per-chunk pieces made by `partition` (for features placed along the way). */
   full?: Pt[];
 }
 
-export interface Area { kind: string; outer: Pt[]; sport?: string; name?: string }
+/** `bay`: a parking bay along a road, drawn as part of the road; its stalls are listed in `CampusData.stalls`. */
+export interface Area { kind: string; outer: Pt[]; sport?: string; name?: string; bay?: boolean }
 /** `yard`: a full-height wall round a service yard (sceneEdits.ts); kind 'gate' is the metal gate in one. */
 export interface Barrier { kind: string; pts: Pt[]; h?: number; yard?: 'stone' | 'brick' }
 export interface Steps { id: number; pts: Pt[]; w: number; n?: number; handrail?: boolean; /** Always built as steps, however gentle the grade (a user's scene edit). */ force?: boolean }
@@ -58,7 +61,35 @@ export interface Waterway { kind: string; pts: Pt[]; w: number }
 /** [x, y, height m, crown radius m, fromOsm 0/1] */
 export type Tree = [number, number, number, number, number];
 
+/**
+ * A finished piece of walk. `a` and `b` are the left and right corners of its start and end
+ * where it is cut along a road's edge; `j` and `k` ask for a round join at its start or end.
+ */
+export interface WalkStrip { id?: number; cls: string; w: number; pts: Pt[]; a?: [Pt, Pt]; b?: [Pt, Pt]; j?: boolean; k?: boolean }
+/** Finished walks and curbs, made ahead of time by scripts/process-paving.ts. */
+export interface Paving {
+  walks: WalkStrip[];
+  curbs: Pt[][];
+  /** Parking bays beside roads, from the aerial, and their stalls: centre and the direction into the stall. */
+  bays: Pt[][];
+  /** Rounded corners between pavement edges, and slivers of ground paved over. */
+  fills: Pt[][];
+  /** Pavement between two ramps at a street corner. */
+  corners: Pt[][];
+  /** Trees and street furniture mapped inside a bay: "x,y" to where they stand instead. */
+  nudged: Record<string, Pt>;
+  stalls: [number, number, number][];
+  /** Roads that need a round join: 1 at the start, 2 at the end, 3 at both. */
+  roadJoins: Record<string, number>;
+  /** New points of map ways that were corrected, and ways that were dropped. */
+  ways: Record<string, Pt[]>;
+  removed: number[];
+}
+
 export interface CampusData {
+  /** Absent with ?noedits: walks are then drawn from the map lines as surveyed. */
+  walks?: WalkStrip[];
+  stalls?: [number, number, number][];
   meta: {
     origin: LatLon;
     source: string;
@@ -110,13 +141,13 @@ const FOUNDERS_GARDEN: Tree[] = [[70, 238.2], [84, 237.6], [96, 236.2]]
   .map(([x, y], i) => [x, y, 9.5 + (i % 3) * 0.5, 3, 1] as Tree);
 export const MALL_BEDS: [number, number, number, number][] = [[174.2, 3.2, -105.8, -110], [184.2, 3.4, -105.8, -110], [194.7, 3.5, -105.8, -110], [205.6, 3.7, -105.8, -110]];
 
-export async function loadCampus(base = 'data/'): Promise<CampusData> {
+export async function loadCampus(base = 'data/', finished = EDITS_ON): Promise<CampusData> {
   const get = async (f: string) => {
     const res = await fetch(base + f);
     if (!res.ok) throw new Error(`Failed to load ${f}: ${res.status}`);
     return res.json();
   };
-  const [campus, trees] = await Promise.all([get('campus.json'), get('trees.json')]);
+  const [campus, trees, paving] = await Promise.all([get('campus.json'), get('trees.json'), finished ? get('paving.json') as Promise<Paving> : null]);
   campus.treeList = [...trees.trees, ...MALL_ARC, ...FOUNDERS_GARDEN];
   campus.bumps = dedupeBumps(campus.bumps).filter(b => !REMOVED_BUMPS.some(q => Math.hypot(q[0] - b.p[0], q[1] - b.p[1]) < 4));
   campus.medians = openMedians(campus.medians, campus.roads);
@@ -129,6 +160,19 @@ export async function loadCampus(base = 'data/'): Promise<CampusData> {
   const flares = roadFlares(campus.roads);
   campus.areas.push(...flares);
   campus.curbs = trimCurbs(campus.curbs, [...flares, { outer: SAFETY_LOT }]);
+  if (paving) {
+    const gone = new Set(paving.removed);
+    campus.roads = campus.roads.filter((r: Road) => !gone.has(r.id));
+    for (const r of campus.roads) r.pts = paving.ways[r.id] ?? r.pts;
+    for (const r of campus.roads) if (DRIVABLE.has(r.cls)) r.joins = paving.roadJoins[r.id] ?? 0;
+    campus.walks = paving.walks;
+    campus.stalls = paving.stalls;
+    campus.areas.push(...paving.bays.map(outer => ({ kind: 'parking', outer, bay: true })), ...paving.fills.map(outer => ({ kind: 'roadfill', outer })),
+      ...paving.corners.map(outer => ({ kind: 'walkfill', outer })));
+    for (const list of [campus.treeList, campus.bikeRacks, campus.lamps, campus.benches, campus.bins] as Pt[][])
+      for (const t of list) { const to = paving.nudged[`${t[0]},${t[1]}`]; if (to) [t[0], t[1]] = to; }
+    campus.curbs = trimCurbs(paving.curbs, [...flares, { outer: SAFETY_LOT }]);
+  }
   campus.buildings = campus.buildings.filter((b: Building) => !MODELLED_ROOFS.has(String(b.id)));
   for (const b of campus.buildings) {
     Object.assign(b, BUILDING_OVERRIDES[b.name ?? ''] ?? {});

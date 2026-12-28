@@ -1,0 +1,885 @@
+[
+ {
+  "way": 404986902,
+  "at": [
+   829.61,
+   1235.46
+  ],
+  "action": "joined to a road 2.5 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 404986905,
+  "at": [
+   870.88,
+   1072.14
+  ],
+  "action": "joined to a road 2.4 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 404986905,
+  "at": [
+   871.75,
+   1059.32
+  ],
+  "action": "joined to a road 4.9 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 544732363,
+  "at": [
+   -210.97,
+   563.74
+  ],
+  "action": "joined to a road 4.0 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 544732365,
+  "at": [
+   -209.28,
+   668.31
+  ],
+  "action": "kept, square end (30 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 546843094,
+  "at": [
+   47.32,
+   148.87
+  ],
+  "action": "joined to a walk 5.5 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 770802116,
+  "at": [
+   -747.16,
+   -466.85
+  ],
+  "action": "kept, square end (29 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 770802132,
+  "at": [
+   -280.97,
+   -361.43
+  ],
+  "action": "kept, square end (218 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 965239854,
+  "at": [
+   -249.98,
+   823.32
+  ],
+  "action": "joined to a road 6.1 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 965306744,
+  "at": [
+   -347.69,
+   1305.44
+  ],
+  "action": "kept, square end (125 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 980171212,
+  "at": [
+   -239,
+   1321.06
+  ],
+  "action": "kept, square end (168 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 980365956,
+  "at": [
+   -36.45,
+   1142.22
+  ],
+  "action": "kept, square end (37 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 982040999,
+  "at": [
+   -1148.37,
+   1283.61
+  ],
+  "action": "kept, square end (317 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 982383322,
+  "at": [
+   878.68,
+   1290.94
+  ],
+  "action": "kept, square end (221 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 984149058,
+  "at": [
+   -583.68,
+   464.11
+  ],
+  "action": "trimmed by 7.1 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 985413393,
+  "at": [
+   56.8,
+   -417.59
+  ],
+  "action": "kept, square end (81 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 986773522,
+  "at": [
+   -1047.11,
+   -820.88
+  ],
+  "action": "kept, square end (355 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1058387694,
+  "at": [
+   -574.6,
+   -647.47
+  ],
+  "action": "joined to a road 7.2 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1066826687,
+  "at": [
+   1146.35,
+   555.36
+  ],
+  "action": "joined to a road 3.9 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1091498343,
+  "at": [
+   -953.9,
+   -694.9
+  ],
+  "action": "kept, square end (97 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1091965941,
+  "at": [
+   -83.9,
+   -939.5
+  ],
+  "action": "joined to a road 1.2 m ahead",
+  "verified": false
+ },
+ {
+  "way": 1091965944,
+  "at": [
+   -481,
+   -1016.1
+  ],
+  "action": "joined to a road 1.8 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1091965945,
+  "at": [
+   -503.93,
+   -1186.34
+  ],
+  "action": "kept, square end (326 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1098677330,
+  "at": [
+   -80.22,
+   441.94
+  ],
+  "action": "joined to a walk 4.7 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1098938455,
+  "at": [
+   826.3,
+   -105.19
+  ],
+  "action": "joined to a road 0.9 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1098938455,
+  "at": [
+   915.21,
+   -145.06
+  ],
+  "action": "joined to a road 7.7 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1098938457,
+  "at": [
+   941.04,
+   188.04
+  ],
+  "action": "joined to a road 0.9 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1099427626,
+  "at": [
+   848.22,
+   48.66
+  ],
+  "action": "joined to a road 4.4 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1106558994,
+  "at": [
+   825.57,
+   35.32
+  ],
+  "action": "joined to a road 7.0 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1106559010,
+  "at": [
+   825.37,
+   -60.56
+  ],
+  "action": "joined to a road 5.9 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1106559012,
+  "at": [
+   825.89,
+   -48.31
+  ],
+  "action": "joined to a road 4.3 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1106559090,
+  "at": [
+   902.31,
+   -328.6
+  ],
+  "action": "kept, square end (157 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1106559092,
+  "at": [
+   902.43,
+   -342.49
+  ],
+  "action": "joined to a road 3.6 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1106674810,
+  "at": [
+   546,
+   -1024
+  ],
+  "action": "joined to a road 0.8 m ahead",
+  "verified": false
+ },
+ {
+  "way": 1106674813,
+  "at": [
+   913.03,
+   -879.12
+  ],
+  "action": "kept, square end (119 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1108054603,
+  "at": [
+   913.74,
+   -830.92
+  ],
+  "action": "joined to a road 7.0 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1108059858,
+  "at": [
+   -71.9,
+   -944.5
+  ],
+  "action": "joined to a road 1.5 m ahead",
+  "verified": false
+ },
+ {
+  "way": 1110611549,
+  "at": [
+   813.78,
+   -107.72
+  ],
+  "action": "joined to a road 4.4 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1119092846,
+  "at": [
+   830.07,
+   1280.11
+  ],
+  "action": "joined to a road 5.7 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262359,
+  "at": [
+   886.44,
+   960.41
+  ],
+  "action": "joined to a road 3.5 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262359,
+  "at": [
+   888.35,
+   947.94
+  ],
+  "action": "joined to a road 4.8 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262360,
+  "at": [
+   898.52,
+   880.75
+  ],
+  "action": "joined to a road 5.3 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262360,
+  "at": [
+   901.56,
+   868.48
+  ],
+  "action": "joined to a road 5.2 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262361,
+  "at": [
+   942,
+   813.12
+  ],
+  "action": "joined to a road 4.4 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262361,
+  "at": [
+   952.81,
+   806.62
+  ],
+  "action": "joined to a road 5.1 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262362,
+  "at": [
+   1039.98,
+   725.96
+  ],
+  "action": "joined to a road 5.8 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1119262362,
+  "at": [
+   1048.71,
+   716.1
+  ],
+  "action": "joined to a road 4.2 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1121866636,
+  "at": [
+   -564.83,
+   1310.16
+  ],
+  "action": "joined to a road 6.1 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1209670612,
+  "at": [
+   97.2,
+   239.23
+  ],
+  "action": "joined to a walk 3.0 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1209968658,
+  "at": [
+   48.55,
+   424.71
+  ],
+  "action": "joined to a walk 7.7 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1210248165,
+  "at": [
+   120.2,
+   237.61
+  ],
+  "action": "joined to a walk 2.9 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1210276252,
+  "at": [
+   -334.59,
+   276.27
+  ],
+  "action": "joined to a road 3.7 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1210276258,
+  "at": [
+   -329.23,
+   189.19
+  ],
+  "action": "joined to a road 2.0 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1210935725,
+  "at": [
+   -472.87,
+   -18.11
+  ],
+  "action": "joined to a road 1.1 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1210939579,
+  "at": [
+   -607.76,
+   680.34
+  ],
+  "action": "removed (16 m, leads nowhere)",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1212686288,
+  "at": [
+   152.52,
+   262.99
+  ],
+  "action": "removed (7 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1212921741,
+  "at": [
+   -620.27,
+   662.74
+  ],
+  "action": "trimmed by 4.6 m to the last junction",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1215255328,
+  "at": [
+   -1340.11,
+   649.68
+  ],
+  "action": "kept, square end (672 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1215255343,
+  "at": [
+   -962.06,
+   296.64
+  ],
+  "action": "joined to a road 0.8 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1215279094,
+  "at": [
+   -1082.46,
+   -219.59
+  ],
+  "action": "kept, square end (1026 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1223137250,
+  "at": [
+   295.47,
+   691.59
+  ],
+  "action": "removed (3 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1223137262,
+  "at": [
+   349.71,
+   572.73
+  ],
+  "action": "trimmed by 10.4 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1223137264,
+  "at": [
+   326.26,
+   686.12
+  ],
+  "action": "joined to a road 3.0 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1243274918,
+  "at": [
+   329.83,
+   115.73
+  ],
+  "action": "removed (14 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1283101989,
+  "at": [
+   -157.1,
+   -175.16
+  ],
+  "action": "joined to a road 0.2 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1283191572,
+  "at": [
+   -400.36,
+   -72.27
+  ],
+  "action": "removed (3 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1283519226,
+  "at": [
+   -419,
+   -112.94
+  ],
+  "action": "removed (4 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1283839590,
+  "at": [
+   -493.05,
+   -338.4
+  ],
+  "action": "removed (2 m, leads nowhere)",
+  "verified": false,
+  "photo": "wrong, waiting"
+ },
+ {
+  "way": 1285087142,
+  "at": [
+   -121.89,
+   272.78
+  ],
+  "action": "joined to a road 2.1 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1310055306,
+  "at": [
+   57.88,
+   364.01
+  ],
+  "action": "joined to a walk 5.2 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1310055306,
+  "at": [
+   63.85,
+   358.2
+  ],
+  "action": "trimmed by 3.8 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1313856299,
+  "at": [
+   135.2,
+   490.94
+  ],
+  "action": "kept, square end (34 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1341976326,
+  "at": [
+   -589.72,
+   557.57
+  ],
+  "action": "joined to a road 4.1 m ahead",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1341976335,
+  "at": [
+   -710,
+   548.58
+  ],
+  "action": "trimmed by 2.0 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1341976336,
+  "at": [
+   -753.12,
+   550.71
+  ],
+  "action": "kept, square end (43 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1426797016,
+  "at": [
+   -693.25,
+   343.78
+  ],
+  "action": "kept, square end (61 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1426802562,
+  "at": [
+   -516.91,
+   678.9
+  ],
+  "action": "kept, square end (44 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1427645412,
+  "at": [
+   186.03,
+   1241.12
+  ],
+  "action": "kept, square end (36 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1427648615,
+  "at": [
+   -320.45,
+   622.61
+  ],
+  "action": "kept, square end (48 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1431660208,
+  "at": [
+   103.69,
+   1203.47
+  ],
+  "action": "removed (24 m, leads nowhere)",
+  "verified": false,
+  "photo": "wrong, waiting"
+ },
+ {
+  "way": 1431660219,
+  "at": [
+   -43.2,
+   1420.43
+  ],
+  "action": "kept, square end (156 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1432429617,
+  "at": [
+   -78.22,
+   1206.79
+  ],
+  "action": "trimmed by 23.4 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1432429617,
+  "at": [
+   -56.16,
+   1191.7
+  ],
+  "action": "joined to a road 4.0 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1432429623,
+  "at": [
+   108.37,
+   1310.08
+  ],
+  "action": "joined to a road 6.1 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1432429624,
+  "at": [
+   126.04,
+   1319.06
+  ],
+  "action": "joined to a road 6.0 m ahead",
+  "verified": false,
+  "photo": "no photo"
+ },
+ {
+  "way": 1443116548,
+  "at": [
+   272.66,
+   -562.97
+  ],
+  "action": "joined to a road 2.5 m ahead",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1450422880,
+  "at": [
+   -549.42,
+   296.03
+  ],
+  "action": "trimmed by 1.6 m to the last junction",
+  "verified": true,
+  "photo": "right"
+ },
+ {
+  "way": 1451291547,
+  "at": [
+   289.64,
+   1169.3
+  ],
+  "action": "removed (3 m, leads nowhere)",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 1484893809,
+  "at": [
+   -956.02,
+   -717.64
+  ],
+  "action": "kept, square end (92 m past the last junction)",
+  "verified": false
+ },
+ {
+  "way": 1535906790,
+  "at": [
+   675.17,
+   1152.99
+  ],
+  "action": "trimmed by 14.4 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ },
+ {
+  "way": 297311184,
+  "at": [
+   -397.98,
+   -71.37
+  ],
+  "action": "trimmed by 3.6 m to the last junction",
+  "verified": false,
+  "photo": "cannot tell"
+ }
+]

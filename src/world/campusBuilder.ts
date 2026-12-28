@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ChunkContent } from './chunks.ts';
 import { CHUNK_SIZE, chunkOf } from './chunks.ts';
 import { DRIVABLE, MALL_BEDS, PATHS, type Building, type Pt, type Road, type Tree } from './campusData.ts';
-import { type HeightSource, MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addDrapedDisc, resample, ribbonEdges, ensureCCW } from './geometry.ts';
+import { type HeightSource, MeshBuilder, addFlatPolygon, addWalls, addDrapedRibbon, addDrapedPolygon, addDrapedStrip, addGutter, addDrapedDisc, resample, ribbonEdges, ensureCCW, signedArea } from './geometry.ts';
 import { bumpSolid, stairBlocks, maxInset, insetRing } from './features.ts';
 import { simplify } from './curbs.ts';
 import type { Terrain } from './terrain.ts';
@@ -30,6 +30,8 @@ import { occlusionMaterial, lampPoolMaterial, nightUniform, wallSkirt, blob as a
  * and painted over (about a sixth of the frame's GPU time). See `tallFirst`.
  */
 export const LAYER = { tall: -21, terrain: -20, grass: -9, pitch: -8, parking: -7, plaza: -6, water: -6, path: -5, road: -4, marking: -3 };
+/** Brightness of all grass (lawns, terrain, planters, sports fields): lower is darker. */
+export const GRASS_SHADE = 0.6;
 export const LIFT = { grass: 0.02, pitch: 0.025, parking: 0.03, plaza: 0.035, water: 0.03, path: 0.04, road: 0.045, marking: 0.055 };
 
 export interface WorldContext {
@@ -327,6 +329,7 @@ export class CampusMaterials {
     const grass = photoTexture('lawn', 2) ?? tex.grassTexture();
     // Tinted toward a watered, lush green (the texture alone reads as late-summer dry turf).
     const lawn = grass instanceof THREE.CanvasTexture ? new THREE.Color(0.8, 0.98, 0.66) : new THREE.Color(0.8, 0.8, 0.66);
+    lawn.multiplyScalar(GRASS_SHADE);
     this.terrain = matte({ map: grass, color: lawn });
     this.turf = matte({ map: grass, color: lawn, vertexColors: true });
     macroVariation(this.terrain, 0.55, [1.25, 1.08, 0.78]);
@@ -376,6 +379,8 @@ const AREA_STYLE: Record<string, { layer: keyof typeof LAYER; mat: string; color
   parking: { layer: 'parking', mat: 'parking', color: [1, 1, 1], uv: 6 },
   // Asphalt where a divided road splits (sceneEdits.roadFlares).
   roadfill: { layer: 'road', mat: 'road', color: [1, 1, 1], uv: 8 },
+  // Street corners between two ramps (process-paving.ts).
+  walkfill: { layer: 'path', mat: 'path', color: [1, 1, 1], uv: 1.5 },
   plaza: { layer: 'plaza', mat: 'plaza', color: [1, 1, 1], uv: 3 },
   // Red brick, laid as part of the plaza surface so it adds no draw call.
   brick: { layer: 'plaza', mat: 'plaza', color: [0.5, 0.29, 0.22], uv: 1.6 },
@@ -599,6 +604,10 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     for (const a of c.areas) {
       if (a.outer.length < 3) continue;
       if (a.kind === 'island') { if (isNear) addDrapedPolygon(islands, a.outer, [], T, 0.15, [0.95, 0.95, 0.95], 2); continue; }
+      // Bays along roads are part of the road's surface: same material and mesh, so no draw call of their own.
+      if (a.bay) { addDrapedPolygon(lb('road', LAYER.road), a.outer, [], src, LIFT.road, [1, 1, 1], 8); continue; }
+      // Rounded corners and paved slivers under a few metres across do not show beyond the near range.
+      if (!isNear && (a.kind === 'roadfill' || a.kind === 'walkfill') && Math.abs(signedArea(a.outer)) < 12) continue;
       const st = AREA_STYLE[a.kind];
       // Lawns and parks look the same as the terrain's own grass; drawing them again only adds overdraw.
       if (!st || a.kind === 'grass' || a.kind === 'park') continue;
@@ -624,13 +633,22 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
       if (++nr % 5 === 0) yield;
       // Round caps and joins make ways that meet at junctions and bends read as one surface.
       if (r.promenade) addDrapedRibbon(lb('promenade', LAYER.path), r.pts, r.w, src, LIFT.path + 0.002, [1, 1, 1], 4.8, r.w / 4.8, 'all');
-      else if (DRIVABLE.has(r.cls)) addDrapedRibbon(lb('road', LAYER.road), r.pts, r.w, src, LIFT.road, r.cls === 'construction' ? [1.2, 1.1, 1.0] : [1, 1, 1], 8, r.w / 8, 'all');
-      else if (PATHS.has(r.cls) && r.cls !== 'steps' && r.fw !== 'crossing' && r.fw !== 'access_aisle' && !ctx.isStub(r)) {
+      else if (DRIVABLE.has(r.cls)) {
+        // Curves are mapped every metre or so: a point stays only where the road's line needs it.
+        addDrapedRibbon(lb('road', LAYER.road), simplify(r.pts, isNear ? 0.03 : 0.12), r.w, src, LIFT.road, r.cls === 'construction' ? [1.2, 1.1, 1.0] : [1, 1, 1], 8, r.w / 8,
+          r.joins === undefined ? 'all' : 'joins', { j: !!((r.joins ?? 0) & 1), k: !!((r.joins ?? 0) & 2) });
+      }
+      else if (!c.walks && PATHS.has(r.cls) && r.cls !== 'steps' && r.fw !== 'crossing' && r.fw !== 'access_aisle' && !ctx.isStub(r)) {
         // Walks are drawn only off the roadway: where a mapped sidewalk strays onto the pavement
         // (road widths are estimates), the road surface wins.
         const pieces = trimNear(r.pts, q => ctx.onRoad(q, -0.6));
         for (const piece of pieces) addDrapedRibbon(lb('path', LAYER.path), piece, r.w, src, LIFT.path, nearCore(piece) ? AGGREGATE : PATH_COLOR[r.cls] ?? PATH_COLOR.default, 1.5, r.w / 1.5, 'all');
       }
+    }
+    let nw = 0;
+    for (const w of c.walks ?? []) {
+      if (++nw % 8 === 0) yield;
+      addDrapedRibbon(lb('path', LAYER.path), isNear ? w.pts : simplify(w.pts, 0.12), w.w, src, LIFT.path, nearCore(w.pts) ? AGGREGATE : PATH_COLOR[w.cls] ?? PATH_COLOR.default, 1.5, w.w / 1.5, 'joins', w);
     }
     for (const [k, { mb, order }] of layers) { addMesh(k === 'water' && (isNear || far) ? base : isNear ? near : k === 'path' || k === 'promenade' ? mid : coarse, mb, mats.layers[k], { order }); yield; }
     yield;
@@ -758,7 +776,7 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
     const major = ['secondary', 'tertiary', 'unclassified', 'secondary_link', 'tertiary_link'].includes(r.cls);
     const jr = r.w / 2 + 2.5;
     if (!r.oneway && major && r.w >= 6.5 && !r.noLines) {
-      for (const piece of clear(r.pts, jr)) for (const off of [-0.12, 0.12]) addDrapedRibbon(marks.get('y')!, offsetLine(piece, off), 0.1, T, LIFT.marking, YELLOW, 4);
+      for (const piece of clear(simplify(r.pts, 0.02), jr)) for (const off of [-0.12, 0.12]) addDrapedRibbon(marks.get('y')!, offsetLine(piece, off), 0.1, T, LIFT.marking, YELLOW, 4);
     }
     const lanes = r.lanes ?? 0;
     if (r.oneway && lanes >= 2 && r.cls !== 'service') for (const piece of clear(r.pts, jr)) for (let k = 1; k < lanes; k++) dashes(marks.get('w')!, offsetLine(piece, -r.w / 2 + r.w * k / lanes), T, WHITE);
@@ -871,17 +889,18 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   }
   addMesh(base, medGrass, mats.layers.grass, { order: LAYER.marking + 2 });
   let nCurb = 0;
-  for (const line of c.curbs) {
+  for (const { pts: line, down } of c.curbs) {
     if (++nCurb % 6 === 0) yield;
-    addDrapedStrip(curb, line, 0.16, 0.15, T, 0, [0.78, 0.77, 0.74]);
+    addDrapedStrip(curb, line, 0.16, 0.15, T, 0, [0.78, 0.77, 0.74], true, undefined, down);
     if (line.length < 2) continue;
     const m = Math.floor(line.length / 2), a = line[Math.max(0, m - 1)], b = line[Math.min(line.length - 1, m)];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
     const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const side = ctx.onRoad([mid[0] + nx * 0.6, mid[1] + ny * 0.6]) ? 1 : ctx.onRoad([mid[0] - nx * 0.6, mid[1] - ny * 0.6]) ? -1 : 0;
-    // A slab 3 cm proud of the asphalt rather than a band cut along every ground triangle
-    // (which made the gutters a third of the near ground's triangles).
-    if (side) addDrapedStrip(gutter, offsetLine(line, side * 0.31), 0.45, LIFT.road + 0.03, T, 0, [0.62, 0.61, 0.58], true, 1.5);
+    // Finished curbs run with the pavement on their left; for the raw map it has to be looked up.
+    const side = c.walks ? 1 : ctx.onRoad([mid[0] + nx * 0.6, mid[1] + ny * 0.6]) ? 1 : ctx.onRoad([mid[0] - nx * 0.6, mid[1] - ny * 0.6]) ? -1 : 0;
+    // One sloping quad per stretch, just proud of the asphalt, rather than a band cut along every ground
+    // triangle (which made the gutters a third of the near ground's triangles).
+    if (side) addGutter(gutter, line, side, 0.08, 0.45, LIFT.road + 0.045, LIFT.road + 0.015, T, [0.62, 0.61, 0.58], 1.5);
   }
   addMesh(detail, curb, mats.curb);
   // A 0.45 m band: near range only (beyond it the band is a pixel or two wide).

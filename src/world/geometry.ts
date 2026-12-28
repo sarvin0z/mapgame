@@ -195,13 +195,13 @@ function faceUp(a: number[], b: number[], c: number[]): number[] {
 }
 
 /** A ribbon that follows the terrain exactly (cut along the ground's triangles). */
-export function addDrapedRibbon(mb: MeshBuilder, pts: Pt[], width: number, terrain: HeightSource, lift: number, color: number[], uvScale = 4, uAcross = 1, round: 'none' | 'joins' | 'all' = 'none') {
+export function addDrapedRibbon(mb: MeshBuilder, pts: Pt[], width: number, terrain: HeightSource, lift: number, color: number[], uvScale = 4, uAcross = 1, round: 'none' | 'joins' | 'all' = 'none', ends: { a?: [Pt, Pt]; b?: [Pt, Pt]; j?: boolean; k?: boolean } = {}) {
   if (pts.length < 2) return;
   if (round !== 'none') {
     // Round caps and joins, so ways that meet at an angle or end at a junction leave no notch.
     for (let i = 0; i < pts.length; i++) {
       const end = i === 0 || i === pts.length - 1;
-      if (end ? round !== 'all' : turnAngle(pts, i) < 0.35) continue;
+      if (end ? round !== 'all' && !(i ? ends.k : ends.j) : turnAngle(pts, i) < 0.35) continue;
       addDrapedDisc(mb, pts[i], width / 2, terrain, lift, color, uvScale);
     }
   }
@@ -209,6 +209,9 @@ export function addDrapedRibbon(mb: MeshBuilder, pts: Pt[], width: number, terra
   // vertex where it bends (long segments are split at 16 m to keep each piece's search small).
   const rp = resample(pts, 16);
   const { left, right } = ribbonEdges(rp, width);
+  // Ends cut along a road's edge have their own left and right corners.
+  if (ends.a) [left[0], right[0]] = ends.a;
+  if (ends.b) [left[rp.length - 1], right[rp.length - 1]] = ends.b;
   let dist = 0;
   for (let i = 0; i < rp.length - 1; i++) {
     const seg = Math.hypot(rp[i + 1][0] - rp[i][0], rp[i + 1][1] - rp[i][1]);
@@ -216,6 +219,19 @@ export function addDrapedRibbon(mb: MeshBuilder, pts: Pt[], width: number, terra
     drapeQuad(mb, [right[i], left[i], left[i + 1], right[i + 1]], [[0, v0], [uAcross, v0], [uAcross, v1], [0, v1]], terrain, lift, color);
     dist += seg;
   }
+}
+
+/**
+ * A short painted line (one straight segment): two triangles where the ground under it is flat to
+ * within half the gap between markings and pavement, otherwise draped like any ribbon.
+ */
+export function addPaintedLine(mb: MeshBuilder, a: Pt, b: Pt, width: number, terrain: HeightSource, lift: number, color: number[], uvScale = 4) {
+  const ha = terrain.heightAt(a[0], a[1]), hb = terrain.heightAt(b[0], b[1]);
+  let flat = true;
+  for (let t = 0.125; flat && t < 1; t += 0.125) flat = Math.abs(terrain.heightAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) - ha - (hb - ha) * t) < 0.005;
+  // One grid cell far larger than the line, placed so that neither its edges nor its diagonal cut it.
+  const whole: HeightSource = { heightAt: (x, y) => terrain.heightAt(x, y), grid: { x0: a[0] - 2500, y0: a[1] - 5000, step: 10000 } };
+  addDrapedRibbon(mb, [a, b], width, flat ? whole : terrain, lift, color, uvScale);
 }
 
 /**
@@ -322,6 +338,33 @@ export function drapeConvex(mb: MeshBuilder, tri: Pt[], uvAt: (p: Pt) => number[
 
 /** A polygon (with holes) lying exactly on the terrain. */
 export function addDrapedPolygon(mb: MeshBuilder, outer: Pt[], holes: Pt[][], terrain: HeightSource, lift: number, color: number[], uvScale = 1) {
+  const g = terrain.grid;
+  if (g && !holes.length) {
+    // Cut into columns, then cells, then the cell's two ground triangles, and triangulate only what is left of each:
+    // cells wholly inside cost two triangles, however the outline runs.
+    const s = g.step, ring = ensureCCW(outer);
+    const xs = ring.map(p => p[0]), uv = (p: Pt) => [p[0] / uvScale, p[1] / uvScale];
+    const flat: HeightSource = { heightAt: (x, y) => terrain.heightAt(x, y) };
+    const emit = (piece: Pt[]) => {
+      const clean = piece.filter((p, i) => { const q = piece[(i + 1) % piece.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
+      if (clean.length < 3 || Math.abs(signedArea(clean)) < 1e-4) return;
+      const convex = clean.every((p, i) => { const q = clean[(i + 1) % clean.length], r = clean[(i + 2) % clean.length]; return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) > -1e-6; });
+      if (convex) { drapeConvex(mb, clean, uv, flat, lift, color); return; }
+      for (const t of ShapeUtils.triangulateShape(clean.map(p => new Vector2(p[0], p[1])), [])) drapeConvex(mb, t.map(i => clean[i]), uv, flat, lift, color);
+    };
+    for (let i = Math.floor((Math.min(...xs) - g.x0) / s); i <= Math.floor((Math.max(...xs) - g.x0) / s); i++) {
+      const cx = g.x0 + i * s, column = clipHalfPlane(clipHalfPlane(ring, 1, 0, -cx), -1, 0, cx + s);
+      if (column.length < 3) continue;
+      const ys = column.map(p => p[1]);
+      for (let j = Math.floor((Math.min(...ys) - g.y0) / s); j <= Math.floor((Math.max(...ys) - g.y0) / s); j++) {
+        const cy = g.y0 + j * s, cell = clipHalfPlane(clipHalfPlane(column, 0, 1, -cy), 0, -1, cy + s);
+        if (cell.length < 3) continue;
+        emit(clipHalfPlane(cell, 1, -1, -(cx - cy)));
+        emit(clipHalfPlane(cell, -1, 1, cx - cy));
+      }
+    }
+    return;
+  }
   const contour = ensureCCW(outer).map(p => new Vector2(p[0], p[1]));
   const hs = holes.map(h => ensureCW(h).map(p => new Vector2(p[0], p[1])));
   const tris = ShapeUtils.triangulateShape(contour, hs);
@@ -332,29 +375,73 @@ export function addDrapedPolygon(mb: MeshBuilder, outer: Pt[], holes: Pt[][], te
   }
 }
 
+/**
+ * A gutter beside a curb as one quad per stretch: `high` above the ground at the curb, sloping to `low` at its
+ * outer edge, so it needs no side faces. `side` is 1 when it lies left of the curb line, -1 right.
+ */
+export function addGutter(mb: MeshBuilder, curb: Pt[], side: 1 | -1, from: number, width: number, high: number, low: number, terrain: HeightSource, color: number[], uv: number) {
+  const pts = thin(resample(curb, 2).map(p => [p[0], p[1], terrain.heightAt(p[0], p[1])]), 0.03).map(p => [p[0], p[1]] as Pt);
+  if (pts.length < 2) return;
+  const near = ribbonEdges(pts, from * 2), wide = ribbonEdges(pts, (from + width) * 2);
+  const a = side > 0 ? near.left : near.right, b = side > 0 ? wide.left : wide.right;
+  const at = (p: Pt, lift: number) => [p[0], terrain.heightAt(p[0], p[1]) + lift, -p[1]];
+  let d = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), v0 = d / uv, v1 = (d + l) / uv, w = width / uv;
+    const A0 = at(a[i], high), A1 = at(a[i + 1], high), B0 = at(b[i], low), B1 = at(b[i + 1], low);
+    if (side > 0) mb.quad(A0, B0, B1, A1, faceUp(A0, B0, B1), [[0, v0], [w, v0], [w, v1], [0, v1]], color);
+    else mb.quad(B0, A0, A1, B1, faceUp(B0, A0, A1), [[w, v0], [0, v0], [0, v1], [w, v1]], color);
+    d += l;
+  }
+}
+
+/**
+ * For a curb that comes down to the ground at an end instead of stopping dead: adds a point 0.9 m from each such
+ * end and gives the share of the full height (`k`) at every point.
+ */
+export function taperEnds(pts: Pt[], ends: [boolean, boolean]): { pts: Pt[]; k: number[] } {
+  const out = [...pts], total = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  const run = Math.min(0.9, total * 0.4), k = out.map(() => 1);
+  for (const end of [0, 1]) {
+    if (!ends[end]) continue;
+    const step = end ? -1 : 1;
+    let i = end ? out.length - 1 : 0, left = run;
+    k[i] = 0.06;
+    for (;;) {
+      const a = out[i], b = out[i + step], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > left + 0.05) { out.splice(end ? i : i + 1, 0, [a[0] + (b[0] - a[0]) * left / l, a[1] + (b[1] - a[1]) * left / l]); k.splice(end ? i : i + 1, 0, 1); break; }
+      left -= l; i += step;
+      if (left <= 0.05 || i <= 0 || i >= out.length - 1) break;
+      k[i] = 1 - 0.94 * left / run;
+    }
+  }
+  return { pts: out, k };
+}
+
 /** Solid strip (curb, step, wall) of a given cross-section following the terrain along a polyline. */
-export function addDrapedStrip(mb: MeshBuilder, pts: Pt[], width: number, height: number, terrain: HeightSource, base: number, color: number[], sides = true, topUvScale?: number) {
+export function addDrapedStrip(mb: MeshBuilder, pts: Pt[], width: number, height: number, terrain: HeightSource, base: number, color: number[], sides = true, topUvScale?: number, taper: [boolean, boolean] = [false, false]) {
   if (pts.length < 2) return;
   const H = (p: Pt) => terrain.heightAt(p[0], p[1]) + base;
   // Sampled every 2 m, then thinned: a point stays only where leaving it out would move the
   // strip more than 2 cm sideways or up or down. Straight curbs on even ground become long boxes.
   const fine = resample(pts, 2);
-  const rp = thin(fine.map(p => [p[0], p[1], H(p)]), 0.02).map(p => [p[0], p[1]] as Pt);
+  const { pts: rp, k: rise } = taperEnds(thin(fine.map(p => [p[0], p[1], H(p)]), 0.02).map(p => [p[0], p[1]] as Pt), taper);
   const { left, right } = ribbonEdges(rp, width);
   let dist = 0;
   for (let i = 0; i < rp.length - 1; i++) {
     const seg = Math.hypot(rp[i + 1][0] - rp[i][0], rp[i + 1][1] - rp[i][1]);
     const L0 = left[i], L1 = left[i + 1], R0 = right[i], R1 = right[i + 1];
     const hl0 = H(L0), hl1 = H(L1), hr0 = H(R0), hr1 = H(R1);
-    const top = [[R0[0], hr0 + height, -R0[1]], [L0[0], hl0 + height, -L0[1]], [L1[0], hl1 + height, -L1[1]], [R1[0], hr1 + height, -R1[1]]];
+    const t0 = height * rise[i], t1 = height * rise[i + 1];
+    const top = [[R0[0], hr0 + t0, -R0[1]], [L0[0], hl0 + t0, -L0[1]], [L1[0], hl1 + t1, -L1[1]], [R1[0], hr1 + t1, -R1[1]]];
     // Top UVs in metres, or (with topUvScale) across 0..width/scale and along in tiles of that size.
     const k = topUvScale ?? 1;
     mb.quad(top[0], top[1], top[2], top[3], faceUp(top[0], top[1], top[2]), [[0, dist / k], [width / k, dist / k], [width / k, (dist + seg) / k], [0, (dist + seg) / k]], color);
     if (sides) {
-      for (const [P0, P1, h0, h1] of [[L0, L1, hl0, hl1], [R1, R0, hr1, hr0]] as const) {
+      for (const [P0, P1, h0, h1, z0, z1] of [[L0, L1, hl0, hl1, t0, t1], [R1, R0, hr1, hr0, t1, t0]] as const) {
         const dx = P1[0] - P0[0], dy = P1[1] - P0[1], l = Math.hypot(dx, dy) || 1;
         // Outward = left of each side's traversal direction: map (-dy, dx) -> world (-dy, 0, -dx).
-        mb.quad([P0[0], h0 - 0.05, -P0[1]], [P1[0], h1 - 0.05, -P1[1]], [P1[0], h1 + height, -P1[1]], [P0[0], h0 + height, -P0[1]],
+        mb.quad([P0[0], h0 - 0.05, -P0[1]], [P1[0], h1 - 0.05, -P1[1]], [P1[0], h1 + z1, -P1[1]], [P0[0], h0 + z0, -P0[1]],
           [-dy / l, 0, -dx / l], [[0, 0], [seg, 0], [seg, height], [0, height]], color.map(c => c * 0.85));
       }
     }

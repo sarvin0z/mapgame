@@ -1,4 +1,4 @@
-import type { CampusData, Building, Road, Area, Barrier, Pt, Steps, Bump, Crossing, StopLine, Waterway, Tree } from './campusData.ts';
+import type { CampusData, Building, Road, Area, Barrier, Pt, Steps, Bump, Crossing, StopLine, Waterway, Tree, WalkStrip } from './campusData.ts';
 import { centroid } from './geometry.ts';
 
 export const CHUNK_SIZE = 200; // meters
@@ -16,7 +16,11 @@ export interface ChunkContent {
   areas: Area[];
   barriers: Barrier[];
   steps: Steps[];
-  curbs: Pt[][];
+  /** `down`: which ends slope to the ground (not where a chunk border cuts the line, nor where a ring closes). */
+  curbs: { pts: Pt[]; down: [boolean, boolean] }[];
+  /** Finished walks (scripts/process-paving.ts); `walks` is null when drawing from map lines. */
+  walks: WalkStrip[] | null;
+  stalls: [number, number, number][];
   medians: { pts: Pt[]; w: number }[];
   bumps: Bump[];
   crossings: Crossing[];
@@ -36,7 +40,7 @@ export interface ChunkContent {
 function empty(cx: number, cy: number): ChunkContent {
   return {
     cx, cy, center: [(cx + 0.5) * CHUNK_SIZE, (cy + 0.5) * CHUNK_SIZE],
-    buildings: [], roads: [], areas: [], barriers: [], steps: [], curbs: [], medians: [], bumps: [], crossings: [], stops: [], waterways: [],
+    buildings: [], roads: [], areas: [], barriers: [], steps: [], curbs: [], walks: null, stalls: [], medians: [], bumps: [], crossings: [], stops: [], waterways: [],
     trees: [], lamps: [], benches: [], bollards: [], flagpoles: [], bikeRacks: [], bins: [], entrances: [], signals: [],
   };
 }
@@ -57,10 +61,25 @@ export function partition(data: CampusData): Map<string, ChunkContent> {
   };
   for (const b of data.buildings) get(centroid(b.outer)).buildings.push(b);
   for (const a of data.areas) get(centroid(a.outer)).areas.push(a);
-  for (const r of data.roads) for (const piece of splitByChunk(r.pts)) get(piece[Math.floor(piece.length / 2)]).roads.push({ ...r, pts: piece, full: r.pts });
+  for (const r of data.roads) splitByChunk(r.pts).forEach((piece, i, all) => {
+    const joins = r.joins === undefined ? undefined : (i === 0 ? r.joins & 1 : 0) | (i === all.length - 1 ? r.joins & 2 : 0);
+    get(piece[Math.floor(piece.length / 2)]).roads.push({ ...r, pts: piece, full: r.pts, joins });
+  });
   for (const b of data.barriers) for (const piece of splitByChunk(b.pts)) get(piece[0]).barriers.push({ ...b, pts: piece });
   for (const w of data.waterways ?? []) for (const piece of splitByChunk(w.pts)) get(piece[0]).waterways.push({ ...w, pts: piece });
-  for (const c of data.curbs ?? []) for (const piece of splitByChunk(c)) get(piece[0]).curbs.push(piece);
+  for (const c of data.curbs ?? []) {
+    const ring = c.length > 2 && c[0][0] === c[c.length - 1][0] && c[0][1] === c[c.length - 1][1];
+    splitByChunk(c).forEach((pts, i, all) => get(pts[0]).curbs.push({ pts, down: [i === 0 && !ring, i === all.length - 1 && !ring] }));
+  }
+  if (data.walks) for (const s of data.walks) {
+    const pieces = splitByChunk(s.pts);
+    pieces.forEach((pts, i) => {
+      const c = get(pts[Math.floor(pts.length / 2)]), first = i === 0, last = i === pieces.length - 1;
+      (c.walks ??= []).push({ ...s, pts, a: first ? s.a : undefined, j: first && s.j, b: last ? s.b : undefined, k: last && s.k });
+    });
+  }
+  if (data.walks) for (const c of map.values()) c.walks ??= [];
+  for (const s of data.stalls ?? []) get([s[0], s[1]]).stalls.push(s);
   for (const m of data.medians ?? []) for (const piece of splitByChunk(m.pts)) get(piece[0]).medians.push({ pts: piece, w: m.w });
   for (const s of data.steps ?? []) get(s.pts[Math.floor(s.pts.length / 2)]).steps.push(s);
   for (const c of data.crossings ?? []) get(c.pts[0]).crossings.push(c);

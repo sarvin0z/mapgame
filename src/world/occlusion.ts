@@ -15,7 +15,7 @@ const LIFT = 0.07;
 export function occlusionMaterial() {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false });
   m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor = vec4(0.0, 0.0, 0.0, 1.0 - vColor.r);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor = vec4(0.0, 0.0, 0.0, 1.0 - max(vColor.r, 0.0));');
   };
   return m;
 }
@@ -74,6 +74,21 @@ export function blob(mb: MeshBuilder, x: number, y: number, hx: number, hy: numb
     push(mb, i0, dark); push(mb, i1, dark); push(mb, o1, 1);
     push(mb, i0, dark); push(mb, o1, 1); push(mb, o0, 1);
   }
+}
+
+/**
+ * `blob` for parked cars, which are drawn by the hundred: a rectangle of four triangles meeting in
+ * the middle. The middle's value is below 0 (the shader stops at 0), chosen so that the shade
+ * is `dark` at the car's sides and gone `fade` metres beyond them.
+ */
+export function boxShadow(mb: MeshBuilder, x: number, y: number, hx: number, hz: number, yaw: number, T: Terrain, dark: number, fade: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), X = hx + fade, Z = hz + fade;
+  const at = (lx: number, lz: number): number[] => {
+    const wx = x + lx * c + lz * s, wz = -y - lx * s + lz * c;
+    return [wx, T.heightAt(wx, -wz) + LIFT, wz];
+  };
+  const mid = at(0, 0), o = [at(-X, -Z), at(-X, Z), at(X, Z), at(X, -Z)], deep = 1 - (1 - dark) * X / fade;
+  for (let k = 0; k < 4; k++) { push(mb, mid, deep); push(mb, o[k], 1); push(mb, o[(k + 1) % 4], 1); }
 }
 
 /** A flat contact-shadow blob in local coordinates (x right, z forward) at y = 0, for a moving object such as the cart. */

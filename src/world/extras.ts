@@ -7,14 +7,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ChunkContent } from './chunks.ts';
 import type { Area, Building, Pt } from './campusData.ts';
-import { MeshBuilder, addDrapedPolygon, addDrapedRibbon, addWalls, ensureCCW, resample, centroid } from './geometry.ts';
+import { MeshBuilder, addDrapedPolygon, addDrapedRibbon, addPaintedLine, addWalls, ensureCCW, resample, centroid } from './geometry.ts';
 import { insetRing } from './features.ts';
 import { baseLevel, breezeway } from './buildings.ts';
 import { hasModel } from './buildingModels.ts';
 import { pointInRing } from './spatial.ts';
-import { LAYER, LIFT, addMesh, boxInto, railSegment, hash, instanced, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
+import { GRASS_SHADE, LAYER, LIFT, addMesh, boxInto, railSegment, hash, instanced, type CampusMaterials, type WorldContext } from './campusBuilder.ts';
 import type { Terrain } from './terrain.ts';
-import { blob } from './occlusion.ts';
+import { boxShadow } from './occlusion.ts';
 import { clippedRows, plinthLayout, plinthPlaza } from './overheadStructures.ts';
 
 const lin = (c: number[]) => c.map(v => Math.pow(v, 2.2));
@@ -79,6 +79,8 @@ export function computeStalls(c: ChunkContent, ctx: WorldContext): Stall[] {
   const stalls: Stall[] = [];
   const neighbours: Stall[] = [];
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) neighbours.push(...(stallsByChunk.get(`${c.cx + dx},${c.cy + dy}`) ?? []));
+  // Bays along roads come ready laid out; lots are laid out below, clear of them.
+  for (const [x, y, yaw] of c.stalls) stalls.push({ p: [x, y], yaw, inferred: false, run: 0 });
   let run = 0;
   for (const r of c.roads) {
     if (r.svc !== 'parking_aisle') continue;
@@ -101,7 +103,8 @@ export function computeStalls(c: ChunkContent, ctx: WorldContext): Stall[] {
         const inLot = ctx.inParking(p) && ctx.inParking(back);
         const clear = (q: Pt) => !ctx.onRoad(q, 0.3) && !ctx.onPath(q, 0.3) && !ctx.inBuilding(q) && !ctx.treeNear(q, 1.6) && !ctx.inWater(q);
         // Unmapped lots are only inferred where OSM leaves housing and service-yard lots out.
-        if (!inLot && !(ctx.lotAllowed(p) && clear(p) && clear(back) && clear(front))) continue;
+        // (with the finished paving they are among its bays already).
+        if (!inLot && !(!c.walks && ctx.lotAllowed(p) && clear(p) && clear(back) && clear(front))) continue;
         if (inLot && (ctx.onPath(p, 0) || ctx.treeNear(p, 1.4))) continue;
         const st: Stall = { p, yaw: Math.atan2(ny, nx), inferred: !inLot, run: run + (side > 0 ? 1 : 0) };
         // The stall's far corners and middle must stay off every other aisle and road.
@@ -130,7 +133,7 @@ function fillLots(c: ChunkContent, ctx: WorldContext, stalls: Stall[], neighbour
   const aisles = c.roads.filter(r => r.svc === 'parking_aisle').map(r => resample(r.pts, 2));
   const nearAisle = (q: Pt) => aisles.some(a => a.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 7));
   for (const area of c.areas) {
-    if (area.kind !== 'parking' || area.outer.length < 4) continue;
+    if (area.kind !== 'parking' || area.bay || area.outer.length < 4) continue;
     const ring = area.outer;
     let best = { l: 0, u: [1, 0] as Pt };
     for (let i = 0; i < ring.length; i++) {
@@ -190,15 +193,17 @@ function buildParking(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials,
     }
     flush();
   }
+  // Neighbouring stalls share the line between them.
+  const drawn: Pt[] = [];
   for (const s of stalls) {
     const ux = Math.cos(s.yaw), uy = Math.sin(s.yaw), vx = -uy, vy = ux; // u: into the stall, v: along the aisle
     const corner = (du: number, dv: number): Pt => [s.p[0] + ux * du + vx * dv, s.p[1] + uy * du + vy * dv];
-    for (const dv of [-1.375, 1.375]) addDrapedRibbon(lines, [corner(-2.75, dv), corner(2.6, dv)], 0.1, T, LIFT.marking, WHITE, 4);
+    for (const dv of [-1.375, 1.375]) if (!drawn.some(q => Math.hypot(q[0] - corner(0, dv)[0], q[1] - corner(0, dv)[1]) < 0.6) && drawn.push(corner(0, dv))) addPaintedLine(lines, corner(-2.75, dv), corner(2.6, dv), 0.1, T, LIFT.marking, WHITE, 4);
   }
   addMesh(g.base, pads, mats.layers.parking, { order: LAYER.parking });
   addMesh(g.detail, lines, mats.layers.marking, { order: LAYER.marking });
 
-  // Parked cars: about 60 % occupancy, nose in, slightly off-center.
+  // Parked cars: about a third occupancy, nose in, slightly off-center.
   const cars = ctx.cars;
   if (!cars?.length) return;
   const byType = cars.map(() => [] as THREE.Matrix4[]);
@@ -206,7 +211,7 @@ function buildParking(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials,
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const ao = new MeshBuilder();
   for (const pc of parkedCars(c, ctx)) {
-    blob(ao, pc.x, pc.y, pc.width / 2, pc.length / 2 - 0.2, pc.heading, T, 0.22, 16, 1.2);
+    boxShadow(ao, pc.x, pc.y, pc.width / 2 - 0.1, pc.length / 2 - 0.3, pc.heading, T, 0.22, 1);
     q.setFromAxisAngle(up, pc.heading);
     byType[pc.type].push(new THREE.Matrix4().compose(new THREE.Vector3(pc.x, T.heightAt(pc.x, pc.y), -pc.y), q, new THREE.Vector3(1, 1, 1)));
     colors[pc.type].push(new THREE.Color(pc.color));
@@ -222,9 +227,9 @@ function buildParking(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials,
       return;
     }
     // The full model close to the camera, a low-poly stand-in (body and cabin boxes, about
-    // 1 % of the triangles) beyond. Full models are one mesh per 80 m cell.
+    // 1 % of the triangles) beyond. Full models are one mesh per 56 m cell.
     const cells = new Map<string, number[]>();
-    byType[t].forEach((m, i) => { const k = Math.floor(m.elements[12] / 80) + ',' + Math.floor(-m.elements[14] / 80); if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(i); });
+    byType[t].forEach((m, i) => { const k = Math.floor(m.elements[12] / 56) + ',' + Math.floor(-m.elements[14] / 56); if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(i); });
     for (const ids of cells.values()) {
       const cx = ids.reduce((s, i) => s + byType[t][i].elements[12], 0) / ids.length, cy = ids.reduce((s, i) => s - byType[t][i].elements[14], 0) / ids.length;
       const m = instanced(tpl.geometry, mats.carBody, ids.length, (i, mm) => mm.copy(byType[t][ids[i]]), true);
@@ -235,18 +240,26 @@ function buildParking(c: ChunkContent, ctx: WorldContext, mats: CampusMaterials,
       m.visible = false;
       g.cells.add(m);
     }
-    // The stand-ins of the whole chunk are one mesh; each car shows one or the other (lodFade).
-    const lite = instanced(carProxy(tpl), mats.carBodyFar, byType[t].length, (i, mm) => mm.copy(byType[t][i]), false);
-    colors[t].forEach((col, i) => lite.setColorAt(i, col));
-    g.cells.add(lite);
   });
-  addMesh(g.near, ao, mats.occlusion, { receive: false, order: LAYER.marking + 2 });
+  if (g.cells) {
+    // The stand-ins of the whole chunk are one mesh, the sedan's shape stretched to each type's size;
+    // each car shows one or the other (lodFade).
+    const size = (t: number) => { const b = cars[t].geometry.boundingBox ?? (cars[t].geometry.computeBoundingBox(), cars[t].geometry.boundingBox!); return b.getSize(new THREE.Vector3()); };
+    const s0 = size(0), all = byType.flatMap((ms, t) => { const k = size(t).divide(s0); return ms.map((m, i) => ({ m: m.clone().scale(k), col: colors[t][i] })); });
+    if (all.length) {
+      const lite = instanced(carProxy(cars[0]), mats.carBodyFar, all.length, (i, mm) => mm.copy(all[i].m), false);
+      all.forEach((c, i) => lite.setColorAt(i, c.col));
+      g.cells.add(lite);
+    }
+  }
+  // In the same group as the chunk's other ground shadows, so they end up in one mesh.
+  addMesh(g.detail, ao, mats.occlusion, { receive: false, order: LAYER.marking + 2 });
 }
 
 export interface ParkedCar { x: number; y: number; heading: number; type: number; color: number; length: number; width: number; height: number }
 const SIZES = [[4.63, 1.78, 1.44], [4.9, 1.95, 1.76], [5.6, 2.0, 1.88]];
 const carCache = new WeakMap<ChunkContent, ParkedCar[]>();
-/** Parked cars in a chunk: about 60 % of stalls, nose in, slightly off-center. `heading` is a rotation about +y. */
+/** Parked cars in a chunk: about a third of stalls (the owner asked for a third fewer, 2026-12-27), nose in, slightly off-center. `heading` is a rotation about +y. */
 const proxies = new WeakMap<object, THREE.BufferGeometry>();
 /** A low-poly stand-in for a car template: a painted lower body, a dark cabin and four wheels. */
 function carProxy(tpl: CarTemplate) {
@@ -258,14 +271,17 @@ function carProxy(tpl: CarTemplate) {
   const part = (w: number, h: number, d: number, x: number, y: number, z: number, c: number) => {
     const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     g.deleteAttribute('uv');
+    // Box faces come in the order +x, -x, +y, -y, +z, -z, six indices each: leave out the underside.
+    const ix = [...g.index!.array]; ix.splice(18, 6); g.setIndex(ix);
     const ng = g.toNonIndexed();
     ng.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ng.attributes.position.count * 3).fill(c), 3));
     return ng;
   };
+  // Body, cabin and one dark bar per axle: 40 triangles, without the undersides.
   const geo = mergeGeometries([
     part(sx, sy * 0.48, sz, cx, b.min.y + 0.16 + sy * 0.24, cz, 1),
     part(sx * 0.86, sy * 0.4, sz * 0.5, cx, b.min.y + 0.16 + sy * 0.66, cz - sz * 0.03, 0.02),
-    ...[-1, 1].flatMap(fz => [-1, 1].map(fx => part(0.22, 0.62, 0.62, cx + fx * (sx / 2 - 0.1), b.min.y + 0.31, cz + fz * sz * 0.32, 0.015))),
+    ...[-1, 1].map(fz => part(sx + 0.02, 0.62, 0.62, cx, b.min.y + 0.31, cz + fz * sz * 0.32, 0.015)),
   ])!;
   proxies.set(tpl, geo);
   return geo;
@@ -277,8 +293,8 @@ export function parkedCars(c: ChunkContent, ctx: WorldContext): ParkedCar[] {
   const out: ParkedCar[] = [];
   for (const s of computeStalls(c, ctx)) {
     const h = hash(`car${s.p[0].toFixed(1)},${s.p[1].toFixed(1)}`);
-    if (h > 0.6) continue;
-    const type = h < 0.33 ? 0 : h < 0.52 ? 1 : 2;
+    if (h > 0.33) continue;
+    const type = h < 0.18 ? 0 : h < 0.29 ? 1 : 2;
     const [len, width, height] = SIZES[type];
     const ux = Math.cos(s.yaw), uy = Math.sin(s.yaw);
     const shift = (hash(`sh${s.p[0]}`) - 0.5) * 0.3 + (5.5 - len) * 0.15;
@@ -388,7 +404,7 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     const n = Math.max(6, Math.round(f.L / 6));
     for (let k = 0; k < n; k += 2) {
       const u0 = -f.L / 2 + f.L * k / n, u1 = -f.L / 2 + f.L * (k + 1) / n;
-      addDrapedPolygon(S('stripe'), [at(f, u0, -f.W / 2), at(f, u1, -f.W / 2), at(f, u1, f.W / 2), at(f, u0, f.W / 2)], [], T, pitchLift, lin([0.82, 0.9, 0.72]), 5);
+      addDrapedPolygon(S('stripe', LAYER.pitch + 0.5), [at(f, u0, -f.W / 2), at(f, u1, -f.W / 2), at(f, u1, f.W / 2), at(f, u0, f.W / 2)], [], T, pitchLift, [1.09, 1.5, 0.98], 5);
     }
     lineRect(lines, f, hl, hw, T, 0.12);
     line(lines, f, [0, -hw], [0, hw], T, 0.12);
@@ -435,7 +451,7 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     addDrapedPolygon(S('dirt', LAYER.pitch + 1), fan, [], T, pitchLift + 0.003, lin([0.72, 0.5, 0.34]), 4);
     const d = base / Math.SQRT2;
     const grass: Pt[] = [P(d * 0.18, 0), P(d, d * 0.82), P(d * 1.82, 0), P(d, -d * 0.82)];
-    addDrapedPolygon(S('grassIn', LAYER.pitch + 2), grass, [], T, pitchLift + 0.006, lin([0.3, 0.52, 0.22]), 4);
+    addDrapedPolygon(S('grassIn', LAYER.pitch + 2), grass, [], T, pitchLift + 0.006, lin([0.3, 0.52, 0.22]).map(v => v * GRASS_SHADE), 4);
     for (const s of [-1, 1]) addDrapedRibbon(lines, [P(0, 0), P(Math.cos(Math.PI / 4) * 90, s * Math.sin(Math.PI / 4) * 90)], 0.08, T, LIFT.marking + 0.01, WHITE, 4);
     for (const bp of [P(d, d), P(2 * d, 0), P(d, -d), P(0, 0)]) boxInto(solid, [bp[0], H(bp) + 0.05, -bp[1]], [0.38, 0.08, 0.38], 0, [1, 1, 1]);
     const mound = P(d, 0);
@@ -450,7 +466,8 @@ function buildPitch(a: Area, T: Terrain, mats: CampusMaterials, g: ExtraGroups) 
     addDrapedPolygon(S('dirt', LAYER.pitch + 1), rectPts(f, 10.06, 1.52), [], T, pitchLift + 0.003, lin([0.76, 0.66, 0.46]), 4);
   }
   const surfMat = mats.layers.pitchSurface;
-  for (const { mb, order } of surf.values()) addMesh(g.base, mb, surfMat, { order });
+  // Mowing stripes are the pitch's own grass, tinted lighter.
+  for (const [k, { mb, order }] of surf) addMesh(g.base, mb, k === 'stripe' ? mats.layers.pitch : surfMat, { order });
   addMesh(g.detail, lines, mats.layers.marking, { order: LAYER.marking });
   addMesh(g.detail, solid, mats.curb, { cast: true });
   addMesh(g.detail, net, mats.net);
