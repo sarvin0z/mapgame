@@ -7,7 +7,7 @@
 //     to the last junction when no more than 25 m would go (the reason for each is in data/verification/walk-ends.json);
 //  3. crossings get pavement from the walk to the curb;
 //  4. every walk is cut exactly along the road's edge, and round joins stay only where two
-//     walks meet at an angle;
+//     walks meet at an angle; grass left between a walk's end and a rounded corner is paved (paving-gaps.ts);
 //  5. roads, bays and lots get one common outline (pavement-outline.ts): its corners are rounded, slivers
 //     are paved, and curbs run along it; they drop where a walk meets the road.
 // Run it after process-osm, or after changing sceneEdits.ts or data/paving-edits.json.
@@ -17,6 +17,8 @@ import { DRIVABLE, loadCampus, PATHS, type Paving, type Pt, type Road, type Walk
 import { isCurbed, simplify } from '../src/world/curbs.ts';
 import { distToPolyline, distToRing, distToSegment, lineLookup, pointInRing, polygonLookup } from '../src/world/spatial.ts';
 import { round, trace, type Shape } from './pavement-outline.ts';
+import { leftoverGrass } from './paving-gaps.ts';
+import { ribbonEdges } from '../src/world/geometry.ts';
 
 globalThis.fetch = (async (f: string) => new Response(await readFile(f, 'utf8'))) as typeof fetch;
 const c = await loadCampus('public/data/', false);
@@ -402,6 +404,22 @@ const corners: Pt[][] = [];
   for (let i = ramps.length - 1; i >= 0; i--) if (!strips.some(s => [s.a, s.b].some(e => e && (Math.hypot(e[0][0] - ramps[i].l[0], e[0][1] - ramps[i].l[1]) < 0.01 || Math.hypot(e[1][0] - ramps[i].l[0], e[1][1] - ramps[i].l[1]) < 0.01)))) ramps.splice(i, 1);
 }
 for (const s of strips) s.pts = simplify(s.pts, 0.04);
+// Grass left over between a walk or median and the road's edge.
+{
+  const quads: Pt[][] = [];
+  for (const s of strips) {
+    const { left, right } = ribbonEdges(s.pts, s.w), n = s.pts.length - 1;
+    const near = (p: Pt, e: [Pt, Pt]) => Math.hypot(p[0] - e[0][0], p[1] - e[0][1]) < Math.hypot(p[0] - e[1][0], p[1] - e[1][1]) ? e[0] : e[1];
+    if (s.a) { left[0] = near(left[0], s.a); right[0] = near(right[0], s.a); }
+    if (s.b) { left[n] = near(left[n], s.b); right[n] = near(right[n], s.b); }
+    for (let i = 0; i < n; i++) quads.push([left[i], left[i + 1], right[i + 1], right[i]]);
+  }
+  const walk = polygonLookup([...quads, ...corners], 4), patch = polygonLookup(outline.fills, 6), other = polygonLookup([...paved, ...c.areas.filter(a => a.kind === 'water')].map(a => a.outer));
+  const found = leftoverGrass(outline.edges.map(l => l.map(e => e.p)), [...strips.flatMap(s => s.pts), ...quads.map(q => q[0]), ...c.medians.flatMap(m => m.pts)],
+    { road: p => onRoad(p) || inFill(p) || inBay(p) || patch(p), walk, median: polygonLookup(c.medians.flatMap(m => { const { left, right } = ribbonEdges(m.pts, m.w); return left.slice(1).map((l, i) => [left[i], l, right[i + 1], right[i]]); }), 6), solid: p => other(p) || inBuilding(p), trees: c.treeList.map(t => nudged[`${t[0]},${t[1]}`] ?? [t[0], t[1]]) });
+  corners.push(...found.map(l => simplify([...l, l[0]], 0.03).slice(0, -1).map(r2)).filter(l => l.length > 2));
+  console.log(`leftover grass paved ${found.length}, ${found.reduce((s, l) => s + Math.abs(l.reduce((t, p, i) => { const q = l[(i + 1) % l.length]; return t + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0)), 0).toFixed(0)} m2`);
+}
 
 // Round joins: only where strips end at one point at an angle, one disc per point.
 {

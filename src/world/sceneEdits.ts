@@ -108,9 +108,10 @@ const inYards = ([x, y]: Pt) => x > -315 && x < -223 && ((y > 564 && y < 588) ||
  * Two brick bin enclosures in University Village that OSM lacks; walks lead to them. Outlines traced from the USDA
  * NAIP aerial (November 2024). The height (from the length of their shadows) and the gates are guesses.
  * Each has a gap beside the gate or at the corner where the walk arrives.
+ * The first stands 2.4 m further from the street than in the aerial, clear of our 3 m sidewalk (owner, 2026-12-28).
  */
 const BIN_YARDS: { wall: Pt[]; gate: [Pt, Pt]; floor: Pt[] }[] = [
-  { wall: [[-307.7, -42.4], [-313.1, -46.2], [-315.4, -42.5], [-308.6, -37.4]], gate: [[-308.6, -37.4], [-306.3, -41.2]], floor: [[-306.3, -41.2], [-306.1, -43.7], [-307.9, -44.2], [-307.7, -42.4], [-313.1, -46.2], [-315.4, -42.5], [-308.6, -37.4]] },
+  { wall: [[-305.5, -41.4], [-310.9, -45.2], [-313.2, -41.5], [-306.4, -36.4]], gate: [[-306.4, -36.4], [-304.1, -40.2]], floor: [[-304.1, -40.2], [-303.9, -42.7], [-305.7, -43.2], [-305.5, -41.4], [-310.9, -45.2], [-313.2, -41.5], [-306.4, -36.4]] },
   { wall: [[-351.3, -38.4], [-343.8, -42.1], [-347, -47], [-350.8, -44.9]], gate: [[-351.3, -38.4], [-353.4, -42.4]], floor: [[-351.3, -38.4], [-343.8, -42.1], [-347, -47], [-354, -43.3]] },
 ];
 
@@ -168,8 +169,8 @@ export function applySceneEdits(campus: CampusData) {
   for (const r of campus.roads) if (r.id === 1210248194) r.w = 8.4;
   for (const s of campus.steps) if (s.id === 1211110393) { s.w = 6.4; s.force = true; s.pts[0] = [7.9, 177.5]; }
   for (const [x, y] of [[-30.5, 183.4], [-18.5, 183.4], [-6.5, 183.4]]) campus.treeList.push([x, y, 9.5, 3.4, 1]);
-  // Clipped hedges in front of Village Building 12's east balconies (owner's photos 4 and 5).
-  const hedges: Pt[][] = [[[-365.66, -103.79], [-364.75, -100.83]], [[-363.69, -97.38], [-362.73, -94.23]], [[-369.53, -116.41], [-370.43, -119.37]], [[-371.49, -122.82], [-372.46, -125.97]]];
+  // Clipped hedges in front of Village Building 12's east balconies (owner's photos 4 and 5), backed right up to the wall (owner's pins, 2026-12-27).
+  const hedges: Pt[][] = [[[-365.93, -103.71], [-365.02, -100.75]], [[-363.96, -97.3], [-363.0, -94.15]], [[-370.45, -116.13], [-371.36, -119.09]], [[-372.41, -122.54], [-373.38, -125.69]]];
   for (const pts of hedges) campus.barriers.push({ kind: 'hedge', pts, h: 1.05 });
   // Paving under and just outside the new Student Union's arcade (photo of August 2026, owner 2026-12-26).
   campus.areas.push({ kind: 'plaza', outer: [[310.8, 189], [310.8, 178.2], [367.6, 177.8], [328.6, 262], [325.5, 260.5], [318, 258], [349.5, 189]] });
