@@ -118,6 +118,27 @@ try {
   // The other full-screen views, at the smallest height.
   await page.evaluate(() => document.body.classList.remove('left-handed', 'tap-steer'));
   await size(SIZES.iphone16);
+  // The full map once took the graphics down at two pixels per point, which reloads the page.
+  await page.evaluate(() => { window.__sameLoad = true; });
+  for (const n of ['iphone16', 'portrait', 'ipad']) {
+    await size(SIZES[n]);
+    await page.tap('#minimap-wrap'); await page.waitForTimeout(2500); await shot(`map-${n}`);
+    const open = await page.isVisible('#bigmap'), m = await clashes(['.bigmap-card', '.bigmap-keys']);
+    // Zoomed in about the cart (the wheel stands in for a pinch) and at rest, the campus is still there.
+    const colours = await page.evaluate(async () => {
+      const c = document.getElementById('bigmap-canvas');
+      for (let i = 0; i < 12; i++) { c.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: innerWidth / 2, clientY: innerHeight / 2, cancelable: true })); await new Promise(requestAnimationFrame); }
+      const count = () => { const t = document.createElement('canvas'); t.width = t.height = 64; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 64, 64); const d = g.getImageData(0, 0, 64, 64).data, s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`); return s.size; };
+      const moving = count(); await new Promise(r => setTimeout(r, 900)); return [moving, count()];
+    });
+    check(Math.min(...colours) > 8, `${n}: the campus is drawn while the map moves and at rest (${colours} colours)`);
+    await shot(`map-${n}-zoomed`);
+    if (open) await page.evaluate(() => document.getElementById('bigmap-close').click()); // (the dev tool's bar covers it)
+    await page.waitForTimeout(500);
+    const kept = await page.evaluate(() => !!window.__sameLoad && !window.__sim.renderer.getContext().isContextLost());
+    check(open && kept && !m.length && !(await page.isVisible('#bigmap')), `${n}: the full map opens and closes without a reload ${m}`);
+  }
+  await size(SIZES.iphone16);
   await page.evaluate(() => { document.getElementById('result').hidden = false; document.body.classList.add('menu-open'); }); await page.waitForTimeout(300); await shot('result');
   check(!(await clashes(['.result'])).length, 'the result card fits the screen');
   await page.evaluate(() => { document.getElementById('result').hidden = true; document.body.classList.remove('menu-open'); });

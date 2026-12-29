@@ -25,6 +25,14 @@ export class FullMap {
   private el = $('bigmap');
   private canvas = $<HTMLCanvasElement>('bigmap-canvas');
   private g = this.canvas.getContext('2d')!;
+  /**
+   * On a phone or tablet the campus is painted by the processor (`willReadFrequently` asks for that)
+   * into a canvas off screen, and the graphics chip only copies the finished picture. Its thousands of
+   * small shapes at two pixels per point overloaded the chip, which took the 3D view down with it and
+   * reloaded the game. TouchControls sets the class before this runs.
+   */
+  private touch = document.body.classList.contains('touch-ui');
+  private sharp: CanvasRenderingContext2D | null = this.touch ? document.createElement('canvas').getContext('2d', { willReadFrequently: true }) : null;
   /** View: world point at the centre of the screen, and CSS pixels per metre. */
   private cx = 0;
   private cy = 0;
@@ -38,7 +46,7 @@ export class FullMap {
   private moved = 0;
   private pinch = 0;
   /** The whole campus drawn once (pixels per metre in `baseScale`): what is shown while the view is moving. */
-  private base: HTMLCanvasElement | null = null;
+  private base: HTMLCanvasElement | ImageBitmap | null = null;
   private baseScale = 1;
   private settle = 0;
 
@@ -173,7 +181,7 @@ export class FullMap {
   private info() {
     const d = this.chosen;
     $('bigmap-name').textContent = d ? d.name : 'Campus map';
-    $('bigmap-sub').textContent = d ? (d.kind === 'lot' ? 'Parking lot' : 'Building') + ' · Enter opens its call' : 'Choose a destination to open its call';
+    $('bigmap-sub').textContent = d ? (d.kind === 'lot' ? 'Parking lot' : 'Building') + (this.touch ? ' · Open call takes you to it' : ' · Enter opens its call') : 'Choose a destination to open its call';
     $<HTMLButtonElement>('bigmap-go').disabled = !d;
   }
 
@@ -193,13 +201,15 @@ export class FullMap {
   private picture() {
     if (this.base) return this.base;
     const pad = 400, w = this.box.x1 - this.box.x0 + pad * 2, h = this.box.y1 - this.box.y0 + pad * 2;
-    this.baseScale = Math.min(2, 4096 / Math.max(w, h));
+    this.baseScale = Math.min(2, (this.touch ? 2048 : 4096) / Math.max(w, h));
     const c = this.base = document.createElement('canvas');
     c.width = Math.ceil(w * this.baseScale); c.height = Math.ceil(h * this.baseScale);
-    const g = c.getContext('2d')!, k = this.baseScale;
+    const g = c.getContext('2d', { willReadFrequently: this.touch })!, k = this.baseScale;
     g.fillStyle = '#31493a'; g.fillRect(0, 0, c.width, c.height);
     g.setTransform(k, 0, 0, -k, -(this.box.x0 - pad) * k, (this.box.y1 + pad) * k);
     paintCampus(g, this.data, k, 'full');
+    // As a bitmap it stays on the graphics chip, so a drag does not send it there every frame.
+    if (this.touch) createImageBitmap(c).then(b => { this.base = b; c.width = c.height = 0; }, () => { /* the canvas itself serves */ });
     return c;
   }
 
@@ -218,7 +228,13 @@ export class FullMap {
       g.restore();
     } else {
       // Sharp, and only what is on screen.
-      paintCampus(g, this.data, k, 'full', { x: this.cx, y: this.cy, r: Math.hypot(innerWidth, innerHeight) / 2 / k });
+      const s = this.sharp, to = s ?? g;
+      if (s) {
+        s.canvas.width = this.canvas.width; s.canvas.height = this.canvas.height; // (also clears it)
+        s.setTransform(g.getTransform());
+      }
+      paintCampus(to, this.data, k, 'full', { x: this.cx, y: this.cy, r: Math.hypot(innerWidth, innerHeight) / 2 / k });
+      if (s) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.canvas, 0, 0); g.restore(); }
     }
     const o = this.hooks.overlay();
     const line = (pts: Pt[], color: string, px: number) => {
