@@ -72,11 +72,18 @@ export class Environment {
       vec3 cloudPart = texColor - clearSky;
       float cloudL = dot(cloudPart, vec3(0.2126, 0.7152, 0.0722));
       graded += cloudL * mix(vec3(1.25, 0.62, 0.7), vec3(1.5, 0.8, 0.45), sunward) * 2.2 + cloudPart * 0.3;
+      // Toward a low sun the sky is several times brighter than the screen can show, and tone
+      // mapping would bleach it white. Brightness levels off at skyPeak instead, so the sunset
+      // keeps its colour; the sun's disc goes back on top.
+      graded = max(graded, 0.0);
+      graded /= 1.0 + dot(graded, vec3(0.2126, 0.7152, 0.0722)) / skyPeak;
+      graded += vec3(4.0, 3.2, 2.0) * sundisc;
       gl_FragColor = vec4(graded * 0.82 + nightGlow * vec3(0.012, 0.02, 0.045), 1.0);`);
-    this.sky.material.fragmentShader = 'uniform float sunsetGrade;\n' + this.sky.material.fragmentShader
+    this.sky.material.fragmentShader = 'uniform float sunsetGrade;\nuniform float skyPeak;\n' + this.sky.material.fragmentShader
       .replace('vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );',
         'vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );\nvec3 clearSky = texColor;');
     this.sky.material.uniforms.sunsetGrade = { value: 0.82 };
+    this.sky.material.uniforms.skyPeak = { value: 0.6 };
     // Scattered cirrus that the low sun lights pink and orange.
     for (const [k, v] of [['cloudCoverage', 0.5], ['cloudDensity', 0.55], ['cloudScale', 0.00016], ['cloudElevation', 0.6]] as const)
       if (this.sky.material.uniforms[k]) this.sky.material.uniforms[k].value = v;
@@ -199,7 +206,7 @@ export class Environment {
       u.sunPosition.value.copy(skySun);
     }
     this.sun.color.set(P.color);
-    this.glare.material.color.set(P.color).lerp(new THREE.Color(0xffffff), 0.15).multiplyScalar(t === 'night' ? 0.25 : 1);
+    this.glare.material.color.set(P.color).lerp(new THREE.Color(0xffffff), 0.15).multiplyScalar(t === 'night' ? 0.25 : 0.65);
     this.sun.intensity = P.intensity;
     this.hemi.color.set(P.hemi[0]);
     this.hemi.groundColor.set(P.hemi[1]);
