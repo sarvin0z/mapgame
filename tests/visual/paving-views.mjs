@@ -1,13 +1,12 @@
 // Fixed views of road and walk trouble spots, for before/after pictures:
 //   node tests/visual/paving-views.mjs before        saves tests/visual/out/paving/before/*.jpg and sheet.jpg
-//   node tests/visual/paving-views.mjs before shadows  the same for ground-shade spots (out/shadows)
-// Each view looks north from the south side: [name, map x, map y, height, distance, compass direction if not north].
+// Each view looks north from the south side: [name, map x, map y, height, distance].
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const SETS = { paving: [
+const VIEWS = [
   ['start-drive-h-crossing', -409.1, -3.3, 14, 16],
   ['start-loose-end', -383, 14.6, 14, 16],
   ['start-junction', -322.8, -13.1, 22, 20],
@@ -20,33 +19,15 @@ const SETS = { paving: [
   ['core-gap', 83.1, 78.2, 22, 24],
   ['core-curb-across-road', 102.9, 76.2, 14, 16],
   ['core-loose-end', 47.3, 148.9, 12, 14],
-], shadows: [
-  ['bridge-slc-berkner', 8, 242, 34, 20],
-  ['bridge-berkner-founders', 31, 210, 34, 20],
-  ['bridge-founders-green', 112, 281, 34, 20],
-  ['bridge-green-jonsson', 185, 331, 36, 22],
-  ['bridge-ecs', -39, 92, 34, 20],
-  ['curved-wall-jindal', 236, -120, 40, 24],
-  ['curved-wall-close', 226, -112, 24, 12],
-  ['courtyard-green-jonsson', 172, 345, 26, 6],
-  ['porch-sciences-sun', -52, 353, 7, 20, 90],
-  ['porch-nserl-sun', -36, 712, 8, 20, 91],
-  ['porch-union-sun', 98, 147, 8, 16, 91],
-  ['porch-sciences-shade', 49, 347, 8, 18, 270],
-  ['porch-theatre-shade', 149, 306, 8, 14, 180],
-  ['porch-alumni-south', 363, 19, 9, 20, 1],
-  ['courtyard-hall', -129, 486, 70, 30],
-  ['houses', -480, 120, 60, 30],
-] };
+];
 
-const label = process.argv[2] ?? 'after', set = process.argv[3] ?? 'paving';
-const VIEWS = SETS[set];
-const out = resolve(import.meta.dirname, 'out', set, label);
+const label = process.argv[2] ?? 'after';
+const out = resolve(import.meta.dirname, 'out', 'paving', label);
 mkdirSync(out, { recursive: true });
 
-function shoot([, x, y, up, back, compass = 0]) {
+function shoot([, x, y, up, back]) {
   const s = window.__sim, V = s.camera.position.constructor, h = s.terrain.heightAt(x, y);
-  const a = compass * Math.PI / 180, eye = new V(x - Math.sin(a) * back, h + up, -(y - Math.cos(a) * back)), look = new V(x, h, -y);
+  const eye = new V(x, h + up, -(y - back)), look = new V(x, h, -y);
   s.paused = true; s.freezeFoliage = 0;
   s.camera.fov = 55; s.camera.updateProjectionMatrix();
   s.rig.lookFrom(eye, look);

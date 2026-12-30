@@ -47,8 +47,6 @@ export interface WorldContext {
   lotAllowed(p: Pt): boolean;
   /** Reconstructed building models by slug (see buildingModels.ts). */
   models?: Map<string, THREE.Object3D>;
-  /** Where the walls of a building's model stand, if that is known. */
-  modelWalls?: (b: Building) => Pt[][] | undefined;
   /** True for a short dead-end walkway stub (OSM artefacts that lead nowhere). */
   isStub(r: { id: number; pts: Pt[]; cls: string }): boolean;
   /** Every building (for features that relate one building to another). */
@@ -676,11 +674,8 @@ export function* buildChunkSteps(c: ChunkContent, mats: CampusMaterials, ctx: Wo
   let nb = 0;
   const ao = new MeshBuilder();
   for (const b of c.buildings) {
-    // (not link bridges, the Crow Museum or the new Student Union: they are clear of the ground along their outline)
-    if (b.style !== 'canopy' && b.style !== 'skybridge' && b.id !== 'w1128100173' && b.id !== 'w1482479187') {
-      const walls = ctx.modelWalls?.(b);
-      wallSkirt(ao, b.outer, T, walls && (p => 1 - THREE.MathUtils.smoothstep(Math.min(...walls.map(r => distToRing(p, r))), 1, 3)));
-    }
+    // (not the Crow Museum or the new Student Union: they stand on legs, clear of the ground along their outline)
+    if (b.style !== 'canopy' && b.id !== 'w1128100173' && b.id !== 'w1482479187') wallSkirt(ao, b.outer, T);
     const access = b.name && ctx.models?.get(slugOf(b.modelName ?? b.name) + '_access');
     if (access) {
       const ring = b.outer;
