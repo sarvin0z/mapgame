@@ -69,9 +69,10 @@ function fitLamp(lamp: THREE.BufferGeometry, body: THREE.BufferGeometry[]) {
   let xEdge = 0;
   for (const p of pts) if (p.z >= az0 - 0.15) xEdge = Math.max(xEdge, p.x);
   const dx = xEdge > 0 && ax1 > xEdge - 0.04 ? xEdge - 0.04 - ax1 : 0;
-  // Body end over the (shifted) lamp's width; the lamp face goes 1.5 cm beyond it.
+  // Body end from the (shifted) lamp's inner edge outward (the pickup's flat tailgate has corners only
+  // outside the lamp); the lamp face goes 1.5 cm beyond it.
   let zEnd = 0;
-  for (const p of pts) if (p.x >= ax0 + dx - 0.02 && p.x <= ax1 + dx + 0.02) zEnd = Math.max(zEnd, p.z);
+  for (const p of pts) if (p.x >= ax0 + dx - 0.02) zEnd = Math.max(zEnd, p.z);
   const dz = zEnd > 0 ? zEnd + 0.015 - az1 : 0;
   lamp.translate(dx * sx, 0, dz * sz);
 }

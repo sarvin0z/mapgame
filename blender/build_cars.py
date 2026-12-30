@@ -179,12 +179,15 @@ def car(name, L, W, body, cabin, wheelbase, r, x_off=0.0, bed=None):
     body = smooth(body)
     loft("Body", root, [(z * h, W * wf, max(y0, r * 1.25), y1, rr) for z, wf, y0, y1, rr in body], "Paint", n=2)
     loft("Sill", root, [(0.8 * h, W * 0.86, r * 0.7, r * 1.3, 0.05), (-0.8 * h, W * 0.86, r * 0.7, r * 1.3, 0.05)], "Trim")
-    loft("Cabin", root, [(z * h, W * wf, y0, y1, rr) for z, wf, y0, y1, rr in smooth(cabin)], "CarGlass", n=2)
+    # Smoothing overshoots the roof line; held at it, or the glass pokes through the roof panel.
+    top = max(p[3] for p in cabin)
+    glass = [(z, wf, y0, min(y1, top), rr) for z, wf, y0, y1, rr in smooth(cabin)]
+    loft("Cabin", root, [(z * h, W * wf, y0, y1, rr) for z, wf, y0, y1, rr in glass], "CarGlass", n=2)
     # Painted pillars and a beltline over the glass house.
     zf, zb = cabin[0][0] * h, cabin[-1][0] * h
     belt = cabin[0][3]
-    loft("Belt", root, [(zf, W * cabin[1][1] + 0.02, belt - 0.02, belt + 0.03, 0.03), (zb, W * cabin[-2][1] + 0.02, belt - 0.02, belt + 0.03, 0.03)], "Paint")
-    top = max(p[3] for p in cabin)
+    # Proud of the glass on every side: with their ends in one plane the two flicker.
+    loft("Belt", root, [(zf + 0.025, W * cabin[0][1] + 0.02, belt - 0.06, belt + 0.03, 0.03), (zb - 0.025, W * cabin[-1][1] + 0.02, belt - 0.06, belt + 0.03, 0.03)], "Paint")
     zm = (cabin[1][0] + cabin[2][0]) / 2 * h
     box(root, "Pillar", (W * cabin[1][1] + 0.025, top - belt - 0.06, 0.11), (0, (top + belt) / 2, zm), "Paint")
     # Bumpers, plates, mirrors, door seams and handles.
@@ -207,8 +210,8 @@ def car(name, L, W, body, cabin, wheelbase, r, x_off=0.0, bed=None):
         box(root, "HeadLamp", (0.32, 0.1, 0.04), (s * (W / 2 - 0.25), body[0][3] - 0.12, h - 0.02), "HeadLamp")
         box(root, "TailLamp", (0.3, 0.12, 0.04), (s * (W / 2 - 0.22), body[-1][3] - 0.1, -h + 0.02), "TailLamp")
     flat(root, "Grille", W * 0.4, 0.14, (0, body[0][2] + 0.22, h + 0.012), 1, "Trim")
-    if bed:
-        box(root, "Bed", (W * 0.9, 0.05, bed), (0, body[-1][3] - 0.02, -h + bed / 2 + 0.05), "Trim")
+    if bed:  # its top 1 cm above the highest part of the body: level with it, the two flicker
+        box(root, "Bed", (W * 0.9, 0.05, bed), (0, max(p[3] for p in body) - 0.015, -h + bed / 2 + 0.05), "Trim")
     return root
 
 
