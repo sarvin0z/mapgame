@@ -191,6 +191,12 @@ export async function loadBuildingSolids(base = 'models/buildings/'): Promise<Re
   try { return await (await fetch(base + 'solids.json')).json(); } catch { return {}; }
 }
 
+/** The outlines of a model's walls that stand on the ground (not raised floors, roofs or low kerbs). */
+export function groundWalls(s: ModelSolids): MapPoint[][] {
+  const standing = (l?: Levels) => !l || (l[0] < 1 && l[1] > 2);
+  return [...s.rings.filter((_, i) => standing(s.ringLevels?.[i])), ...(s.volumes ?? []).filter(v => standing(v.height)).map(v => v.ring)];
+}
+
 /** True if a building has a reconstructed model (its procedural body is skipped). */
 export function hasModel(models: Map<string, THREE.Object3D> | undefined, b: Building) {
   return !!(b.name && models?.has(slugOf(b.modelName ?? b.name)));

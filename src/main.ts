@@ -6,7 +6,7 @@ import { CampusMaterials, foliageTime } from './world/campusBuilder.ts';
 import { Terrain } from './world/terrain.ts';
 import { loadCartModel } from './vehicle/cartModel.ts';
 import { loadCars } from './world/cars.ts';
-import { loadBuildingModels, loadBuildingSolids, slugOf } from './world/buildingModels.ts';
+import { loadBuildingModels, loadBuildingSolids, groundWalls, slugOf } from './world/buildingModels.ts';
 import { loadPhotos } from './world/photos.ts';
 import { loadGrounds } from './world/grounds.ts';
 import { parkedCars, plinthSteel } from './world/extras.ts';
@@ -63,6 +63,11 @@ async function main() {
   const tm = terrain.meta;
   ensureChunks(chunks, tm.x0, tm.y0, tm.x0 + (tm.nx - 1) * tm.step, tm.y0 + (tm.ny - 1) * tm.step);
   const ctx = buildWorldContext(data, terrain, models, cars);
+  ctx.modelWalls = b => {
+    const slug = b.name && slugOf(b.modelName ?? b.name);
+    const walls = slug && models.has(slug) && solids[slug] ? groundWalls(solids[slug]) : [];
+    return walls.length ? walls : undefined;
+  };
   cleanChunks(chunks, data, ctx);
 
   // Reversed-Z depth (float depth, near plane at 1) removes the z-fighting ("flicker") between

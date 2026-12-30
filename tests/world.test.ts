@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { partition, splitByChunk, chunkOf, CHUNK_SIZE } from '../src/world/chunks.ts';
 import { MeshBuilder, addWalls, addFlatPolygon, addRibbon, signedArea } from '../src/world/geometry.ts';
+import { wallSkirt } from '../src/world/occlusion.ts';
+import type { Terrain } from '../src/world/terrain.ts';
 import { wallMesh } from '../src/physics/physicsWorld.ts';
 import type { CampusData, Pt } from '../src/world/campusData.ts';
 
@@ -58,6 +60,41 @@ describe('geometry', () => {
     expect(vertices.length).toBe(4 * 2 * 3);
     expect(indices.length).toBe(4 * 6);
     expect(Math.max(...indices)).toBeLessThan(8);
+  });
+});
+
+describe('ground shade along walls', () => {
+  const flat = { heightAt: () => 0 } as unknown as Terrain;
+  /** How many triangles of the band cover a map point. */
+  const cover = (ring: Pt[], x: number, y: number, wall?: (p: Pt) => number) => {
+    const mb = new MeshBuilder();
+    wallSkirt(mb, ring, flat, wall, 3);
+    let n = 0;
+    for (let i = 0; i < mb.pos.length; i += 9) {
+      const p = [0, 3, 6].map(k => [mb.pos[i + k], -mb.pos[i + k + 2]]);
+      const side = p.map((a, k) => { const b = p[(k + 1) % 3]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); });
+      if (side.every(s => s > 0) || side.every(s => s < 0)) n++;
+    }
+    return n;
+  };
+
+  it('goes once round an outside corner', () => {
+    for (const ring of [square, [...square].reverse()]) for (const deg of [185, 200, 225.5, 250, 265]) {
+      const a = deg * Math.PI / 180;
+      expect(cover(ring, 2 * Math.cos(a), 2 * Math.sin(a))).toBe(1);
+    }
+  });
+
+  it('leaves the open side of a porch clear', () => {
+    const wall = (p: Pt) => (p[1] > 0.1 ? 1 : 0); // no wall along y = 0
+    expect(cover(square, 5.1, -1, wall)).toBe(0);
+    expect(cover(square, 5.1, 11, wall)).toBe(1);
+  });
+
+  it('does not darken an inside corner twice', () => {
+    const ell: Pt[] = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+    for (const [x, y] of [[11, 11.1], [12, 11], [11, 12.2], [12.5, 12.6], [14, 11], [11, 15.1]]) expect(cover(ell, x, y)).toBe(1);
+    expect(cover(ell, 5, 5.1)).toBe(0);
   });
 });
 
