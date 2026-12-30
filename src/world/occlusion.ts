@@ -29,27 +29,66 @@ function push(mb: MeshBuilder, p: number[], c: number) {
 
 /**
  * A band along the outside of a footprint, darkest (`dark`) at the wall and
- * fading out `width` metres away. Overlapping corners darken a little more,
- * as real corners do.
+ * fading out `width` metres away. The band is one continuous strip: it turns
+ * outside corners as a rounded fan and is mitred at inside corners, so it has
+ * neither gaps nor doubly dark overlaps there.
+ *
+ * `wall` gives the share (0 to 1) of a wall standing at a point of the footprint: mapped outlines
+ * follow the roof, and under a porch the band fades out instead of crossing open paving.
  */
-export function wallSkirt(mb: MeshBuilder, ring: Pt[], T: Terrain, width = 3.5, dark = 0.32, base?: number) {
-  const r = ensureCCW(ring);
-  const y = (p: Pt) => (base !== undefined ? Math.max(base, T.heightAt(p[0], p[1])) : T.heightAt(p[0], p[1])) + LIFT;
-  for (let i = 0; i < r.length; i++) {
-    const a = r[i], b = r[(i + 1) % r.length];
-    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-    if (len < 0.3) continue;
+export function wallSkirt(mb: MeshBuilder, ring: Pt[], T: Terrain, wall?: (p: Pt) => number, width = 3.5, dark = 0.6) {
+  const at = (x: number, y: number): number[] => [x, T.heightAt(x, y) + LIFT, -y];
+  // Walls worth a strip of their own: repeated points and slivers would leave a corner with no direction.
+  const r: Pt[] = [];
+  for (const p of ensureCCW(ring)) if (!r.length || Math.hypot(p[0] - r[r.length - 1][0], p[1] - r[r.length - 1][1]) >= 0.3) r.push(p);
+  while (r.length > 1 && Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 0.3) r.pop();
+  const n = r.length;
+  if (n < 3) return;
+  const walls = r.map((a, i) => {
+    const b = r[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    return { a, b, dx: dx / len, dy: dy / len, len };
+  });
+  // Corner i joins wall i - 1 to wall i: the angle turned (left, an outside corner, is positive).
+  const turn = walls.map((w, i) => {
+    const v = walls[(i + n - 1) % n];
+    return Math.atan2(v.dx * w.dy - v.dy * w.dx, v.dx * w.dx + v.dy * w.dy);
+  });
+  // How far the band's outer edge is cut back along both walls of an inside corner. Never past the
+  // middle of a wall, or the strip would fold over itself.
+  const cut = turn.map((t, i) => (t < 0 ? Math.min(width * Math.tan(-t / 2), walls[i].len / 2, walls[(i + n - 1) % n].len / 2) : 0));
+  // How much wall stands at each cross-section: every 6 m at most, or every 2 m to find where it ends.
+  const shares = walls.map(({ a, b, len }) => {
+    const steps = Math.max(1, Math.ceil(len / (wall ? 2 : 6)));
+    const s = Array.from({ length: steps + 1 }, (_, k) => (wall ? wall([a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps]) : 1));
+    // An edge that only sets off from a wall, out to the front of a porch roof, has no wall along it.
+    return s.some(v => v <= 0) && s.filter(v => v >= 1).length < 3 ? s.map(() => 0) : s;
+  });
+  for (let i = 0; i < n; i++) { // both edges at a corner fade to the same value there
+    const v = shares[(i + n - 1) % n], w = shares[i];
+    v[v.length - 1] = w[0] = Math.min(v[v.length - 1], w[0]);
+  }
+  for (let i = 0; i < n; i++) {
+    const { a, b, dx, dy, len } = walls[i];
     // Outward normal of a CCW ring is to the right of the edge direction.
-    const nx = dy / len * width, ny = -dx / len * width;
-    const steps = Math.max(1, Math.ceil(len / 6));
-    for (let k = 0; k < steps; k++) {
-      const t0 = k / steps, t1 = (k + 1) / steps;
-      const p0: Pt = [a[0] + dx * t0, a[1] + dy * t0], p1: Pt = [a[0] + dx * t1, a[1] + dy * t1];
-      const q0: Pt = [p0[0] + nx, p0[1] + ny], q1: Pt = [p1[0] + nx, p1[1] + ny];
-      const P0 = [p0[0], y(p0), -p0[1]], P1 = [p1[0], y(p1), -p1[1]], Q0 = [q0[0], y(q0), -q0[1]], Q1 = [q1[0], y(q1), -q1[1]];
-      push(mb, P0, dark); push(mb, Q0, 1); push(mb, Q1, 1);
-      push(mb, P0, dark); push(mb, Q1, 1); push(mb, P1, dark);
+    const nx = dy * width, ny = -dx * width;
+    const from = cut[i], to = len - cut[(i + 1) % n];
+    const share = shares[i], steps = share.length - 1;
+    for (let k = 0, next: number; k < steps; k = next) {
+      next = k + 1;
+      if (wall) while (next < steps && next - k < 3 && share[next] === share[k] && share[next + 1] === share[k]) next++;
+      if (share[k] <= 0 && share[next] <= 0) continue;
+      const c0 = 1 - (1 - dark) * share[k], c1 = 1 - (1 - dark) * share[next];
+      const t0 = k / steps, t1 = next / steps, s0 = from + (to - from) * t0, s1 = from + (to - from) * t1;
+      const P0 = at(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), P1 = at(a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1);
+      const Q0 = at(a[0] + dx * s0 + nx, a[1] + dy * s0 + ny), Q1 = at(a[0] + dx * s1 + nx, a[1] + dy * s1 + ny);
+      push(mb, P0, c0); push(mb, Q0, 1); push(mb, Q1, 1);
+      push(mb, P0, c0); push(mb, Q1, 1); push(mb, P1, c1);
     }
+    if (turn[i] < 0.01 || share[0] <= 0) continue;
+    // The fan from the previous wall's normal round to this one's.
+    const C = at(a[0], a[1]), segs = Math.ceil(turn[i] / (Math.PI / 4) - 0.01), a1 = Math.atan2(ny, nx), a0 = a1 - turn[i];
+    const rim = (k: number) => { const g = a0 + (a1 - a0) * k / segs; return at(a[0] + Math.cos(g) * width, a[1] + Math.sin(g) * width); };
+    for (let k = 0; k < segs; k++) { push(mb, C, 1 - (1 - dark) * share[0]); push(mb, rim(k), 1); push(mb, rim(k + 1), 1); }
   }
 }
 
